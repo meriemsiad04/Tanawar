@@ -49,6 +49,8 @@ begin
   return new;
 end $$;
 
+create trigger faculties_updated_at      before update on faculties      for each row execute function set_updated_at();
+create trigger departments_updated_at    before update on departments    for each row execute function set_updated_at();
 create trigger users_updated_at          before update on users          for each row execute function set_updated_at();
 create trigger user_profiles_updated_at  before update on user_profiles  for each row execute function set_updated_at();
 create trigger user_settings_updated_at  before update on user_settings  for each row execute function set_updated_at();
