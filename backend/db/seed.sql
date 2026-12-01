@@ -8,13 +8,8 @@ begin;
 
 set local search_path = tanawar, public;
 
-insert into languages (code, name) values
-  ('ar', 'العربية'), ('fr', 'Français'), ('en', 'English'), ('es', 'Español'), ('de', 'Deutsch');
-
-insert into universities (name, city) values
-  ('Université des Sciences et de la Technologie Houari Boumediene', 'Alger'),
-  ('Université d''Oran 1', 'Oran'),
-  ('Université Constantine 1', 'Constantine');
+-- Faculties are inserted by 001_schema.sql. Departments are added by the
+-- admin, so profiles below have no department yet.
 
 insert into modules (code) values ('ALGO'), ('BDD'), ('WEB'), ('MATH1'), ('RESEAUX');
 
@@ -36,8 +31,8 @@ insert into users (email, password_hash, role, email_verified_at) values
   ('lina@tanawar.dev',   '$2a$10$EuTqaSfD2SMRcqhKU/OSB.82s0x9C2.8KYvZJydeZZOUgqz/o.wE.', 'student', now()),
   ('omar@tanawar.dev',   '$2a$10$EuTqaSfD2SMRcqhKU/OSB.82s0x9C2.8KYvZJydeZZOUgqz/o.wE.', 'student', now());
 
-insert into user_profiles (user_id, first_name, last_name, university_id, study_level)
-select u.id, p.first_name, p.last_name, (select min(id) from universities), p.level::study_level
+insert into user_profiles (user_id, first_name, last_name, study_level)
+select u.id, p.first_name, p.last_name, p.level::study_level
   from (values
     ('admin@tanawar.dev',  'Admin',  'Tanawar', 'other'),
     ('sara@tanawar.dev',   'Sara',   'B.',      'L3'),
@@ -49,14 +44,11 @@ select u.id, p.first_name, p.last_name, (select min(id) from universities), p.le
 
 insert into user_settings (user_id) select id from users;
 
-insert into user_languages (user_id, language_code)
-select u.id, l.code from users u cross join (values ('ar'), ('fr')) as l(code);
-
 insert into user_modules (user_id, module_id)
 select u.id, m.id from users u join modules m on m.code in ('ALGO', 'BDD') where u.role = 'student';
 
 -- One approved session hosted by Sara, capacity 3.
-insert into study_sessions (host_id, module_id, language_code, title, description, mode, meeting_url, starts_at, ends_at, capacity)
+insert into study_sessions (host_id, module_id, language, title, description, mode, meeting_url, starts_at, ends_at, capacity)
 select u.id, m.id, 'fr', 'Révision SQL : jointures et transactions',
        'On révise les jointures, les index et les transactions ACID.',
        'online', 'https://meet.example.com/tanawar-sql',
