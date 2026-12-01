@@ -28,7 +28,7 @@ insert into users (email, password_hash, role)
 values ('ct_${RUN}_admin1@test.dev', '$HASH', 'admin'), ('ct_${RUN}_admin2@test.dev', '$HASH', 'admin');
 
 with s as (
-  insert into study_sessions (host_id, module_id, language_code, title, mode, starts_at, ends_at, capacity)
+  insert into study_sessions (host_id, module_id, language, title, mode, starts_at, ends_at, capacity)
   select (select id from users where email = 'ct_${RUN}_0@test.dev'),
          (select min(id) from modules), 'fr', 'Concurrency test', 'online',
          now() + interval '1 day', now() + interval '1 day 1 hour', $CAPACITY
@@ -57,7 +57,7 @@ check "accept notifications == members (atomicity)" "$CAPACITY" \
 
 # --- test 2: one student double-clicks "Join" 10 times on another session ---
 SESSION2=$("${PSQL[@]}" -c "
-  insert into study_sessions (host_id, module_id, language_code, title, mode, starts_at, ends_at, capacity)
+  insert into study_sessions (host_id, module_id, language, title, mode, starts_at, ends_at, capacity)
   values ($HOST_ID, (select min(id) from modules), 'fr', 'Concurrency test 2', 'online',
           now() + interval '3 days', now() + interval '3 days 1 hour', 10)
   returning id")
@@ -72,7 +72,7 @@ check "only one pending request after 10 parallel clicks" 1 \
 
 # --- test 3: two admins review the same pending session at the same time ----
 SESSION3=$("${PSQL[@]}" -c "
-  insert into study_sessions (host_id, module_id, language_code, title, mode, starts_at, ends_at, capacity)
+  insert into study_sessions (host_id, module_id, language, title, mode, starts_at, ends_at, capacity)
   values ($HOST_ID, (select min(id) from modules), 'fr', 'Concurrency test 3', 'online',
           now() + interval '5 days', now() + interval '5 days 1 hour', 5)
   returning id")

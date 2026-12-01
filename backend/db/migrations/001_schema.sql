@@ -6,7 +6,7 @@
 --      - entity tables   -> id bigint generated always as identity
 --      - link tables     -> composite key of the two foreign keys
 --      - 1:1 extensions  -> the parent's id (user_profiles.user_id ...)
---      - stable codes    -> natural key (languages.code)
+--      - single-row config -> boolean key that must be true (platform_settings)
 --  * Tables whose rows appear in URLs also get public_id uuid. The API exposes
 --    public_id, never id, so nobody can guess /users/1, /users/2 ...
 --  * 3NF: each fact is stored once. Counts (members, unread notifications ...)
@@ -48,21 +48,45 @@ create type notification_type   as enum (
 -- -----------------------------------------------------------------------------
 -- Reference data
 -- -----------------------------------------------------------------------------
-create table universities (
+-- The platform is for one university (UMBB), so there is no universities
+-- table: UMBB -> faculties -> departments. Admins add/rename them from the
+-- admin panel. To retire one, set is_active = false: deleting a faculty
+-- that still has departments, or a department that students belong to, is
+-- refused (ON DELETE RESTRICT) so no student loses their department.
+create table faculties (
   id         bigint generated always as identity primary key,
+  code       text not null,
   name       text not null,
-  city       text,
+  is_active  boolean not null default true,
   created_at timestamptz not null default now(),
-  constraint universities_name_uk unique (name),
-  constraint universities_name_ck check (length(btrim(name)) between 2 and 200)
+  updated_at timestamptz not null default now(),
+  constraint faculties_code_uk unique (code),
+  constraint faculties_name_uk unique (name),
+  constraint faculties_code_ck check (code ~ '^[A-Z0-9_-]{2,20}$'),
+  constraint faculties_name_ck check (length(btrim(name)) between 2 and 200)
 );
 
-create table languages (
-  code text primary key,          -- ISO 639-1/3 code: stable, so a natural key is fine
-  name text not null,
-  constraint languages_code_ck check (code ~ '^[a-z]{2,3}$'),
-  constraint languages_name_uk unique (name)
+create table departments (
+  id         bigint generated always as identity primary key,
+  faculty_id bigint not null references faculties (id) on delete restrict,
+  name       text not null,
+  is_active  boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  -- Same department name allowed in two faculties, not twice in one.
+  -- This unique index starts with faculty_id, so it also indexes the FK.
+  constraint departments_faculty_name_uk unique (faculty_id, name),
+  constraint departments_name_ck check (length(btrim(name)) between 2 and 200)
 );
+
+-- UMBB faculties (real data, needed in production too). Admins can rename
+-- them to their full names from the admin panel.
+insert into faculties (code, name) values
+  ('INGM',      'INGM'),
+  ('INIM',      'INIM'),
+  ('INH',       'INH'),
+  ('BOUDOUAOU', 'Boudouaou'),
+  ('INELEC',    'INELEC');
 
 -- -----------------------------------------------------------------------------
 -- Users and authentication
@@ -96,7 +120,7 @@ create table user_profiles (           -- 1:1 with users, so the PK is the FK
   last_name     text not null,
   bio           text,
   avatar_path   text,
-  university_id bigint references universities (id) on delete set null,
+  department_id bigint references departments (id) on delete restrict,  -- faculty = department's faculty
   study_level   study_level,
   version       integer not null default 1,   -- optimistic locking, see 002
   updated_at    timestamptz not null default now(),
@@ -104,7 +128,7 @@ create table user_profiles (           -- 1:1 with users, so the PK is the FK
   constraint user_profiles_last_name_ck  check (length(btrim(last_name)) between 1 and 80),
   constraint user_profiles_bio_ck        check (bio is null or length(bio) <= 1000)
 );
-create index user_profiles_university_id_idx on user_profiles (university_id);
+create index user_profiles_department_id_idx on user_profiles (department_id);
 
 create table user_settings (           -- 1:1 with users
   user_id             bigint primary key references users (id) on delete cascade,
@@ -113,13 +137,6 @@ create table user_settings (           -- 1:1 with users
   session_reminders   boolean not null default true,
   updated_at          timestamptz not null default now()
 );
-
-create table user_languages (          -- languages a student speaks (M:N)
-  user_id       bigint not null references users (id) on delete cascade,
-  language_code text   not null references languages (code),
-  primary key (user_id, language_code)
-);
-create index user_languages_language_code_idx on user_languages (language_code);
 
 -- E-mail verification and password-reset links. Only a SHA-256 hash of the
 -- token is stored: a leaked database dump cannot be used to reset passwords.
@@ -193,7 +210,7 @@ create table study_sessions (
   public_id        uuid not null default gen_random_uuid(),
   host_id          bigint not null references users (id) on delete cascade,
   module_id        bigint not null references modules (id),
-  language_code    text   not null references languages (code),
+  language         app_locale not null,       -- language the session is given in
   title            text not null,
   description      text,
   mode             session_mode not null,
@@ -235,7 +252,6 @@ create table study_sessions (
 );
 create index study_sessions_host_id_idx       on study_sessions (host_id);
 create index study_sessions_module_id_idx     on study_sessions (module_id);
-create index study_sessions_language_code_idx on study_sessions (language_code);
 create index study_sessions_reviewed_by_idx   on study_sessions (reviewed_by) where reviewed_by is not null;
 create index study_sessions_explore_idx       on study_sessions (starts_at, id) where status = 'approved';
 create index study_sessions_pending_idx       on study_sessions (created_at, id) where status = 'pending';

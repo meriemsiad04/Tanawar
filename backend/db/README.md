@@ -32,12 +32,11 @@ DATABASE_URL=postgres://tanawar_app:CHANGE_ME@localhost:5432/tanawar
 erDiagram
   users ||--|| user_profiles : has
   users ||--|| user_settings : has
-  users ||--o{ user_languages : speaks
   users ||--o{ user_modules : studies
   users ||--o{ auth_tokens : ""
   users ||--o{ refresh_tokens : ""
-  universities ||--o{ user_profiles : ""
-  languages ||--o{ user_languages : ""
+  faculties ||--o{ departments : has
+  departments ||--o{ user_profiles : ""
   modules ||--o{ module_translations : "name per locale"
   modules ||--o{ user_modules : ""
   users ||--o{ study_sessions : hosts
@@ -56,14 +55,18 @@ erDiagram
 | Frontend page | Tables |
 |---|---|
 | Register / Login / VerifyEmail / Forget / Reset | `users`, `auth_tokens`, `refresh_tokens` |
-| Profile / Settings | `user_profiles`, `user_settings`, `user_languages`, `user_modules`, `universities` |
+| Profile / Settings | `user_profiles`, `user_settings`, `user_modules`, `departments`, `faculties` |
 | Explore / Create / Edit / Details / MySessions | `study_sessions`, `session_members` |
 | JoinReq | `join_requests` |
 | Classroom | `session_messages`, `session_members`, `resources.session_id` |
 | Resources / ResourcesModeration | `resources` |
 | Connections | `connections` |
 | Notifications | `notifications` |
-| Admin: Modules / Reports / Users / Settings | `modules`, `module_translations`, `reports`, `user_sanctions`, `platform_settings` |
+| Admin: Modules / Reports / Users / Settings | `modules`, `module_translations`, `reports`, `user_sanctions`, `platform_settings`, `faculties`, `departments` |
+
+**University structure:** the platform serves one university (UMBB), so there is no universities table. UMBB has faculties (INGM, INIM, INH, Boudouaou, INELEC), each faculty has departments, and a student's profile points to their department. Their faculty is found through the department, so it is not stored twice. Admins add and rename faculties and departments. To retire one, set `is_active = false`: deleting a faculty that has departments, or a department that has students, is refused.
+
+**Languages:** interface translation is done by i18n in the frontend. The database only stores two language values as `app_locale` (`'en'`, `'fr'`, `'ar'`): `user_settings.preferred_locale` (for e-mails) and `study_sessions.language` (the language a session is given in).
 
 ## Primary key strategy
 
@@ -72,7 +75,6 @@ erDiagram
 | Entities (users, sessions, resources …) | `id bigint generated always as identity` | 8 bytes, sequential (fast inserts and joins), cannot be written by mistake |
 | Link tables (user_modules, session_members …) | composite `(a_id, b_id)` | the pair *is* the identity and duplicates are impossible |
 | 1:1 extensions (user_profiles, user_settings) | `user_id` (also the FK) | exactly one row per user |
-| Stable codes (languages) | natural key `code` (`'ar'`, `'fr'`) | never changes, readable |
 | Single-row config (platform_settings) | `id boolean` that must be `true` | a second row is impossible |
 
 `users`, `study_sessions` and `resources` also have `public_id uuid`. **Put `public_id` in URLs and JSON responses, never `id`**, so nobody can enumerate `/users/1`, `/users/2`, …
