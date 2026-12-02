@@ -1,5 +1,5 @@
 import { DEMO_MODE } from "../config/demo.js";
-import { ACCOUNT_BLOCKED_EVENT, ApiError, VERIFICATION_EVENT, apiRequest } from "./apiClient.js";
+import { ACCOUNT_BLOCKED_EVENT, ApiError, VERIFICATION_EVENT, apiRequest, isApiConfigured } from "./apiClient.js";
 import { DEMO_REGISTRY } from "./demoRegistry.js";
 
 /**
@@ -96,12 +96,12 @@ const DEMO_TOKENS = { "demo-token": DEMO_ACCOUNT?.user, "demo-admin-token": DEMO
 const demoRegistry = () => (DEMO_REGISTRY?.active() ? DEMO_REGISTRY : null);
 
 export async function signIn({ matricule, password, remember }) {
-  if (DEMO_ACCOUNT && matricule === DEMO_ACCOUNT.matricule && password === (demoAccountOverrides.get().password ?? DEMO_ACCOUNT.password)) {
+  if (DEMO_ACCOUNT && !isApiConfigured() && matricule === DEMO_ACCOUNT.matricule && password === (demoAccountOverrides.get().password ?? DEMO_ACCOUNT.password)) {
     const user = demoAccountUser();
     saveSession({ token: "demo-token", user }, remember);
     return user;
   }
-  if (DEMO_ADMIN && matricule === DEMO_ADMIN.matricule && password === DEMO_ADMIN.password) {
+  if (DEMO_ADMIN && !isApiConfigured() && matricule === DEMO_ADMIN.matricule && password === DEMO_ADMIN.password) {
     saveSession({ token: "demo-admin-token", user: DEMO_ADMIN.user }, remember);
     return DEMO_ADMIN.user;
   }
