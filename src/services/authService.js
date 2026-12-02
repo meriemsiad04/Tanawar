@@ -25,6 +25,9 @@ import { DEMO_REGISTRY } from "./demoRegistry.js";
  *   200 → { registrationRequired: true, registrationToken, profile: { email, fullName } }
  *         new Google user → finish the same verification form; registrationToken is short-lived and signed by our server
  *
+ *   POST /auth/verify-email         { token }  → 204 · 400 INVALID_OR_EXPIRED_TOKEN
+ *   POST /auth/resend-verification  (Bearer)   → 204 · 409 ALREADY_VERIFIED · 429 · 503 EMAIL_NOT_SENT
+ *
  *   GET  /auth/me → user  (same shape as above; used to keep the verification status in sync)
  */
 
@@ -299,6 +302,17 @@ export async function refreshSessionUser() {
   if (!user || typeof user !== "object") throw new ApiError("Unexpected response from the server.", { code: "BAD_RESPONSE" });
   updateSessionUser(user);
   return getSession()?.user ?? user;
+}
+
+/** Confirms the address from the link in the "confirm your email" message. */
+export async function verifyEmail(token) {
+  await apiRequest("/auth/verify-email", { method: "POST", body: { token } });
+  // Signed in on this device too: update the session. Failing here doesn't undo the confirmation.
+  await refreshSessionUser().catch(() => {});
+}
+
+export async function resendVerificationEmail() {
+  await apiRequest("/auth/resend-verification", { method: "POST", token: getSession()?.token });
 }
 
 /** "Keep me signed in" → localStorage (survives restarts); otherwise this tab only. */

@@ -6,7 +6,7 @@ import { HttpError } from "../http.js";
 export const findUser = (where, params) =>
   queryOne(
     `select u.id, u.public_id, u.matricule, u.full_name, u.email, u.password_hash, u.role, u.status,
-            u.auth_provider, u.verification_status,
+            u.auth_provider, u.verification_status, u.email_verified_at,
             (select s.rejection_reason from verification_submissions s
               where s.user_id = u.id order by s.submitted_at desc, s.id desc limit 1) as rejection_reason,
             p.user_id is not null as profile_completed, d.name as field, p.level
@@ -24,6 +24,7 @@ export const publicUser = (u) => ({
   email: u.email,
   role: u.role,
   authProvider: u.auth_provider,
+  emailVerified: u.email_verified_at !== null,
   verificationStatus: u.verification_status,
   rejectionReason: u.verification_status === "rejected" ? u.rejection_reason : null,
   profileCompleted: u.profile_completed,

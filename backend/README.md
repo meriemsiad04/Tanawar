@@ -26,8 +26,16 @@ Delete `.env.local` to go back to the in-browser demo.
 | `POST /api/auth/register` | multipart sign-up with the verification document → pending account + token |
 | `POST /api/auth/login` | `{ matricule, password }` → `{ token, user }` |
 | `POST /api/auth/google` | `{ idToken }` (needs `GOOGLE_CLIENT_ID` and `APP_SECRET`) |
+| `POST /api/auth/verify-email` | `{ token }` from the e-mail link |
+| `POST /api/auth/resend-verification` | sends a new link (signed in) |
 | `GET /api/auth/me` | the signed-in user |
 | `POST /api/auth/logout` · `/logout-all` | revoke this token · every token |
+
+## E-mail verification
+
+Email sign-ups get a link (valid 30 minutes, single use). With `SMTP_URL` empty, the message is
+**printed in the API terminal**: copy the link into your browser. Confirming the address does not
+block or grant access; admin approval is still the gate.
 
 ## Layout
 

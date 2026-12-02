@@ -25,7 +25,8 @@ export function errorHandler(err, req, res, next) {
   const dbStatus = DB_STATUS[err.code];
   if (dbStatus) {
     const code = String(err.code).startsWith("TW") ? err.message : "VALIDATION_ERROR";
-    return res.status(dbStatus).json({ code, message: code });
+    const message = code === "INVALID_OR_EXPIRED_TOKEN" ? "This link is invalid or has expired." : code;
+    return res.status(dbStatus).json({ code, message });
   }
   // Body parser errors (bad JSON, body too large) carry their own 4xx status.
   if (err.status >= 400 && err.status < 500) {

@@ -11,6 +11,7 @@ import {
   resubmitVerification,
   validateVerification,
 } from "../../services/verificationService.js";
+import { getSession, refreshSessionUser, resendVerificationEmail } from "../../services/authService.js";
 
 const POLL_MS = 30_000;
 const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : null);
@@ -81,6 +82,8 @@ export default function VerificationStatusP({ onLogout }) {
             </div>
           </div>
 
+          <EmailNotice />
+
           {rejected && (
             <div role="note" className="flex flex-col gap-1 rounded-xl border border-live/25 bg-danger-soft px-4 py-3">
               <p className="text-[13px] font-bold leading-[18px] text-live">Reason from the administrator</p>
@@ -119,6 +122,52 @@ export default function VerificationStatusP({ onLogout }) {
           )}
         </section>
       </main>
+    </div>
+  );
+}
+
+/** Shown while the email address isn't confirmed. */
+function EmailNotice() {
+  const [user, setUser] = useState(() => getSession()?.user);
+  const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
+
+  // The link may have been opened on another device: re-read the user when this tab gets focus.
+  useEffect(() => {
+    const refresh = () => refreshSessionUser().then(setUser).catch(() => {});
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, []);
+
+  if (user?.emailVerified !== false) return null;
+
+  const resend = async () => {
+    setSending(true);
+    try {
+      await resendVerificationEmail();
+      setMessage("A new link is on its way.");
+    } catch (err) {
+      setMessage(err?.message || "Something went wrong. Please try again.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-line bg-surface-2 px-4 py-3">
+      <Icon name="mail" size="md" className="text-primary-text" />
+      <p className="min-w-0 flex-1 text-sm text-fg">
+        Confirm your email: we sent a link to <strong className="break-all">{user.email}</strong>.
+      </p>
+      <Button size="s" variant="outline" onClick={resend} disabled={sending}>
+        {sending ? "Sending…" : "Resend link"}
+      </Button>
+      {message && (
+        <p role="status" className="w-full text-[13px] text-fg-2">
+          {message}
+        </p>
+      )}
     </div>
   );
 }

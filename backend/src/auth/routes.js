@@ -4,10 +4,11 @@ import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { query, queryOne } from "../db.js";
 import { HttpError } from "../http.js";
+import { sendVerificationEmail } from "./emailVerification.js";
 import { removeDocument, storeDocument, uploadDocument } from "./documents.js";
 import { createRegistrationToken, readRegistrationToken, verifyGoogleToken } from "./google.js";
 import { requireAuth } from "./middleware.js";
-import { createSession } from "./sessions.js";
+import { createSession, hashToken } from "./sessions.js";
 import { assertNotBlocked, findUser, publicUser } from "./users.js";
 import { MATRICULE_PATTERN, text, validateRegistration } from "./validate.js";
 
@@ -72,7 +73,18 @@ authRouter.post("/register", limit(20), uploadDocument, async (req, res) => {
     await removeDocument(document.storageKey); // no account, so don't keep their document
     throw err;
   }
-  res.status(201).json(await signedIn(await findUser("u.id = $1", [userId]), req));
+  const user = await findUser("u.id = $1", [userId]);
+  // Google already proved the address. The account exists now, so a mail problem must not fail
+  // the sign-up (the student can ask for a new link); and don't wait for a slow mail server.
+  if (!google) {
+    try {
+      const { sent } = await sendVerificationEmail(user);
+      sent.catch((err) => console.error("Verification e-mail not sent:", err.message));
+    } catch (err) {
+      console.error("Verification e-mail not created:", err.message);
+    }
+  }
+  res.status(201).json(await signedIn(user, req));
 });
 
 authRouter.post("/google", limit(100), async (req, res) => {
@@ -84,6 +96,24 @@ authRouter.post("/google", limit(100), async (req, res) => {
     registrationToken: createRegistrationToken(google),
     profile: { email: google.email, fullName: google.fullName },
   });
+});
+
+// No sign-in needed: the link is often opened on another device. Holding the token is the proof.
+authRouter.post("/verify-email", limit(30), async (req, res) => {
+  await query("select verify_email($1)", [hashToken(text(req.body?.token))]);
+  res.status(204).end();
+});
+
+authRouter.post("/resend-verification", requireAuth, limit(5, { keyGenerator: (req) => String(req.user.id) }), async (req, res) => {
+  if (req.user.email_verified_at) throw new HttpError(409, "ALREADY_VERIFIED", "Your email is already confirmed.");
+  const { sent } = await sendVerificationEmail(req.user);
+  try {
+    await sent;
+  } catch (err) {
+    console.error("Verification e-mail not sent:", err.message);
+    throw new HttpError(503, "EMAIL_NOT_SENT", "We couldn't send the email. Please try again later.");
+  }
+  res.status(204).end();
 });
 
 authRouter.get("/me", requireAuth, (req, res) => res.json(publicUser(req.user)));
