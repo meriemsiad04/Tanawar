@@ -1,6 +1,6 @@
 # Tanawar API
 
-Node 22 + Express + PostgreSQL. So far: **authentication**.
+Node 22 + Express + PostgreSQL. So far: **authentication** and **creating study sessions**.
 
 ## First run
 
@@ -30,6 +30,30 @@ Delete `.env.local` to go back to the in-browser demo.
 | `POST /api/auth/resend-verification` | sends a new link (signed in) |
 | `GET /api/auth/me` | the signed-in user |
 | `POST /api/auth/logout` · `/logout-all` | revoke this token · every token |
+| `POST /api/sessions` | create a session (approved students); the creator becomes its host → `201` the session |
+
+## Sessions
+
+`POST /api/sessions` takes what the Create Session form sends:
+
+| Field | Rule |
+|---|---|
+| `type` | `instant` (starts now) or `scheduled` (needs `startsAt` in the future) |
+| `title` | 3–100 characters |
+| `description` | 1–500 characters |
+| `level` + `module` | a module name taught at that level (`module_levels`) |
+| `seats` | 1–200 participants, the host not counted |
+| `duration` (or `durationMin`) | 15–480 minutes; scheduled sessions default to 60 (the form has no field for it yet) |
+| `mode` | `online` + `meetingLink` (http/https) or `onsite` + `location` (a name from `locations`) |
+| `visibility` | `public` (join at once) or `private` (join requests), default `public` |
+
+Wrong fields → `422 { fields: { name: message } }`. A host already running a session at that time → `409 SESSION_OVERLAP`.
+The client never chooses the status: instant → `approved`; scheduled → `pending` if the admin setting
+`platform_settings.require_session_approval` is on, else `approved` (the default).
+
+Statuses: stored `pending | approved | rejected | cancelled | completed`; the API shows an approved session as
+`active` while it runs and `completed` once it has ended. Participants are in `session_members`
+(seats enforced by a trigger), private-session requests in `join_requests` (`pending | accepted | rejected | cancelled`).
 
 ## E-mail verification
 
@@ -46,6 +70,9 @@ src/auth/routes.js    the endpoints above: start reading here
 src/auth/middleware.js  requireAuth, requireVerified, requireAdmin (use them on new routes)
 src/auth/sessions.js  tokens (only their SHA-256 hash is stored)
 src/auth/documents.js upload checks and private storage
+src/sessions/routes.js  POST /sessions
+src/sessions/validate.js  the Create Session field rules
+src/sessions/sessions.js  reading a session and the JSON the frontend expects
 ```
 
 A token lasts 30 days. The `refresh_tokens` table holds these session tokens (one row per
