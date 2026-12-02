@@ -2,6 +2,7 @@
 import cors from "cors";
 import express from "express";
 import { authRouter } from "./auth/routes.js";
+import { studentsRouter } from "./students/routes.js";
 import { config } from "./config.js";
 import { HttpError, errorHandler } from "./http.js";
 
@@ -17,6 +18,7 @@ api.use((req, res, next) => {
   next();
 });
 api.use("/auth", authRouter);
+api.use("/students", studentsRouter);
 app.use("/api", api);
 
 app.use((req) => {
