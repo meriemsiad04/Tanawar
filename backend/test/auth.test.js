@@ -16,6 +16,10 @@ test("auth API", { skip: !url && "set TEST_DATABASE_URL to run" }, async (t) => 
   process.env.UPLOAD_DIR = uploads;
   const { app } = await import("../src/app.js");
   const { pool } = await import("../src/db.js");
+  const { mailer } = await import("../src/mail.js");
+  const inbox = [];
+  t.mock.method(mailer, "send", async (message) => inbox.push(message));
+  const tokenIn = (message) => message.text.match(/#token=([\w-]+)/)[1];
   let server;
   let base;
   await new Promise((resolve) => (server = app.listen(0, resolve)));
@@ -90,6 +94,32 @@ test("auth API", { skip: !url && "set TEST_DATABASE_URL to run" }, async (t) => 
     assert.equal(sameEmail.data.code, "EMAIL_TAKEN");
     assert.equal(await storedFiles(), 1);
     assert.equal((await login(matricule, "secret123")).status, 200);
+  });
+
+  await t.test("the password is stored hashed and nobody can choose their role", async () => {
+    const other = `8${matricule.slice(1)}`;
+    const body = form({ matricule: other, email: `x${email}`, role: "admin", verification_status: "approved" });
+    const { data } = await call("/auth/register", { method: "POST", body });
+    assert.equal(data.user.role, "student");
+    assert.equal(data.user.verificationStatus, "pending");
+    const { rows } = await pool.query("select password_hash from users where matricule = $1", [other]);
+    assert.match(rows[0].password_hash, /^\$2[aby]\$12\$/);
+  });
+
+  await t.test("email verification: one working link at a time, used once", async () => {
+    const { token } = (await login(matricule, "secret123")).data;
+    const first = inbox.find((m) => m.to === email);
+    assert.ok(first, "registration sends a link");
+    assert.equal((await call("/auth/me", { token })).data.emailVerified, false);
+
+    assert.equal((await call("/auth/resend-verification", { method: "POST", token })).status, 204);
+    const second = inbox.at(-1);
+    const verify = (message) => call("/auth/verify-email", { method: "POST", body: { token: tokenIn(message) } });
+    assert.equal((await verify(first)).data.code, "INVALID_OR_EXPIRED_TOKEN");
+    assert.equal((await verify(second)).status, 204);
+    assert.equal((await verify(second)).status, 400);
+    assert.equal((await call("/auth/me", { token })).data.emailVerified, true);
+    assert.equal((await call("/auth/resend-verification", { method: "POST", token })).data.code, "ALREADY_VERIFIED");
   });
 
   await t.test("logout revokes only that token; logout-all revokes every one", async () => {

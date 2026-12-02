@@ -20,6 +20,7 @@ import ProfileP from "./pages/Student/Profile/ProfileP.jsx";
 import EditorProfileP from "./pages/Student/Profile/EditorProfileP.jsx";
 import StudentProfileP from "./pages/Student/Profile/StudentProfileP.jsx";
 import VerificationStatusP from "./pages/Student/VerificationStatusP.jsx";
+import VerifyEmail from "./pages/auth/VerifyEmail.jsx";
 import NotFoundP from "./pages/errors/NotFoundP.jsx";
 import AdminLayout from "./layouts/AdminLayout.jsx";
 import RegistrationsP from "./pages/admin/RegistrationsP.jsx";
@@ -72,6 +73,9 @@ export default function App() {
   const session = getSession();
   const path = window.location.pathname.replace(/\/+$/, "") || "/";
   const role = session?.user?.role;
+
+  // Opened from an e-mail link, signed in or not.
+  if (path === "/verify-email") return <VerifyEmail />;
 
   // Admin area. The role check here is UX only: the server must reject non-admins on every /admin/* endpoint.
   if (path.startsWith("/admin") && session?.user) {

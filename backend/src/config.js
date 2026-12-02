@@ -11,4 +11,9 @@ export const config = {
   googleClientId: process.env.GOOGLE_CLIENT_ID || null,
   appSecret: process.env.APP_SECRET || null,
   sessionDays: 30,
+  // Where links in e-mails point (the frontend).
+  appUrl: (process.env.APP_URL || "http://localhost:5173").replace(/\/+$/, ""),
+  smtpUrl: process.env.SMTP_URL || null,
+  mailFrom: process.env.MAIL_FROM || "TANAWAR <no-reply@tanawar.local>",
+  production: process.env.NODE_ENV === "production",
 };
