@@ -1,13 +1,15 @@
 # Tanawar database (PostgreSQL 16+)
 
+The database for the backend described in `docs/` and in the header comments of `src/services/*.js`.
+
 ```
 backend/db/
 ├── migrations/
 │   ├── 000_setup.sql      roles, schema, extensions, default privileges (superuser, once)
-│   ├── 001_schema.sql     21 tables, constraints, indexes            (tanawar_owner)
-│   └── 002_functions.sql  triggers + atomic functions                  (tanawar_owner)
-├── seed.sql               development data                             (tanawar_owner)
-└── tests/concurrency_test.sh   parallel-requests test                  (tanawar_app)
+│   ├── 001_schema.sql     29 tables, constraints, indexes, UMBB faculties  (tanawar_owner)
+│   └── 002_functions.sql  triggers + atomic functions                       (tanawar_owner)
+├── seed.sql               development data                                  (tanawar_owner)
+└── tests/concurrency_test.sh   14 checks with parallel connections          (tanawar_app)
 ```
 
 ## Install
@@ -26,94 +28,145 @@ The API's `.env` uses the **app** role, never the owner or `postgres`:
 DATABASE_URL=postgres://tanawar_app:CHANGE_ME@localhost:5432/tanawar
 ```
 
+Dev accounts from `seed.sql` (same as the frontend demo, sign in with the matricule):
+
+| Matricule | Password | Who |
+|---|---|---|
+| `100000000001` | `admin1234` | admin |
+| `202131012345` | `demo1234` | Sara, approved, L3 Informatique |
+| `202131012346` / `…47` | `demo1234` | Yacine, Lina, approved |
+| `202131012348` | `demo1234` | Omar, **pending** (in the admin review queue) |
+
+The seed's departments, locations and modules are the frontend's placeholder lists (`src/data/*`). Replace them with UMBB's real ones from the admin panel.
+
 ## Tables
+
+| Frontend | Tables |
+|---|---|
+| Sign up / sign in / Google (`docs/registration-verification.md`) | `users`, `verification_submissions`, `document_access_log`, `auth_tokens`, `refresh_tokens` |
+| Profile setup / profile (`profileService.js`) | `user_profiles`, `user_strong_modules` |
+| Settings (`docs/settings.md`) | `user_settings`, `user_favorite_modules`, `user_learning_goals`, `user_study_times`; devices = `refresh_tokens` |
+| Sessions, join requests, classroom (`sessionsService.js`) | `study_sessions`, `session_members`, `join_requests`, `session_messages`, `resources` |
+| Connections, ratings (`studentsService.js`) | `connections`, `student_ratings` |
+| Study With Me (`docs/study-with-me.md`) | `study_rooms`, `study_sittings`, view `study_sittings_effective` |
+| Notifications | `notifications` |
+| Admin | `faculties`, `departments`, `locations`, `modules`, `module_levels`, `reports`, `user_sanctions`, `platform_settings` |
 
 ```mermaid
 erDiagram
+  faculties ||--o{ departments : has
+  departments ||--o{ user_profiles : "major"
   users ||--|| user_profiles : has
   users ||--|| user_settings : has
-  users ||--o{ user_modules : studies
-  users ||--o{ auth_tokens : ""
-  users ||--o{ refresh_tokens : ""
-  faculties ||--o{ departments : has
-  departments ||--o{ user_profiles : ""
-  modules ||--o{ module_translations : "name per locale"
-  modules ||--o{ user_modules : ""
+  users ||--o{ verification_submissions : "attempts"
+  verification_submissions ||--o{ document_access_log : "who opened it"
+  users ||--o{ refresh_tokens : "devices"
+  modules ||--o{ module_levels : "taught at"
   users ||--o{ study_sessions : hosts
   modules ||--o{ study_sessions : ""
+  locations ||--o{ study_sessions : "onsite"
   study_sessions ||--o{ session_members : ""
-  study_sessions ||--o{ join_requests : ""
-  study_sessions ||--o{ session_messages : "classroom chat"
-  users ||--o{ resources : uploads
-  modules ||--o{ resources : ""
-  users ||--o{ connections : ""
+  study_sessions ||--o{ join_requests : "private"
+  study_sessions ||--o{ resources : "attached"
+  users ||--o{ connections : friends
+  users ||--o{ student_ratings : rates
+  study_rooms ||--o{ study_sittings : ""
+  users ||--o{ study_sittings : studies
   users ||--o{ notifications : receives
-  users ||--o{ reports : files
-  users ||--o{ user_sanctions : ""
 ```
 
-| Frontend page | Tables |
-|---|---|
-| Register / Login / VerifyEmail / Forget / Reset | `users`, `auth_tokens`, `refresh_tokens` |
-| Profile / Settings | `user_profiles`, `user_settings`, `user_modules`, `departments`, `faculties` |
-| Explore / Create / Edit / Details / MySessions | `study_sessions`, `session_members` |
-| JoinReq | `join_requests` |
-| Classroom | `session_messages`, `session_members`, `resources.session_id` |
-| Resources / ResourcesModeration | `resources` |
-| Connections | `connections` |
-| Notifications | `notifications` |
-| Admin: Modules / Reports / Users / Settings | `modules`, `module_translations`, `reports`, `user_sanctions`, `platform_settings`, `faculties`, `departments` |
+**University structure.** One university (UMBB), so there is no universities table: faculties (INGM, INIM, INH, Boudouaou, INELEC, inserted by the migration) → departments. A student's **major is their department**; their faculty is found through it. Admins add and rename faculties, departments, locations and modules. To retire one, set `is_active = false`: deleting one that is in use is refused.
 
-**University structure:** the platform serves one university (UMBB), so there is no universities table. UMBB has faculties (INGM, INIM, INH, Boudouaou, INELEC), each faculty has departments, and a student's profile points to their department. Their faculty is found through the department, so it is not stored twice. Admins add and rename faculties and departments. To retire one, set `is_active = false`: deleting a faculty that has departments, or a department that has students, is refused.
-
-**Languages:** interface translation is done by i18n in the frontend. The database only stores two language values as `app_locale` (`'en'`, `'fr'`, `'ar'`): `user_settings.preferred_locale` (for e-mails) and `study_sessions.language` (the language a session is given in).
+**Languages.** The UI is translated by i18n. The database stores only `user_settings.language` (`en`/`fr`/`ar`).
 
 ## Primary key strategy
 
 | Kind of table | Primary key | Why |
 |---|---|---|
-| Entities (users, sessions, resources …) | `id bigint generated always as identity` | 8 bytes, sequential (fast inserts and joins), cannot be written by mistake |
-| Link tables (user_modules, session_members …) | composite `(a_id, b_id)` | the pair *is* the identity and duplicates are impossible |
+| Entities (users, sessions, rooms …) | `id bigint generated always as identity` | 8 bytes, sequential (fast inserts and joins), cannot be written by mistake |
+| Link tables (session_members, module_levels …) | composite `(a_id, b_id)` | the pair *is* the identity; duplicates are impossible |
 | 1:1 extensions (user_profiles, user_settings) | `user_id` (also the FK) | exactly one row per user |
+| Capped lists (strong modules ≤ 8, favourites ≤ 10, goals ≤ 3) | `(user_id, position)` + `CHECK (position ≤ N)` | the limit is part of the key, so it holds even under concurrent saves, without any lock |
 | Single-row config (platform_settings) | `id boolean` that must be `true` | a second row is impossible |
 
-`users`, `study_sessions` and `resources` also have `public_id uuid`. **Put `public_id` in URLs and JSON responses, never `id`**, so nobody can enumerate `/users/1`, `/users/2`, …
+`users`, `study_sessions`, `resources` and `study_rooms` also have `public_id uuid`. **Put `public_id` in URLs and JSON, never `id`**, so nobody can enumerate `/students/1`, `/students/2`, …
 
 ## Normalisation (3NF)
 
-- Each fact is stored once: no `member_count`, no `unread_count`, no copied host names. Compute them with queries.
-- Translations get their own table (`module_translations`) instead of `name_en/name_fr/name_ar` columns.
-- Notifications store references (type + ids) instead of text, so the frontend shows them in the reader's language.
-- Reports keep one target column per kind and a CHECK makes exactly one of them set. The target type is not stored a second time.
-- `users.status` is the current state, and `user_sanctions` is the history of why it changed (an audit log).
+- Each fact is stored once. Seats booked, rating average/count, study time, `profileCompleted` (= a profile row exists) and session "live" (= approved and now between start and end) are computed, never stored.
+- The resource kind shown in the UI (`pdf`, `video`, `image`, `link`) is derived from `kind` + `mime_type`.
+- Notifications store references (type + ids), not text, so each student reads them in their own language.
+- `users.verification_status` and `users.status` are the *current* state; `verification_submissions` and `user_sanctions` are the history of why it changed.
+- A verification submission keeps the name and matricule *as submitted in that attempt*: that's audit history, not a copy.
 
 ## Concurrency and ACID
 
 | Race condition | Protection |
 |---|---|
-| 20 students accepted into a 3-seat session at the same moment | `session_members` trigger locks the session row (`FOR NO KEY UPDATE`) then counts. Joins on the same session queue up; other sessions are not blocked. |
-| Double click on "Join" | partial unique index `join_requests_one_pending_uk` |
-| Host creates two sessions at overlapping times | exclusion constraint `study_sessions_host_no_overlap_ex` |
-| Two admins approve/reject the same session | conditional update `… where status = 'pending'`: only one matches |
-| A and B click "Connect" on each other | unique index on `(least, greatest)` of the pair; the second request auto-accepts |
-| Password reset link opened twice | single `update … where used_at is null … returning` |
-| Two tabs edit the same session | `version` column (optimistic locking, see below) |
-| A step fails halfway (accept: request + member + notification) | each function is one transaction: all or nothing |
+| Two sign-ups with the same matricule / e-mail / Google account | unique indexes → `MATRICULE_TAKEN`, `EMAIL_TAKEN`, `GOOGLE_ACCOUNT_EXISTS` |
+| Two admins review the same registration or session | `UPDATE … WHERE status = 'pending'` → the second gets `ALREADY_REVIEWED` |
+| 20 students take the last 3 seats | `session_members` trigger locks the session row (`FOR NO KEY UPDATE`), counts, then inserts → `SESSION_FULL` |
+| Double click on "Request to join" | partial unique index (one pending request per student and session) |
+| Host creates two sessions at overlapping times | exclusion constraint on `(host_id, time range)` |
+| Same student joins study rooms from several tabs | the student's row is locked, plus a unique index on open sittings → one open sitting, always |
+| Student creates 10 rooms at once (limit 3 / 24 h) | the student's row is locked, then the rooms are counted → `ROOM_LIMIT` |
+| A and B click "Add friend" on each other | unique index on the pair; the second request auto-accepts |
+| Reset / confirmation link opened twice | one conditional `UPDATE … WHERE used_at IS NULL` |
+| Two tabs edit the same session or profile | `version` column (optimistic locking) |
+| A step fails halfway (register = user + settings + submission) | each function is one transaction: all or nothing |
 
 `tests/concurrency_test.sh` checks all of these with parallel connections.
 
-Rules for your Node code:
+Rules for the Node code:
 
-1. Keep the default isolation level, **READ COMMITTED**. The capacity trigger refuses REPEATABLE READ because it would count members from a stale snapshot.
-2. Keep transactions short. Never call an e-mail service, an upload or any external API while a transaction is open. The app role is also capped (`statement_timeout 5s`, `lock_timeout 3s`, `idle_in_transaction_session_timeout 10s`).
-3. When you lock several things, lock the **session row first**, then requests and members. The functions in `002_functions.sql` already follow this order.
+1. Keep the default isolation level, **READ COMMITTED**. The seats trigger refuses REPEATABLE READ because it would count from a stale snapshot.
+2. Keep transactions short. Never call e-mail, file storage or Google inside a transaction. The app role is capped anyway (`statement_timeout 5s`, `lock_timeout 3s`, `idle_in_transaction_session_timeout 10s`).
+3. Lock order is **users row → session row → child rows**. The functions already follow it.
+
+## Study With Me timing
+
+Implements the rules of `docs/study-with-me.md`:
+
+- All times come from the database clock. Inserts force `joined_at`/`last_heartbeat_at` to `now()`. A trigger refuses any other heartbeat time, any change to `joined_at`, and any change to a closed sitting.
+- **Always read sittings through the view `study_sittings_effective`.** It already treats a sitting with no heartbeat for 90 s as ended at its last heartbeat (`is_open`, effective `left_at`), so nobody is shown as studying after they left, even before the sweep runs.
+- `heartbeat_study_room()` only accepts a sitting whose last heartbeat is less than 90 s old. A late heartbeat gets `NOT_IN_ROOM` and never revives it.
+- `study_daily_seconds(user, from, to)` returns seconds per calendar day in `Africa/Algiers`, splitting sittings that cross midnight. `todaySeconds`, `weekSeconds`, `last7`, `bestDaySeconds` and `streakDays` come from it.
+- The setting `learning.studyWithMe.showInRanking` (`user_settings.swm_show_in_ranking`) must be applied in the participant-list query.
+
+## Settings enforced by the database
+
+- **Notifications**: a trigger silently drops notifications the recipient turned off (sessions, reminders, friend requests, resources, achievements). Account and verification notifications always go through.
+- **Friend requests**: `send_connection_request()` refuses when the addressee chose `nobody`, or `sameMajor` and the departments differ (`FRIEND_REQUESTS_NOT_ALLOWED`).
+- The `profile_visibility`, `activity_visibility` and `stats_visibility` audiences must be applied in the queries that show *another* student's data (`friends` = accepted connections).
 
 ## Protection
 
-- **SQL injection:** always use parameters (`$1`, `$2`) with `pg`. Never build SQL with template strings. If an injection still slipped through, the `tanawar_app` role cannot DROP, TRUNCATE, ALTER, hard-delete users or delete audit rows.
-- **Least privilege:** migrations run as `tanawar_owner`; the API runs as `tanawar_app`.
-- **Secrets:** the database only accepts bcrypt/argon2 password hashes (CHECK constraint). E-mail and refresh tokens are stored as SHA-256 hashes, never as raw tokens.
-- **Data integrity:** CHECK constraints guard e-mail format, lengths, session times, capacity, file-vs-link rules and status consistency. Triggers enforce the allowed status transitions.
+- **SQL injection**: always use parameters (`$1`, `$2`) with `pg`, never template strings. Even if an injection slipped through, `tanawar_app` cannot DROP, TRUNCATE, ALTER, hard-delete users, rewrite submitted documents or audit logs, or change study times.
+- **Least privilege**: migrations run as `tanawar_owner`, the API runs as `tanawar_app`.
+- **Secrets**: only bcrypt/argon2 password hashes are accepted. E-mail and refresh tokens are stored as SHA-256 hashes. ID documents: only the private storage key, MIME (JPEG/PNG/WEBP/PDF), size ≤ 5 MB and SHA-256 are stored, and every admin access is logged through `log_document_access()`.
+- **Defence in depth**: hosting, joining, attaching, rating and studying check in the database that the account is active and approved (`VERIFICATION_PENDING`, `VERIFICATION_REJECTED`, `ACCOUNT_SUSPENDED`), in addition to the API middleware.
+- **Account deletion**: `delete_account()` cancels hosted sessions (participants are notified), signs out every device, erases profile, settings and verification records, and anonymises the user row. It returns the storage keys of the files the API must delete. The matricule and e-mail become free again.
+
+## Functions the API calls
+
+| Endpoint | SQL |
+|---|---|
+| `POST /auth/register` | `register_user(method, email, password_hash, google_sub, full_name, matricule, document_type, storage_key, original_name, mime_type, size_bytes, sha256)` → user id |
+| `POST /students/me/verification` | `resubmit_verification(user_id, full_name, matricule, document_type, storage_key, original_name, mime_type, size_bytes, sha256)` |
+| `POST /admin/registrations/:id/approve` · `/reject` | `review_registration(submission_id, admin_id, approve, reason)` |
+| `GET /admin/registrations/:id/document` | `log_document_access(submission_id, admin_id)` → storage key |
+| E-mail links | `verify_email(token_hash)`, `reset_password(token_hash, new_hash)`, `confirm_email_change(token_hash)` |
+| `POST /sessions/:id/join` · `/leave` | `join_session(session_id, user_id)`, `leave_session(session_id, user_id)` |
+| `POST` · `DELETE /sessions/:id/join-requests` | `request_to_join(session_id, user_id, message)`, `cancel_join_request(session_id, user_id)` |
+| `POST /join-requests/:id/approve` · `/decline` | `accept_join_request(request_id, host_id)`, `reject_join_request(request_id, host_id)` |
+| Cancel a session / admin review | `cancel_session(session_id, host_id)`, `review_session(session_id, admin_id, approve, reason)` |
+| `POST /students/:id/friend-requests` | `send_connection_request(from_id, to_id)`, `respond_connection_request(id, user_id, accept)` |
+| `PUT /students/:id/rating` | `rate_student(rater_id, rated_id, value, comment)` → `{ rating, rating_count }` |
+| `POST /study-rooms/:id/join` · `/leave` · `/heartbeat` | `join_study_room(room_id, user_id)`, `leave_study_room(room_id, user_id)`, `heartbeat_study_room(room_id, user_id)` |
+| `GET /study-rooms/me/stats` | `study_daily_seconds(user_id, from, to)` |
+| `POST /students/me/deactivate` · `DELETE /students/me` | `deactivate_account(user_id)`, `delete_account(user_id)` → storage keys to delete |
+
+Creating sessions, rooms, resources and saving profile/settings are plain `INSERT`/`UPDATE`s: the triggers enforce the rules. An instant session starts at the database's `now()` and is approved immediately. A scheduled one must start in the future, and it needs admin approval only if `platform_settings.require_session_approval` is on (off by default).
 
 ## Using it from Node.js (`npm i pg`)
 
@@ -124,8 +177,9 @@ export const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, ma
 
 // Parameters, always:
 const { rows } = await pool.query(
-  'select id, public_id, password_hash, role, status from users where email = $1 and deleted_at is null',
-  [email.trim().toLowerCase()],
+  `select id, public_id, password_hash, role, status, verification_status
+     from users where matricule = $1 and deleted_at is null`,
+  [matricule],
 );
 
 // Multi-step operations: call the function, it is already one transaction.
@@ -138,46 +192,33 @@ const r = await pool.query(
    returning public_id, version`,
   [title, description, publicId, req.user.id, version],
 );
-if (r.rowCount === 0) throw new HttpError(409, 'session_was_modified');
-
-// Your own multi-statement transaction:
-export async function withTransaction(fn) {
-  const client = await pool.connect();
-  try {
-    await client.query('begin');
-    const result = await fn(client);
-    await client.query('commit');
-    return result;
-  } catch (err) {
-    await client.query('rollback');
-    throw err;
-  } finally {
-    client.release();
-  }
-}
+if (r.rowCount === 0) throw new HttpError(409, 'SESSION_WAS_MODIFIED');
 ```
 
-Error mapping for your Express error handler:
+Error handling: database errors already carry the frontend's error codes.
 
 ```js
-const PG_STATUS = {
-  TW400: 400, TW403: 403, TW404: 404, TW409: 409,   // raised by 002_functions.sql
-  '23505': 409,   // unique violation      (err.constraint = name)
-  '23P01': 409,   // exclusion violation   (overlapping sessions)
-  '23514': 400,   // check violation
-  '23503': 400,   // foreign key violation
-  '57014': 503,   // statement timeout
-};
-// err.message for TW*** codes is a stable key ('session_full', 'already_member' ...)
-// to translate with your en/fr/ar locale files.
+const STATUS = { TW400: 400, TW403: 403, TW404: 404, TW409: 409, TW429: 429,
+                 '23505': 409, '23P01': 409, '23514': 422, '23503': 422, '57014': 503 };
+
+app.use((err, req, res, next) => {
+  const status = STATUS[err.code];
+  if (!status) return next(err);
+  // TW*** errors: err.message is the code ('MATRICULE_TAKEN', 'SESSION_FULL', 'NOT_IN_ROOM' ...)
+  // constraint errors: err.constraint names the rule that failed
+  const code = err.code.startsWith('TW') ? err.message : (err.constraint ?? 'VALIDATION_ERROR');
+  res.status(status).json({ code, message: code });
+});
 ```
 
-## Scheduled jobs (node-cron)
+## Scheduled jobs (node-cron or pg_cron)
 
 ```js
-cron.schedule('*/10 * * * *', () => pool.query('select complete_finished_sessions()'));
-cron.schedule('0 3 * * *', () => pool.query(
+cron.schedule('*/30 * * * * *', () => pool.query('select expire_stale_sittings()'));     // every 30 s
+cron.schedule('*/5 * * * *',    () => pool.query('select complete_finished_sessions()'));
+cron.schedule('0 * * * *',      () => pool.query('select archive_idle_study_rooms()'));
+cron.schedule('0 3 * * *',      () => pool.query(
   "delete from auth_tokens where expires_at < now() - interval '7 days'"));
-cron.schedule('0 3 * * *', () => pool.query(
-  "delete from refresh_tokens where expires_at < now() - interval '7 days'"));
+cron.schedule('0 3 * * *',      () => pool.query(
+  "delete from refresh_tokens where expires_at < now() - interval '30 days'"));
 ```
