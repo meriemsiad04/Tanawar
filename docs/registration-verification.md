@@ -54,8 +54,10 @@ All bodies are JSON unless marked multipart. Errors: `{ code, message, ...extra 
 | `POST /auth/google` | `{ idToken }` | existing account: `200 { token, user }`. New: `200 { registrationRequired: true, registrationToken, profile: { email, fullName } }` | `401` invalid token |
 | `POST /auth/login` | `{ matricule, password }` | `200 { token, user }` (**also for pending / rejected students**) | `401`, `429`, `403 ACCOUNT_SUSPENDED` |
 | `GET /auth/me` | | `200 user` | `401` |
+| `POST /auth/verify-email` | `{ token }` (from the e-mail link, `/verify-email#token=…`) | `204` | `400 INVALID_OR_EXPIRED_TOKEN`, `429` |
+| `POST /auth/resend-verification` | (Bearer) | `204` | `409 ALREADY_VERIFIED`, `429`, `503 EMAIL_NOT_SENT` |
 
-`user` = `{ id, matricule, fullName, email, role, authProvider, verificationStatus, rejectionReason, profileCompleted, field?, level?, avatarUrl? }`
+`user` = `{ id, matricule, fullName, email, role, authProvider, emailVerified, verificationStatus, rejectionReason, profileCompleted, field?, level?, avatarUrl? }`
 
 ### Student (Bearer token, allowed while pending / rejected)
 
