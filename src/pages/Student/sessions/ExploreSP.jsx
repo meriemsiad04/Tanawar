@@ -8,6 +8,7 @@ import { fieldShell } from "../../../Components/uiC/fieldShell.js";
 import SessionListCard from "../../../Components/sharedC/SessionListCard.jsx";
 import CreateSessionModal from "../../../Components/sharedC/CreateSessionModal.jsx";
 import LeaveSessionDialog from "../../../Components/sharedC/LeaveSessionDialog.jsx";
+import OwnerSessionDialogs from "../../../Components/sharedC/OwnerSessionDialogs.jsx";
 import { useAsync } from "../../../hooks/useAsync.js";
 import { useSessionActions } from "../../../hooks/useSessionActions.js";
 import { LEVELS } from "../../../data/sessionOptions.js";
@@ -186,6 +187,12 @@ export default function ExploreSP({ user }) {
         </div>
       </section>
 
+      {actions.notice && (
+        <p role="status" className="text-[13px] font-bold text-fg">
+          {actions.notice}
+        </p>
+      )}
+
       {(actions.error || createError) && (
         <p role="alert" className="text-[13px] font-bold text-live">
           {actions.error || createError}
@@ -213,6 +220,8 @@ export default function ExploreSP({ user }) {
                 onCancel={actions.cancelRequest}
               onEnter={actions.enter}
               onLeave={actions.askLeave}
+              onEdit={actions.askEdit}
+              onDelete={actions.askDelete}
             />
           ))}
         </div>
@@ -228,6 +237,8 @@ export default function ExploreSP({ user }) {
       )}
 
       {createOpen && <CreateSessionModal user={user} onClose={() => setCreateOpen(false)} onCreate={addCreated} />}
+
+      <OwnerSessionDialogs {...actions.owner} />
 
       <LeaveSessionDialog
         session={actions.leaving}
