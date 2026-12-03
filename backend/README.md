@@ -1,6 +1,6 @@
 # Tanawar API
 
-Node 22 + Express + PostgreSQL. So far: **authentication** and **creating study sessions**.
+Node 22 + Express + PostgreSQL. So far: **authentication**, **study sessions** and **student suggestions / friend requests**.
 
 ## First run
 
@@ -41,6 +41,25 @@ Delete `.env.local` to go back to the in-browser demo.
 | `DELETE /api/sessions/:id/join-requests` | cancel your pending request → `204` |
 | `GET /api/sessions/join-requests` | host: pending requests on your sessions |
 | `POST /api/join-requests/:id/approve` · `/decline` | host: accept or decline a request → `204` |
+| `GET /api/students/me/modules` | my strong modules, then my favorite ones → `[{ code, name, publishedSessions }]` |
+| `GET /api/students/me/suggestions` | up to 50 students to befriend, best first (see Suggestions) |
+| `GET /api/students/me/friends` | accepted connections → `[{ id, fullName, major, level, rating, ratingCount, verified, avatarUrl }]` |
+| `POST /api/students/:id/friend-requests` | send a friend request, or accept theirs if they already asked → `204` |
+
+## Suggestions
+
+`/students/*` is for approved students only (admins → `403 STUDENTS_ONLY`).
+
+`GET /students/me/suggestions` → `[{ id, fullName, major, level, rating, ratingCount, verified, avatarUrl, modules: [code], friendStatus }]`.
+"Modules" are a student's strong modules (profile) and favorite modules (settings). Suggested: approved, active
+students with a profile, except me, anyone I already have a connection row with (friends, pending either way, or
+declined), anyone whose `profile_visibility` isn't `everyone`, and anyone whose `friend_requests` setting would refuse
+my request (`nobody`, or `sameMajor` with another department). Score, same as `rankSuggestions()` in the frontend:
+10 per shared module, +4 same department, +2 same level, + rating / 5.
+
+`POST /students/:id/friend-requests` (`id` = the student's public id) calls `send_connection_request()`: it notifies them,
+or accepts their pending request to me. Errors: `404 STUDENT_NOT_FOUND`, `400 CANNOT_CONNECT_TO_SELF`,
+`403 FRIEND_REQUESTS_NOT_ALLOWED`, `409 CONNECTION_ALREADY_EXISTS`, `429 RATE_LIMITED` (30 per 15 minutes).
 
 ## Sessions
 

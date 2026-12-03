@@ -14,7 +14,7 @@ import SuggestedStudentCard from "../../Components/sharedC/SuggestedStudentCard.
 import StudyWithMePanel from "../../Components/sharedC/StudyWithMePanel.jsx";
 import { classroomPath, joinSession, leaveSession } from "../../services/sessionsService.js";
 import { useAsync } from "../../hooks/useAsync.js";
-import { getModules, getSuggestedStudents, sendFriendRequest } from "../../services/studentsService.js";
+import { friendRequestError, getModules, getSuggestedStudents, sendFriendRequest } from "../../services/studentsService.js";
 
 // Placeholder data (Figma v1.1) until the sessions/bookings API is wired.
 
@@ -130,9 +130,9 @@ function ModulesAndStudents() {
     try {
       await sendFriendRequest(id);
       setFriend((f) => ({ ...f, [id]: "sent" }));
-    } catch {
+    } catch (err) {
       setFriend((f) => Object.fromEntries(Object.entries(f).filter(([k]) => k !== id)));
-      setFriendError("Couldn’t send the friend request. Please try again.");
+      setFriendError(friendRequestError(err));
     }
   };
 
