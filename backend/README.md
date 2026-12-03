@@ -95,6 +95,10 @@ can't be changed any more: `409 SESSION_IS_CLOSED` (the host can still list its 
 - Errors come with a readable `message`: `409 SESSION_FULL` (no seat left, also when the host accepts a request; the
   request then stays pending), `409 SESSION_NOT_OPEN` (not approved yet, over or cancelled), `409 ALREADY_JOINED`,
   `400 HOST_CANNOT_JOIN`. Seats are counted by the `session_members` trigger, so two students can never take the last seat.
+- **Full sessions**: once every seat is taken, the session is closed to new students, public or private: `/join` and
+  `/join-requests` both answer `409 SESSION_FULL` (a refused request is not stored and the host is not notified).
+  It opens again by itself as soon as a participant leaves or the host removes one. Every session object has
+  `full` (true/false) and `seatsLeft` (0 when full) so the frontend can show it.
 
 ## E-mail verification
 

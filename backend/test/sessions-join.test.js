@@ -179,6 +179,43 @@ test("sessions API: joining", { skip: !url && "set TEST_DATABASE_URL to run" }, 
     assert.equal((await requests()).filter((r) => r.sessionId === s.id).length, 1);
   });
 
+  await t.test("a full session says so and opens again when a seat frees up", async () => {
+    const s = await newSession({ seats: 1 });
+    assert.equal(s.full, false);
+    assert.equal(s.seatsLeft, 1);
+    const view = async () => (await call(`/sessions/${s.id}`, { method: "PATCH", token: host, body: {} })).data;
+
+    await call(`/sessions/${s.id}/join`, { method: "POST", token: sara });
+    assert.equal((await view()).full, true);
+    assert.equal((await view()).seatsLeft, 0);
+
+    // The host removes Sara: the seat is free again and Yacine can join.
+    const [saraIn] = await participants(s.id);
+    assert.equal((await call(`/sessions/${s.id}/participants/${saraIn.id}`, { method: "DELETE", token: host })).status, 204);
+    assert.equal((await view()).full, false);
+    assert.equal((await view()).seatsLeft, 1);
+    assert.equal((await call(`/sessions/${s.id}/join`, { method: "POST", token: yacine })).status, 204);
+  });
+
+  await t.test("a full private session refuses new join requests until a seat frees up", async () => {
+    const s = await newSession({ visibility: "private", seats: 1 });
+    const route = `/sessions/${s.id}/join-requests`;
+    await call(route, { method: "POST", token: sara });
+    const [saraReq] = (await requests()).filter((r) => r.sessionId === s.id);
+    await call(`/join-requests/${saraReq.id}/approve`, { method: "POST", token: host });
+
+    const refused = await call(route, { method: "POST", token: yacine });
+    assert.equal(refused.status, 409);
+    assert.equal(refused.data.code, "SESSION_FULL");
+    assert.equal(refused.data.message, "This session is full.");
+    assert.equal((await requests()).filter((r) => r.sessionId === s.id).length, 0); // nothing stored
+    assert.equal(await notifications(s.id, "join_request_received"), 1); // only Sara's, the host is not bothered
+
+    // Sara leaves: the session takes requests again.
+    await call(`/sessions/${s.id}/leave`, { method: "POST", token: sara });
+    assert.equal((await call(route, { method: "POST", token: yacine })).status, 204);
+  });
+
   await t.test("a cancelled session can't be joined or left", async () => {
     const s = await newSession();
     await call(`/sessions/${s.id}/join`, { method: "POST", token: sara });

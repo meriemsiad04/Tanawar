@@ -47,7 +47,8 @@ export const publicSession = (s, viewerId) => ({
   durationMin: Math.round((s.ends_at - s.starts_at) / 60_000),
   seats: s.seats,
   joined: s.joined,
-  full: s.joined >= s.seats,
+  full: s.joined >= s.seats, // closed to new joins and join requests until someone leaves or is removed
+  seatsLeft: Math.max(0, s.seats - s.joined),
   mode: s.mode,
   meetingLink: s.meeting_url,
   location: s.location_name,

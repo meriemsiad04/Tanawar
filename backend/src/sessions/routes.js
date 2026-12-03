@@ -3,7 +3,7 @@ import { Router } from "express";
 import { query, queryOne } from "../db.js";
 import { HttpError } from "../http.js";
 import { requireAuth, requireVerified } from "../auth/middleware.js";
-import { findSession, publicSession } from "./sessions.js";
+import { displayStatus, findSession, publicSession } from "./sessions.js";
 import { validateNewSession, validateSessionEdit } from "./validate.js";
 
 export const sessionsRouter = Router();
@@ -271,6 +271,10 @@ sessionsRouter.post("/:id/join-requests", async (req, res) => {
   if (isHost(session, req)) throw joinError("HOST_CANNOT_JOIN");
   if (session.visibility === "public") throw joinError("SESSION_IS_PUBLIC");
   if (session.is_member) throw joinError("ALREADY_JOINED");
+  // A full session takes no new requests (task 4). It opens again by itself when a participant leaves or is removed.
+  // Sessions that are not open get their own message from request_to_join(), so only open ones are checked here.
+  const open = ["approved", "active"].includes(displayStatus(session));
+  if (open && session.joined >= session.seats) throw joinError("SESSION_FULL");
 
   const raw = req.body?.message;
   if (raw != null && typeof raw !== "string")
