@@ -28,6 +28,8 @@ The frontend calls it through `src/services/adminSessionsService.js` once `VITE_
 
 - Private sessions: join requests stay with the **host** (`/join-requests/:id/approve|decline`). Admins can see pending
   requests on the session but have no endpoint to decide them.
+- The **host** edits and deletes their own upcoming or running sessions (`PATCH` / `DELETE /sessions/:id`, see the
+  contract in `sessionsService.js`). Delete is a soft cancel (`cancelled_by_host`).
 - Admins don't edit sessions. Moderation is limited to approve / reject (scheduled only), cancel, remove, notes and reports.
 
 ## Status model
@@ -130,8 +132,10 @@ Notes are **admin-only**: never returned by any student endpoint.
 
 1. **Admin role** on every endpoint above, from the token.
 2. **Creation rules** on `POST /sessions`: `type: "instant"` → `approved` immediately; `type: "scheduled"` → `pending`.
-   The client can't choose the status. Editing a scheduled session's content after approval should send it back to
-   `pending` (when session editing is built).
+   The client can't choose the status. Host edits (`PATCH /sessions/:id`): changing the title, description, module,
+   level, start time or place of an approved scheduled session that hasn't started sends it back to `pending`. Running
+   sessions stay published, their start time can't change, and seats can't drop below the participant count. Only the
+   host may edit, delete, or remove resources, and not once the session ended, was rejected, cancelled or removed.
 3. **Visibility**: `GET /sessions` and every student session endpoint list `approved` (incl. active/completed) sessions
    to everyone; `pending` / `rejected` only to the host; `cancelled` to the host and participants; removed ones to nobody
    but the host (as removed). Joining, requesting, uploading and the classroom (`GET /sessions/:id`) require a published,
@@ -173,4 +177,4 @@ The demo has participant counts but no participant names, no resources and no re
 - Notifications to hosts and participants for approve / reject / cancel / remove.
 - **Session reports from students**: there is no "Report session" action on the student side yet
   (`POST /sessions/:id/reports { reason, details }`); until it exists `reports` stays null and `reportsAvailable` false.
-- Host cancellation (`cancelled_by_host`) when the student-side "cancel my session" is built.
+- Host edit, delete (`cancelled_by_host`) and resource removal: the student UI is built, the endpoints are not.

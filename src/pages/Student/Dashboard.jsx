@@ -7,6 +7,8 @@ import JoinRequestCard from "../../Components/sharedC/JoinRequestCard.jsx";
 import RecommendedSessionCard from "../../Components/sharedC/RecommendedSessionCard.jsx";
 import SessionStatusBadge from "../../Components/sharedC/SessionStatusBadge.jsx";
 import CreateSessionModal from "../../Components/sharedC/CreateSessionModal.jsx";
+import OwnerActions from "../../Components/sharedC/OwnerActions.jsx";
+import OwnerSessionDialogs from "../../Components/sharedC/OwnerSessionDialogs.jsx";
 import ModuleCard from "../../Components/sharedC/ModuleCard.jsx";
 import SuggestedStudentCard from "../../Components/sharedC/SuggestedStudentCard.jsx";
 import StudyWithMePanel from "../../Components/sharedC/StudyWithMePanel.jsx";
@@ -47,12 +49,12 @@ const initialMine = () => [
   {
     id: "mine-1", type: "scheduled", title: "Révision SQL : jointures et sous-requêtes", module: "Bases de données", level: "L3",
     startsAt: inDays(1, 14), mode: "online", meetingLink: "https://meet.google.com/", location: null, seats: 12, visibility: "public",
-    createdAt: Date.now() - 3600_000,
+    createdAt: Date.now() - 3600_000, description: "Jointures et sous-requêtes avant l’examen.",
   },
   {
     id: "mine-2", type: "scheduled", title: "Exercices UML : diagrammes de séquence", module: "Génie logiciel", level: "L3",
     startsAt: inDays(3, 10, 30), mode: "onsite", meetingLink: null, location: "Bloc 5, Salle 12", seats: 20, visibility: "private",
-    createdAt: Date.now() - 2 * 3600_000,
+    createdAt: Date.now() - 2 * 3600_000, description: "Exercices corrigés sur les diagrammes de séquence.",
   },
 ];
 
@@ -192,7 +194,8 @@ const whenLabel = (iso) => {
  * Right column, under "Create session": the sessions this user created.
  * Order: the one running now, then scheduled ones (soonest first), then ended ones (latest first).
  */
-function MySessionsPanel({ sessions, runningId, onEnd }) {
+function MySessionsPanel({ sessions, running, onEnd, onEdit, onDelete }) {
+  const runningId = running?.id;
   const rank = (s) => (s.id === runningId ? 0 : s.type === "scheduled" ? 1 : 2);
   const sorted = [...sessions].sort((a, b) =>
     rank(a) - rank(b) || (rank(a) === 1 ? new Date(a.startsAt) - new Date(b.startsAt) : b.createdAt - a.createdAt)
@@ -247,6 +250,14 @@ function MySessionsPanel({ sessions, runningId, onEnd }) {
                       End
                     </Button>
                   </div>
+                )}
+                {(live || s.type === "scheduled") && (
+                  <OwnerActions
+                    // The owner's view of this session, in the shape the session dialogs use.
+                    session={{ ...s, durationMin: s.duration, myStatus: "host", joined: live ? running.joined : 0 }}
+                    onEdit={onEdit}
+                    onDelete={onDelete}
+                  />
                 )}
                 {!live && s.type === "scheduled" && online && s.meetingLink && (
                   <a href={s.meetingLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[13px] font-bold text-primary-text hover:underline">
@@ -307,24 +318,45 @@ export default function Dashboard({ user = { name: "Meriem" } }) {
     setRequests([]);
   };
   // Sessions go live on the platform as soon as they are created (no admin approval for now).
-  const addUpcoming = (session) => {
+  const upcomingRow = (session) => {
     const d = new Date(session.startsAt);
     const isToday = d.toDateString() === new Date().toDateString();
-    setUpcoming((list) => [
-      ...list,
-      {
-        id: crypto.randomUUID(),
-        startsAt: d.getTime(),
-        day: isToday ? "TODAY" : d.toLocaleDateString("en-GB", { weekday: "short" }).toUpperCase(),
-        time: d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
-        today: isToday,
-        title: session.title,
-        meta: `${session.module} · ${session.mode === "online" ? "Online" : session.location}`,
-        status: "Hosting",
-        statusTone: "joined",
-        actionLabel: "Manage",
-      },
-    ]);
+    return {
+      id: session.id,
+      startsAt: d.getTime(),
+      day: isToday ? "TODAY" : d.toLocaleDateString("en-GB", { weekday: "short" }).toUpperCase(),
+      time: d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
+      today: isToday,
+      title: session.title,
+      meta: `${session.module} · ${session.mode === "online" ? "Online" : session.location}`,
+      status: "Hosting",
+      statusTone: "joined",
+      actionLabel: "Manage",
+    };
+  };
+  const addUpcoming = (session) => setUpcoming((list) => [...list, upcomingRow(session)]);
+
+  // Edit / delete from "Your sessions". Like the rest of this placeholder data, only the page state changes.
+  // TODO: use updateSession / deleteSession once the dashboard reads the sessions API.
+  const [editing, setEditing] = useState(null);
+  const [deleting, setDeleting] = useState(null);
+  const saveEdit = (changes) => {
+    const next = { ...mine.find((s) => s.id === editing.id), ...changes };
+    setMine((list) => list.map((s) => (s.id === next.id ? next : s)));
+    setUpcoming((list) => list.map((row) => (row.id === next.id ? upcomingRow(next) : row)));
+    setRunning((s) => (s?.id === next.id ? { ...s, ...changes } : s));
+    setRequests((rs) => rs.map((r) => (r.sessionId === next.id ? { ...r, session: next.title } : r)));
+    setCreated(null);
+    setEditing(null);
+  };
+  const confirmDelete = () => {
+    const { id } = deleting;
+    setMine((list) => list.filter((s) => s.id !== id));
+    setUpcoming((list) => list.filter((row) => row.id !== id));
+    setRunning((s) => (s?.id === id ? null : s));
+    setRequests((rs) => rs.filter((r) => r.sessionId !== id));
+    setCreated(null);
+    setDeleting(null);
   };
   const openSession = (session) => {
     const id = session.id ?? crypto.randomUUID();
@@ -370,11 +402,21 @@ export default function Dashboard({ user = { name: "Meriem" } }) {
             setMine((list) => [mineSession, ...list]);
             setCreated(session);
             if (session.type === "instant") openSession(mineSession);
-            else addUpcoming(session);
+            else addUpcoming(mineSession);
             setCreateOpen(false);
           }}
         />
       )}
+
+      <OwnerSessionDialogs
+        user={user}
+        editing={editing}
+        onSave={saveEdit}
+        onCloseEdit={() => setEditing(null)}
+        deleting={deleting}
+        onConfirmDelete={confirmDelete}
+        onCancelDelete={() => setDeleting(null)}
+      />
 
       {/* Two columns from lg (≥1024px). Row 1: greeting | "Create session" (bottom-aligned with the greeting).
           Row 2: main column | the user's sessions, so both columns start at the same height.
@@ -396,7 +438,7 @@ export default function Dashboard({ user = { name: "Meriem" } }) {
 
         {/* Right column */}
         <aside aria-label="Your sessions" className="flex min-w-0 flex-col gap-6 lg:col-start-2 lg:row-start-2">
-          <MySessionsPanel sessions={mine} runningId={running?.id} onEnd={endSession} />
+          <MySessionsPanel sessions={mine} running={running} onEnd={endSession} onEdit={setEditing} onDelete={setDeleting} />
           <Panel title="Needs your attention" className="flex flex-col gap-2.5">
             <div className="flex flex-col gap-2.5">
               <Eyebrow>Join requests{running ? ` · ${running.title}` : ""}</Eyebrow>

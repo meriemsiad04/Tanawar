@@ -2,8 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Avatar from "../../Components/uiC/Avatar.jsx";
 import Icon from "../../Components/uiC/Icon.jsx";
 import SessionStatusBadge from "../../Components/sharedC/SessionStatusBadge.jsx";
+import ConfirmDialog from "../../Components/sharedC/ConfirmDialog.jsx";
+import OwnerActions from "../../Components/sharedC/OwnerActions.jsx";
+import OwnerSessionDialogs from "../../Components/sharedC/OwnerSessionDialogs.jsx";
 import { useAsync } from "../../hooks/useAsync.js";
-import { getClassroom, uploadResource } from "../../services/sessionsService.js";
+import { useSessionActions } from "../../hooks/useSessionActions.js";
+import { canManage, deleteResource, getClassroom, uploadResource } from "../../services/sessionsService.js";
 
 const initialsOf = (n = "") => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
 const pad = (n) => String(n).padStart(2, "0");
@@ -75,12 +79,28 @@ function Countdown({ seconds }) {
   );
 }
 
-function Resources({ sessionId, items: initial }) {
+function Resources({ sessionId, items: initial, isHost }) {
   const [added, setAdded] = useState([]);
+  const [deleted, setDeleted] = useState([]); // resource ids removed by the host
+  const [deleting, setDeleting] = useState(null);
+  const [removing, setRemoving] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const inputRef = useRef(null);
-  const items = [...(initial ?? []), ...added];
+  const items = [...(initial ?? []), ...added].filter((r) => !deleted.includes(r.id));
+
+  async function confirmDelete() {
+    setRemoving(true);
+    setError("");
+    try {
+      await deleteResource(sessionId, deleting.id);
+      setDeleted((ids) => [...ids, deleting.id]);
+    } catch {
+      setError("Couldn’t delete the resource. Please try again.");
+    }
+    setRemoving(false);
+    setDeleting(null);
+  }
 
   async function onPick(e) {
     const files = Array.from(e.target.files ?? []);
@@ -117,22 +137,42 @@ function Resources({ sessionId, items: initial }) {
       {items.length ? (
         <ul className="flex flex-col gap-2">
           {items.map((r) => (
-            <li key={r.id}>
+            <li key={r.id} className="flex items-center gap-2">
               <a
                 href={r.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-3 rounded-[12px] bg-surface-2 px-3.5 py-3 text-sm font-bold text-fg hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30"
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-[12px] bg-surface-2 px-3.5 py-3 text-sm font-bold text-fg hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30"
               >
                 <Icon name={r.kind === "link" ? "link" : "file"} size="sm" className="text-primary-text" />
                 <span className="min-w-0 flex-1 truncate">{r.name}</span>
                 <Icon name="external" size="sm" className="text-fg-3" />
               </a>
+              {isHost && (
+                <button
+                  type="button"
+                  onClick={() => setDeleting(r)}
+                  aria-label={`Delete ${r.name}`}
+                  className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[12px] text-fg-3 hover:bg-danger-soft hover:text-live focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-live/30"
+                >
+                  <Icon name="trash" size="sm" />
+                </button>
+              )}
             </li>
           ))}
         </ul>
       ) : (
         <p className="text-[13px] leading-[19px] text-fg-2">No resources yet. Attach a file to share it with the session.</p>
+      )}
+      {deleting && (
+        <ConfirmDialog
+          title="Delete this resource?"
+          message={`“${deleting.name}” will no longer be available to the students in this session.`}
+          confirmLabel="Delete resource"
+          busy={removing}
+          onConfirm={confirmDelete}
+          onCancel={() => setDeleting(null)}
+        />
       )}
     </section>
   );
@@ -142,7 +182,9 @@ const isEmbeddable = (url) => {
   try { return new URL(url).hostname.endsWith("jit.si"); } catch { return false; }
 };
 
-function Room({ s }) {
+function Room({ s: loaded }) {
+  const actions = useSessionActions({ onDeleted: () => window.location.assign("/app/sessions") });
+  const s = actions.apply([loaded])[0] ?? loaded; // with the host's edits
   const startsAt = useMemo(() => new Date(s.startsAt).getTime(), [s.startsAt]);
   const left = useCountdown(startsAt);
   const online = s.mode === "online";
@@ -157,6 +199,8 @@ function Room({ s }) {
   return (
     <>
       <a href="/app" className="text-sm font-bold text-primary-text hover:underline">‹ Back to dashboard</a>
+      {actions.notice && <p role="status" className="text-[13px] font-bold text-fg">{actions.notice}</p>}
+      {actions.error && <p role="alert" className="text-[13px] font-bold text-live">{actions.error}</p>}
       <section className="flex flex-col gap-5 rounded-[22px] border border-line bg-surface p-6">
         <div className="flex items-center justify-between gap-3">
          <div className="flex items-center gap-3">
@@ -213,6 +257,11 @@ function Room({ s }) {
             <Icon name="pin" size="sm" className="text-primary-text" /> {s.location}
           </p>
         )}
+        {canManage(s) && (
+          <div className="border-t border-line pt-4">
+            <OwnerActions session={s} busy={actions.busyId === s.id} onEdit={actions.askEdit} onDelete={actions.askDelete} />
+          </div>
+        )}
       </section>
       {embedded && (
         <iframe
@@ -222,7 +271,8 @@ function Room({ s }) {
           className="h-[70vh] min-h-[420px] w-full rounded-[20px] border border-line bg-black"
         />
       )}
-      <Resources sessionId={s.id} items={s.resources} />
+      <Resources sessionId={s.id} items={s.resources} isHost={s.myStatus === "host"} />
+      <OwnerSessionDialogs {...actions.owner} />
     </>
   );
 }

@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import Button from "../../Components/uiC/Button.jsx";
 import SessionListCard from "../../Components/sharedC/SessionListCard.jsx";
 import LeaveSessionDialog from "../../Components/sharedC/LeaveSessionDialog.jsx";
+import OwnerSessionDialogs from "../../Components/sharedC/OwnerSessionDialogs.jsx";
 import { useAsync } from "../../hooks/useAsync.js";
 import { useSessionActions } from "../../hooks/useSessionActions.js";
 import { isPublished, listSessions, sessionState } from "../../services/sessionsService.js";
@@ -44,6 +45,12 @@ export default function ClassroomsP() {
         </p>
       </div>
 
+      {actions.notice && (
+        <p role="status" className="text-[13px] font-bold text-fg">
+          {actions.notice}
+        </p>
+      )}
+
       {actions.error && (
         <p role="alert" className="text-[13px] font-bold text-live">
           {actions.error}
@@ -70,6 +77,8 @@ export default function ClassroomsP() {
               onCancel={actions.cancelRequest}
               onEnter={actions.enter}
               onLeave={actions.askLeave}
+              onEdit={actions.askEdit}
+              onDelete={actions.askDelete}
             />
           ))}
         </div>
@@ -81,6 +90,8 @@ export default function ClassroomsP() {
           </a>
         </Note>
       )}
+
+      <OwnerSessionDialogs {...actions.owner} />
 
       <LeaveSessionDialog
         session={actions.leaving}
