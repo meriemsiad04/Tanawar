@@ -35,6 +35,12 @@ Delete `.env.local` to go back to the in-browser demo.
 | `DELETE /api/sessions/:id` | host only: delete (cancel) the session → `204` |
 | `GET /api/sessions/:id/participants` | host only: who joined → `[{ id, name, joinedAt }]` |
 | `DELETE /api/sessions/:id/participants/:userId` | host only: remove a participant → `204` |
+| `POST /api/sessions/:id/join` | join a public session at once → `204` |
+| `POST /api/sessions/:id/leave` | leave a session you joined → `204` |
+| `POST /api/sessions/:id/join-requests` | `{ message? }` ask to join a private session → `204` |
+| `DELETE /api/sessions/:id/join-requests` | cancel your pending request → `204` |
+| `GET /api/sessions/join-requests` | host: pending requests on your sessions |
+| `POST /api/join-requests/:id/approve` · `/decline` | host: accept or decline a request → `204` |
 
 ## Sessions
 
@@ -75,6 +81,21 @@ can't be changed any more: `409 SESSION_IS_CLOSED` (the host can still list its 
 - **Remove a participant**: `userId` is the student's public id (from the participants list). Their seat is freed.
   Not in the session → `404 PARTICIPANT_NOT_FOUND`.
 
+### Joining
+
+- **Public session**: `POST /sessions/:id/join` puts the student in at once (no approval).
+- **Private session**: `/join` answers `403 SESSION_IS_PRIVATE`. The student sends `POST /sessions/:id/join-requests`
+  (optional `message`, up to 500 characters); the host gets a `join_request_received` notification and sees the request in
+  `GET /sessions/join-requests` → `[{ id, sessionId, sessionTitle, message, at, student: { id, fullName, major, level, avatarUrl } }]`.
+  The host answers with `POST /join-requests/:id/approve` (the student becomes a participant) or `/decline`; the student
+  gets a `join_request_accepted` / `join_request_rejected` notification. The student can cancel a pending request with
+  `DELETE /sessions/:id/join-requests`. One pending request per student per session (`409 REQUEST_ALREADY_PENDING`).
+- **Leave**: `POST /sessions/:id/leave` frees the seat (calling it twice is fine). A session that is over or cancelled
+  can't be left (`409 SESSION_IS_CLOSED`): it stays on the student's history. The host can't leave (`400 HOST_CANNOT_LEAVE`).
+- Errors come with a readable `message`: `409 SESSION_FULL` (no seat left, also when the host accepts a request; the
+  request then stays pending), `409 SESSION_NOT_OPEN` (not approved yet, over or cancelled), `409 ALREADY_JOINED`,
+  `400 HOST_CANNOT_JOIN`. Seats are counted by the `session_members` trigger, so two students can never take the last seat.
+
 ## E-mail verification
 
 Email sign-ups get a link (valid 30 minutes, single use). With `SMTP_URL` empty, the message is
@@ -90,7 +111,7 @@ src/auth/routes.js    the endpoints above: start reading here
 src/auth/middleware.js  requireAuth, requireVerified, requireAdmin (use them on new routes)
 src/auth/sessions.js  tokens (only their SHA-256 hash is stored)
 src/auth/documents.js upload checks and private storage
-src/sessions/routes.js  POST /sessions and the host actions
+src/sessions/routes.js  POST /sessions, the host actions, joining and join requests
 src/sessions/validate.js  the Create / Edit Session field rules
 src/sessions/sessions.js  reading a session and the JSON the frontend expects
 ```
