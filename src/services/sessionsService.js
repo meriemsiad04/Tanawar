@@ -23,6 +23,14 @@ import { DEMO_ACCOUNT, getSession } from "./authService.js";
  *                               (only returned to students who joined the session)
  *   POST /sessions/:id/resources (multipart, field "file") → { id, kind: "file", name, url }
  *                               (any student who joined the session may attach; 403 otherwise)
+ *   PATCH  /sessions/:id      body: POST /sessions fields except type and resources → the updated session (list item shape)
+ *                               (host only, upcoming or running sessions. startsAt can't change once the session started,
+ *                                seats can't drop below `joined`. Editing the title, description, module, level, time or
+ *                                place of an approved scheduled session that hasn't started sends it back to "pending".)
+ *   DELETE /sessions/:id      → 204 (host only, upcoming or running. No hard delete: the session becomes "cancelled",
+ *                               participants are notified and it is no longer listed to the host.)
+ *   DELETE /sessions/:id/resources/:resourceId → 204 (host only)
+ *                             GET /sessions/:id also answers the host, with the list item fields and myStatus "host".
  *   POST /sessions/:id/join   → 204
  *   POST /sessions/:id/leave  → 204
  *   POST /sessions/:id/join-requests → 204 (private sessions: the host then approves or declines)
@@ -145,6 +153,40 @@ export async function getClassroom(id) {
   return call(`/sessions/${sid(id)}`);
 }
 
+/** The host can edit or delete a session while it is upcoming or running (not once ended, rejected, cancelled or removed). */
+export const canManage = (s, now = Date.now()) =>
+  s.myStatus === "host" && ["published", "pending"].includes(publicationOf(s)) && sessionState(s, now) !== "ended";
+
+// What an admin reviewed: changing any of these needs a new approval.
+const REVIEWED_FIELDS = ["title", "description", "module", "level", "startsAt", "mode", "meetingLink", "location"];
+const sameValue = (key, a, b) => (key === "startsAt" ? new Date(a).getTime() === new Date(b).getTime() : (a ?? "") === (b ?? ""));
+
+/** True when saving `changes` sends an approved, not yet started, scheduled session back to the approval queue. */
+export const needsReview = (session, changes) =>
+  session.type === "scheduled" &&
+  session.status === "approved" &&
+  sessionState(session) === "scheduled" &&
+  REVIEWED_FIELDS.some((key) => !sameValue(key, session[key], changes[key]));
+
+/** Host edit. `changes` has the CreateSessionModal shape. Returns the updated session. */
+export async function updateSession(session, changes) {
+  if (isDemo()) return demoUpdate(session, changes);
+  const body = { ...changes, type: undefined, resources: undefined };
+  return { ...session, ...(await call(`/sessions/${sid(session.id)}`, { method: "PATCH", body })) };
+}
+
+/** Host delete. */
+export async function deleteSession(id) {
+  if (isDemo()) return demoDelete(id);
+  await call(`/sessions/${sid(id)}`, { method: "DELETE" });
+}
+
+/** Host removes a resource from their session. */
+export async function deleteResource(id, resourceId) {
+  if (isDemo()) return;
+  await call(`/sessions/${sid(id)}/resources/${sid(resourceId)}`, { method: "DELETE" });
+}
+
 export const MAX_UPLOAD_MB = 20;
 
 /** Attach a file to a session the student joined. Returns the new resource. */
@@ -244,7 +286,8 @@ const DEMO_KEY = "tanawar.demoSessions";
 const readDemo = () => {
   // moderation: session id → { status, statusReason, removed, reviewedAt, reviewedBy } (set from /admin/sessions);
   // log / notes: admin actions and internal notes, read by the admin session views only.
-  const empty = { status: {}, created: [], answered: [], moderation: {}, log: [], notes: [] };
+  // edits: session id → fields the host changed; deleted: ids of sessions their host deleted.
+  const empty = { status: {}, created: [], answered: [], moderation: {}, log: [], notes: [], edits: {}, deleted: [] };
   try {
     return { ...empty, ...JSON.parse(localStorage.getItem(DEMO_KEY) ?? "{}") };
   } catch {
@@ -255,7 +298,7 @@ const writeDemo = (store) => localStorage.setItem(DEMO_KEY, JSON.stringify(store
 
 // Every demo session with its moderation state; the sample sessions were published before the demo began.
 const demoAll = (store = readDemo()) =>
-  [...store.created, ...DEMO_SESSIONS].map((s) => ({ type: "scheduled", status: "approved", removed: false, statusReason: null, ...s, ...store.moderation[s.id] }));
+  [...store.created, ...DEMO_SESSIONS].map((s) => ({ type: "scheduled", status: "approved", removed: false, statusReason: null, ...s, ...store.edits[s.id], ...store.moderation[s.id] }));
 
 // What the server would list to the demo student: published sessions, plus their own pending / rejected / removed
 // ones and cancelled ones they hosted or joined. Sessions the demo user hosts show their own name.
@@ -263,6 +306,7 @@ const demoSessions = () => {
   const store = readDemo();
   const me = getSession()?.user?.fullName;
   return demoAll(store)
+    .filter((s) => !store.deleted.includes(s.id))
     .map((s) => {
       const live = { ...s, ...store.status[s.id] };
       return live.myStatus === "host" && me ? { ...live, host: { ...live.host, name: me } } : live;
@@ -311,9 +355,43 @@ function demoCreate(session) {
   return item;
 }
 
+const demoLogEntry = (sessionId, action) => ({
+  id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+  sessionId,
+  action,
+  reason: null,
+  by: getSession()?.user?.fullName ?? "Host",
+  at: new Date().toISOString(),
+});
+
+function demoUpdate(session, changes) {
+  const { duration, ...patch } = changes;
+  delete patch.type;
+  delete patch.resources;
+  patch.durationMin = duration ?? session.durationMin;
+  const resubmit = needsReview(session, patch);
+  const review = resubmit ? { status: "pending", statusReason: null, reviewedAt: null, reviewedBy: null } : {};
+  const store = readDemo();
+  store.edits[session.id] = { ...store.edits[session.id], ...patch };
+  if (resubmit) {
+    store.moderation[session.id] = { ...store.moderation[session.id], ...review };
+    store.log = [...store.log, demoLogEntry(session.id, "submitted")];
+  }
+  writeDemo(store);
+  return { ...session, ...patch, ...review };
+}
+
+function demoDelete(id) {
+  const store = readDemo();
+  store.deleted = [...store.deleted, id];
+  store.moderation[id] = { ...store.moderation[id], status: "cancelled" };
+  store.log = [...store.log, demoLogEntry(id, "cancelled_by_host")];
+  writeDemo(store);
+}
+
 const demoJoinRequests = () => {
-  const answered = new Set(readDemo().answered);
-  return DEMO_REQUESTS.filter((r) => !answered.has(r.id));
+  const { answered, deleted } = readDemo();
+  return DEMO_REQUESTS.filter((r) => !answered.includes(r.id) && !deleted.includes(r.sessionId));
 };
 
 function demoAnswer(request, decision) {

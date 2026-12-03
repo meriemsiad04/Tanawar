@@ -43,8 +43,32 @@ const isHttpUrl = (value) => {
   }
 };
 const formatBytes = (n) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+const timeOf = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+// Form values for an existing session (edit mode).
+function valuesOf(s) {
+  const start = new Date(s.startsAt);
+  return {
+    type: s.type ?? "scheduled",
+    title: s.title ?? "",
+    module: s.module ?? "",
+    level: s.level ?? "",
+    seats: String(s.seats ?? INITIAL.seats),
+    duration: String(s.durationMin ?? s.duration ?? INITIAL.duration),
+    date: localDate(start),
+    time: timeOf(start),
+    mode: s.mode ?? "online",
+    link: s.meetingLink ?? "",
+    location: s.location ?? "",
+    visibility: s.visibility ?? "public",
+    description: s.description ?? "",
+  };
+}
+// Keeps the session's current value selectable even if it isn't in the option list.
+const withCurrent = (options, current) => (current && !options.includes(current) ? [current, ...options] : options);
+
 // Validates all session fields and returns an object containing validation errors.
-function validate(v) {
+// `started`: the edited session is running (start time locked). `minSeats` / `minDuration`: set by what already happened.
+function validate(v, { started = false, minSeats = 0, minDuration = 0 } = {}) {
   const e = {};
   if (!v.title.trim()) e.title = "Give your session a title.";
   if (!v.module) e.module = "Choose a module.";
@@ -54,13 +78,15 @@ function validate(v) {
   if (!v.seats) e.seats = "Enter the number of seats.";
   else if (!Number.isInteger(seats) || seats < LIMITS.seats.min || seats > LIMITS.seats.max)
     e.seats = `Between ${LIMITS.seats.min} and ${LIMITS.seats.max} seats.`;
+  else if (seats < minSeats) e.seats = `${minSeats} students already joined.`;
 
   if (v.type === "instant") {
     const d = Number(v.duration);
     if (!v.duration) e.duration = "Enter a duration.";
     else if (!Number.isInteger(d) || d < LIMITS.duration.min || d > LIMITS.duration.max)
       e.duration = `Between ${LIMITS.duration.min} and ${LIMITS.duration.max} minutes.`;
-  } else {
+    else if (d <= minDuration) e.duration = `Already running for ${minDuration} min.`;
+  } else if (!started) {
     if (!v.date) e.date = "Pick a date.";
     if (!v.time) e.time = "Pick a time.";
     if (v.date && v.time && new Date(`${v.date}T${v.time}`) <= new Date()) e.time = "Choose a time in the future.";
@@ -106,13 +132,26 @@ function Choice({ selected, onClick, icon, title, hint, className = "" }) {
  * Create Session pop-up (Dashboard CTA). Two columns: form on the left, live preview on the right.
  * Mount it only while open (state resets on every mount).
  * Props: user ({ fullName, initials }), onClose(), onCreate(session) — receives the validated session.
+ * Edit mode: pass `session` (the one to change) and `onSave(changes)` (async; a rejection is shown in the form).
+ * The type can't be changed, the start time is locked once the session is running, and resources are managed
+ * in the classroom.
  */////////////////////////////////////////////////////////////////////////////
-export default function CreateSessionModal({ user, onClose, onCreate }) {
+export default function CreateSessionModal({ user, session, onClose, onCreate, onSave }) {
+  const editing = Boolean(session);
   const titleId = useId();
   const panelRef = useRef(null);
   const fileInputRef = useRef(null);
   const linkInputRef = useRef(null);
-  const [values, setValues] = useState(INITIAL);
+  const [initial] = useState(() => (session ? valuesOf(session) : INITIAL));
+  const [values, setValues] = useState(initial);
+  const [limits] = useState(() => {
+    if (!session) return {};
+    const elapsed = Math.floor((Date.now() - new Date(session.startsAt).getTime()) / 60000);
+    const started = session.type === "instant" || elapsed >= 0;
+    return { started, minSeats: session.joined ?? 0, minDuration: Math.max(0, elapsed) };
+  });
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const [touched, setTouched] = useState({});
   const [submitted, setSubmitted] = useState(false);
   const [resources, setResources] = useState([]);
@@ -125,7 +164,7 @@ export default function CreateSessionModal({ user, onClose, onCreate }) {
   const [today] = useState(() => localDate(new Date()));
 
   const onKeyDown = useDialog(panelRef, onClose);
-  const errors = useMemo(() => validate(values), [values]);
+  const errors = useMemo(() => validate(values, limits), [values, limits]);
   const show = (field) => (submitted || touched[field] ? errors[field] : undefined);
 
   // Free blob: URLs for uploaded files when the modal closes.
@@ -199,7 +238,7 @@ export default function CreateSessionModal({ user, onClose, onCreate }) {
     return values.time ? `${day}, ${values.time}` : day;
   }, [values.type, values.date, values.time]);
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault();
     setSubmitted(true);
     const first = Object.keys(errors)[0];
@@ -208,21 +247,34 @@ export default function CreateSessionModal({ user, onClose, onCreate }) {
       return;
     }
     const instant = values.type === "instant";
-    onCreate?.({
+    // When editing, an untouched date and time keep the exact original start.
+    const keepStart = editing && (limits.started || (values.date === initial.date && values.time === initial.time));
+    const payload = {
       type: values.type,
       title: values.title.trim(),
       module: values.module,
       level: values.level,
       seats: Number(values.seats),
-      duration: instant ? Number(values.duration) : null,
-      startsAt: instant ? new Date().toISOString() : new Date(`${values.date}T${values.time}`).toISOString(),
+      duration: instant ? Number(values.duration) : (session?.durationMin ?? session?.duration ?? null),
+      startsAt: keepStart ? session.startsAt : instant ? new Date().toISOString() : new Date(`${values.date}T${values.time}`).toISOString(),
       mode: values.mode,
       meetingLink: values.mode === "online" ? values.link.trim() : null,
       location: values.mode === "onsite" ? values.location : null,
       visibility: values.visibility,
       description: values.description.trim(),
       resources: resources.map(({ id, kind, name, href, file }) => ({ id, kind, name, ...(kind === "link" ? { url: href } : { file }) })),
-    });
+    };
+    if (!editing) return onCreate?.(payload);
+
+    delete payload.resources;
+    setSaving(true);
+    setSaveError("");
+    try {
+      await onSave(payload);
+    } catch (err) {
+      setSaveError(err?.message || "Couldn’t save your changes. Please try again.");
+      setSaving(false);
+    }
   };
 
   const preview = {
@@ -231,6 +283,7 @@ export default function CreateSessionModal({ user, onClose, onCreate }) {
     whenLabel,
   };
   const instant = values.type === "instant";
+  const reviewed = editing && session.type === "scheduled" && session.status === "approved" && !limits.started;
 
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto p-4" onKeyDown={onKeyDown}>
@@ -262,16 +315,26 @@ export default function CreateSessionModal({ user, onClose, onCreate }) {
               </span>
               <div>
                 <h2 id={titleId} className="text-[26px] font-extrabold leading-8 text-fg">
-                  Create Session
+                  {editing ? "Edit session" : "Create Session"}
                 </h2>
-                <p className="text-sm leading-5 text-fg-2">Share what you know with fellow UMBB students.</p>
+                <p className="text-sm leading-5 text-fg-2">
+                  {!editing
+                    ? "Share what you know with fellow UMBB students."
+                    : limits.started
+                      ? "This session is running: its start time can’t be changed."
+                      : reviewed
+                        ? "Changing the title, description, module, level, time or place sends it back for admin approval."
+                        : "Update the details of your session."}
+                </p>
               </div>
             </header>
 
-            <div role="radiogroup" aria-label="Session type" className="grid grid-cols-2 gap-3">
-              <Choice className="h-[68px]" selected={instant} onClick={() => setValue("type", "instant")} icon="bolt" title="Instant" hint="Start now" />
-              <Choice className="h-[68px]" selected={!instant} onClick={() => setValue("type", "scheduled")} icon="calendar" title="Scheduled" hint="Plan for later" />
-            </div>
+            {!editing && (
+              <div role="radiogroup" aria-label="Session type" className="grid grid-cols-2 gap-3">
+                <Choice className="h-[68px]" selected={instant} onClick={() => setValue("type", "instant")} icon="bolt" title="Instant" hint="Start now" />
+                <Choice className="h-[68px]" selected={!instant} onClick={() => setValue("type", "scheduled")} icon="calendar" title="Scheduled" hint="Plan for later" />
+              </div>
+            )}
 
             <div data-field="title">
               <Input
@@ -291,7 +354,7 @@ export default function CreateSessionModal({ user, onClose, onCreate }) {
                 <Select label="Level" required icon="levels" value={values.level} onChange={(e) => setValues((v) => ({ ...v, level: e.target.value, module: "" }))} onBlur={blur("level")} options={LEVELS} placeholder="Select a level" error={show("level")} />
               </div>
               <div data-field="module">
-                <Select label="Module" required icon="books" value={values.module} onChange={set("module")} onBlur={blur("module")} options={MODULES_BY_LEVEL[values.level] ?? []} placeholder={values.level ? "Select a module" : "Choose a level first"} disabled={!values.level} error={show("module")} />
+                <Select label="Module" required icon="books" value={values.module} onChange={set("module")} onBlur={blur("module")} options={withCurrent(MODULES_BY_LEVEL[values.level] ?? [], values.level === initial.level ? initial.module : "")} placeholder={values.level ? "Select a module" : "Choose a level first"} disabled={!values.level} error={show("module")} />
               </div>
             </div>
 
@@ -303,10 +366,10 @@ export default function CreateSessionModal({ user, onClose, onCreate }) {
               ) : (
                 <>
                   <div data-field="date">
-                    <Input label={<>Date<Req /></>} icon="calendar" type="date" min={today} value={values.date} onChange={set("date")} onBlur={blur("date")} error={show("date")} />
+                    <Input label={<>Date<Req /></>} icon="calendar" type="date" min={today} disabled={limits.started} value={values.date} onChange={set("date")} onBlur={blur("date")} error={show("date")} />
                   </div>
                   <div data-field="time">
-                    <Input label={<>Time<Req /></>} icon="clock" type="time" value={values.time} onChange={set("time")} onBlur={blur("time")} error={show("time")} />
+                    <Input label={<>Time<Req /></>} icon="clock" type="time" disabled={limits.started} value={values.time} onChange={set("time")} onBlur={blur("time")} error={show("time")} />
                   </div>
                 </>
               )}
@@ -329,7 +392,7 @@ export default function CreateSessionModal({ user, onClose, onCreate }) {
               </div>
             ) : (
               <div data-field="location">
-                <Select label="Location" required icon="pin" value={values.location} onChange={set("location")} onBlur={blur("location")} options={LOCATIONS} placeholder="Select a location" error={show("location")} />
+                <Select label="Location" required icon="pin" value={values.location} onChange={set("location")} onBlur={blur("location")} options={withCurrent(LOCATIONS, initial.location)} placeholder="Select a location" error={show("location")} />
               </div>
             )}
 
@@ -366,8 +429,8 @@ export default function CreateSessionModal({ user, onClose, onCreate }) {
               <FieldError>{show("description")}</FieldError>
             </div>
 
-            {/* Resources */}
-            <div>
+            {/* Resources (new sessions only; the host manages them in the classroom afterwards) */}
+            <div className={editing ? "hidden" : undefined}>
               <p className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold leading-[18px] text-fg">
                 <Icon name="paperclip" size="sm" className="!size-4 text-accent" />
                 Resources <span className="font-normal text-fg-3">(optional)</span>
@@ -472,12 +535,18 @@ export default function CreateSessionModal({ user, onClose, onCreate }) {
             </div>
           </div>
 
+          {saveError && (
+            <p role="alert" className="px-6 pt-3 text-[13px] font-bold text-live lg:px-8">
+              {saveError}
+            </p>
+          )}
+
           <footer className="mt-5 flex items-center justify-between gap-3 border-t border-line bg-surface px-6 py-4 lg:px-8">
             <Button variant="outline" size="m" onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" size="m" className="min-w-[200px]">
-              <Icon name="calendarPlus" size="sm" /> Create Session
+            <Button type="submit" size="m" className="min-w-[200px]" disabled={saving}>
+              <Icon name={editing ? "check" : "calendarPlus"} size="sm" /> {editing ? (saving ? "Saving…" : "Save changes") : "Create Session"}
             </Button>
           </footer>
         </form>
