@@ -2,7 +2,8 @@ import Avatar from "../uiC/Avatar.jsx";
 import Button from "../uiC/Button.jsx";
 import Icon from "../uiC/Icon.jsx";
 import SessionStatusBadge from "./SessionStatusBadge.jsx";
-import { publicationOf, sessionPlace, sessionState } from "../../services/sessionsService.js";
+import OwnerActions from "./OwnerActions.jsx";
+import { canManage, publicationOf, sessionPlace, sessionState } from "../../services/sessionsService.js";
 import { studentPath } from "../../services/studentsService.js";
 
 const initialsOf = (n = "") => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
@@ -118,9 +119,10 @@ function CardAction({ session, busy, onAction, onCancel, onEnter, onLeave }) {
  * `session`: { title, description, module, level, startsAt, durationMin, seats, joined, mode, meetingLink, location,
  *   visibility, host: { name, rating, verified, className }, myStatus }
  * `onAction`: join (public) or request to join (private), chosen by the page. `onCancel`: withdraw a pending request. `busy` disables it while the request is in flight.
+ * `onEdit` / `onDelete`: shown to the host while the session is upcoming or running.
  * `reasons` (optional, "For you" page): why the session is recommended, shown as a strip at the top of the card.
  */
-export default function SessionListCard({ session, reasons = [], busy = false, onAction, onCancel, onEnter, onLeave }) {
+export default function SessionListCard({ session, reasons = [], busy = false, onAction, onCancel, onEnter, onLeave, onEdit, onDelete }) {
   const { title, description, module, startsAt, durationMin, seats, joined, mode, visibility, host } = session;
   const left = Math.max(0, seats - joined);
   const percent = Math.min(100, Math.round((joined / seats) * 100));
@@ -221,8 +223,9 @@ export default function SessionListCard({ session, reasons = [], busy = false, o
         </div>
       </div>
 
-      <div className="mt-auto pt-1">
+      <div className="mt-auto flex flex-col gap-2 pt-1">
         <CardAction session={session} busy={busy} onAction={onAction} onCancel={onCancel} onEnter={onEnter} onLeave={onLeave} />
+        {onEdit && onDelete && canManage(session) && <OwnerActions session={session} busy={busy} onEdit={onEdit} onDelete={onDelete} />}
       </div>
     </article>
   );
