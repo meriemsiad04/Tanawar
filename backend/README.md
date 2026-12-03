@@ -31,6 +31,10 @@ Delete `.env.local` to go back to the in-browser demo.
 | `GET /api/auth/me` | the signed-in user |
 | `POST /api/auth/logout` · `/logout-all` | revoke this token · every token |
 | `POST /api/sessions` | create a session (approved students); the creator becomes its host → `201` the session |
+| `PATCH /api/sessions/:id` | host only: edit the session (only the fields sent change) → the session |
+| `DELETE /api/sessions/:id` | host only: delete (cancel) the session → `204` |
+| `GET /api/sessions/:id/participants` | host only: who joined → `[{ id, name, joinedAt }]` |
+| `DELETE /api/sessions/:id/participants/:userId` | host only: remove a participant → `204` |
 
 ## Sessions
 
@@ -55,6 +59,22 @@ Statuses: stored `pending | approved | rejected | cancelled | completed`; the AP
 `active` while it runs and `completed` once it has ended. Participants are in `session_members`
 (seats enforced by a trigger), private-session requests in `join_requests` (`pending | accepted | rejected | cancelled`).
 
+### What the host can do
+
+The student who creates a session is its host. Someone else trying these gets `403 NOT_SESSION_HOST`;
+an unknown session id gets `404 SESSION_NOT_FOUND`. A cancelled, rejected, completed or already ended session
+can't be changed any more: `409 SESSION_IS_CLOSED` (the host can still list its participants).
+
+- **Edit** (`PATCH`): `title`, `description`, `seats`, `visibility`, `mode` + `meetingLink` / `location`, `duration`,
+  and `startsAt` (scheduled sessions that haven't started yet). Same rules as when creating. `type`, `module` and
+  `level` can't be changed. Seats can't go below the participants already in (`422`, field `seats`).
+  A private session with pending join requests can't become public until the host answers them
+  (`409 PENDING_JOIN_REQUESTS`). Moving it onto another of the host's sessions → `409 SESSION_OVERLAP`.
+- **Delete** (`DELETE`): nothing is erased. The session becomes `cancelled`, its pending join requests are cancelled
+  and every participant gets a `session_cancelled` notification (`cancel_session()` in `002_functions.sql`).
+- **Remove a participant**: `userId` is the student's public id (from the participants list). Their seat is freed.
+  Not in the session → `404 PARTICIPANT_NOT_FOUND`.
+
 ## E-mail verification
 
 Email sign-ups get a link (valid 30 minutes, single use). With `SMTP_URL` empty, the message is
@@ -70,8 +90,8 @@ src/auth/routes.js    the endpoints above: start reading here
 src/auth/middleware.js  requireAuth, requireVerified, requireAdmin (use them on new routes)
 src/auth/sessions.js  tokens (only their SHA-256 hash is stored)
 src/auth/documents.js upload checks and private storage
-src/sessions/routes.js  POST /sessions
-src/sessions/validate.js  the Create Session field rules
+src/sessions/routes.js  POST /sessions and the host actions
+src/sessions/validate.js  the Create / Edit Session field rules
 src/sessions/sessions.js  reading a session and the JSON the frontend expects
 ```
 
