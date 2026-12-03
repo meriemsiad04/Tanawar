@@ -178,7 +178,10 @@ export function validateSessionEdit(body = {}, current, now = new Date()) {
   const rawDuration = body.durationMin ?? body.duration;
   if (has("startsAt") || rawDuration != null) {
     let startsAt = current.starts_at;
-    if (has("startsAt")) {
+    // The edit form always sends startsAt. The same start (to the minute) means "not changed", so it is ignored,
+    // also for instant or already started sessions whose start can't change.
+    const sameStart = has("startsAt") && Math.abs(new Date(text(body.startsAt)).getTime() - current.starts_at.getTime()) < 60_000;
+    if (has("startsAt") && !sameStart) {
       if (current.type !== "scheduled") fields.startsAt = "An instant session starts when it is created.";
       else if (now >= current.starts_at) fields.startsAt = "This session has already started.";
       else {

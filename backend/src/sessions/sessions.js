@@ -4,7 +4,7 @@ import { queryOne } from "../db.js";
 /**
  * What the student sees as the status. Stored: pending | approved | rejected | cancelled | completed.
  * An approved session whose start time has passed is shown as "active" until it ends, then "completed"
- * (the database marks it completed later, with complete_finished_sessions()).
+ * (the server stores it as completed within 5 minutes: completion.js).
  */
 export function displayStatus(s, now = new Date()) {
   if (s.status !== "approved") return s.status;

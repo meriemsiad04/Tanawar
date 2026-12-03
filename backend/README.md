@@ -41,6 +41,7 @@ Delete `.env.local` to go back to the in-browser demo.
 | `DELETE /api/sessions/:id/join-requests` | cancel your pending request → `204` |
 | `GET /api/sessions/join-requests` | host: pending requests on your sessions |
 | `POST /api/join-requests/:id/approve` · `/decline` | host: accept or decline a request → `204` |
+| `GET /api/students/me/attendance?from=YYYY-MM-DD` | sessions you attended per day (profile heatmap) → `[{ date, count, minutes, sessions: [{ id, title }] }]` |
 
 ## Sessions
 
@@ -62,7 +63,8 @@ The client never chooses the status: instant → `approved`; scheduled → `pend
 `platform_settings.require_session_approval` is on, else `approved` (the default).
 
 Statuses: stored `pending | approved | rejected | cancelled | completed`; the API shows an approved session as
-`active` while it runs and `completed` once it has ended. Participants are in `session_members`
+`active` while it runs and `completed` once it has ended. The server also stores it as `completed` within
+5 minutes (`src/sessions/completion.js` runs `complete_finished_sessions()` at startup and every 5 minutes). Participants are in `session_members`
 (seats enforced by a trigger), private-session requests in `join_requests` (`pending | accepted | rejected | cancelled`).
 
 ### What the host can do
@@ -136,3 +138,14 @@ TEST_DATABASE_URL=postgres://tanawar_app:PASSWORD@localhost:5432/tanawar_test np
 Password and email change, password reset, device list, verification resubmission,
 admin registration review, re-encoding uploaded images (to strip EXIF/GPS data).
 Before deploying behind a proxy, set Express `trust proxy` so rate limits see real client IPs.
+
+### Completed sessions and attendance (profile heatmap)
+
+`GET /api/students/me/attendance?from=YYYY-MM-DD` (default: the last year) lists, per day, the sessions the signed-in
+student attended: they joined it (or were accepted into a private one) and it has ended. Cancelled sessions and the
+student's own hosted sessions don't count. `minutes` is the time spent: from the start (or from when they joined, if
+later) to the end. The day is the start date in Algeria's time zone (`Africa/Algiers`). The profile's "Attended" stat
+adds up `count`; the heatmap colours a day by its `minutes` (more time = darker).
+
+Editing: the form always sends `startsAt`. If it is the session's current start (to the minute), it is ignored, so
+instant and already started sessions can be edited.
