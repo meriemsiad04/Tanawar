@@ -112,3 +112,22 @@ passed. Accounts created without a verification document (bulk import) count in 
 
 - Registration review (`/admin/registrations`): the overview lists pending students, but they can't be reviewed through the API yet.
 - Reports, Study With Me and announcements; then fill the `null` fields above and add the `report` / `studyRoom` activity.
+
+## Notification bell
+
+The navbar bell (every admin page) lists new verification submissions and new sessions, and plays a chime when one
+arrives. It polls every 15 s. Files: `services/adminNotificationsService.js` (contract), `hooks/useAdminNotifications.js`,
+`services/notificationSound.js`, `Components/layoutC/AdminNotificationBell.jsx`.
+
+### `GET /admin/notifications`
+
+Admin only. Newest first, max 30: `[{ id, type, actor, subject, at }]`.
+
+| type | actor | subject |
+| --- | --- | --- |
+| `registration` / `resubmission` | student | – |
+| `sessionRequest` (waiting for approval) / `session` (published) | host | session title |
+
+`id` must be stable between calls. Read state and the sound switch are stored per admin in the browser, so they don't
+follow the admin to another device. Browsers only allow sound after a click or key press on the page; since each admin
+page is a full load, a chime due before that plays on the first interaction.

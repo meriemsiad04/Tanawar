@@ -45,6 +45,7 @@ Delete `.env.local` to go back to the in-browser demo.
 | `GET /api/students/me/attendance?from=YYYY-MM-DD` | sessions you attended per day (profile heatmap) → `[{ date, count, minutes, sessions: [{ id, title }] }]` |
 | `GET /api/admin/overview?days=7\|30\|90` | admin only: the dashboard statistics, charts, pending work and recent activity (`docs/admin-dashboard.md`) |
 | `GET /api/admin/counts` | admin only: pending registrations and session approvals (navbar badges) |
+| `GET /api/admin/notifications` | admin only: newest verification submissions and new sessions (the admin bell) |
 
 ## Sessions
 

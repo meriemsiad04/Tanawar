@@ -101,6 +101,8 @@ import {
   UserCog,
   Wrench,
   Menu,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 
 /**
@@ -212,6 +214,8 @@ const ICONS = {
   userCog: UserCog,
   wrench: Wrench,
   menu: Menu,
+  volume: Volume2,
+  volumeOff: VolumeX,
 };
 
 // The only sizes allowed in the UI.

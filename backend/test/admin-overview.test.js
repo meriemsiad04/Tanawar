@@ -33,7 +33,7 @@ test("admin API: overview", { skip: !url && "set TEST_DATABASE_URL to run" }, as
   const student = await login("202131012345", "demo1234");
 
   await t.test("admins only", async () => {
-    for (const route of ["/admin/overview", "/admin/counts"]) {
+    for (const route of ["/admin/overview", "/admin/counts", "/admin/notifications"]) {
       assert.equal((await call(route)).status, 401);
       assert.equal((await call(route, { token: student })).status, 403);
     }
@@ -57,6 +57,14 @@ test("admin API: overview", { skip: !url && "set TEST_DATABASE_URL to run" }, as
       pendingSessionApprovals: data.stats.pendingSessionApprovals,
       unresolvedReports: null,
     });
+  });
+
+  await t.test("notifications: newest first, only the types the bell knows", async () => {
+    const { status, data } = await call("/admin/notifications", { token: admin });
+    assert.equal(status, 200);
+    assert.ok(data.length > 0 && data.length <= 30);
+    assert.ok(data.every((n) => ["registration", "resubmission", "sessionRequest", "session"].includes(n.type)));
+    assert.deepEqual(data.map((n) => n.at), data.map((n) => n.at).sort().reverse());
   });
 
   await t.test("only the three periods the page offers", async () => {

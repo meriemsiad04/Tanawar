@@ -1,10 +1,12 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import logoMark from "../../assets/logo/logo.svg";
 import Icon from "../uiC/Icon.jsx";
 import Avatar from "../uiC/Avatar.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
 import LangSwitch from "./LangSwitch.jsx";
 import GlobalSearchBar from "./GlobalSearchBar.jsx";
+import AdminNotificationBell from "./AdminNotificationBell.jsx";
+import Disclosure from "../uiC/Disclosure.jsx";
 
 /**
  * Admin navigation. A group with `items` is a dropdown; one with `href` is a plain link.
@@ -72,46 +74,6 @@ function MenuLink({ item, active, count }) {
   );
 }
 
-/** Button + panel that closes on Escape, an outside click or when focus leaves it. */
-function Disclosure({ trigger, triggerClassName, label, panelClassName, children, className = "" }) {
-  const [open, setOpen] = useState(false);
-  const rootRef = useRef(null);
-  const buttonRef = useRef(null);
-  const panelId = useId();
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const closeOnOutsideClick = (e) => {
-      if (!rootRef.current?.contains(e.target)) setOpen(false);
-    };
-    document.addEventListener("mousedown", closeOnOutsideClick);
-    return () => document.removeEventListener("mousedown", closeOnOutsideClick);
-  }, [open]);
-
-  return (
-    <div
-      ref={rootRef}
-      className={`relative flex ${className}`}
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && open) {
-          setOpen(false);
-          buttonRef.current?.focus();
-        }
-      }}
-      onBlur={(e) => {
-        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
-      }}
-    >
-      <button ref={buttonRef} type="button" aria-expanded={open} aria-controls={panelId} aria-label={label} onClick={() => setOpen((o) => !o)} className={triggerClassName}>
-        {trigger(open)}
-      </button>
-      <div id={panelId} hidden={!open} className={`absolute top-full z-40 rounded-md border border-line bg-surface p-1.5 shadow-raised ${panelClassName}`}>
-        {children}
-      </div>
-    </div>
-  );
-}
-
 /** Top-level entry: icon + label, underlined when it holds the current page. */
 const tabClass = (current) =>
   `relative flex h-full cursor-pointer items-center gap-2 whitespace-nowrap px-1 text-sm font-semibold transition-colors after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 ${FOCUS} ${
@@ -119,10 +81,11 @@ const tabClass = (current) =>
   }`;
 
 /**
- * Admin app bar: logo, grouped navigation with dropdowns, then search, language, theme and account menu.
- * Below lg the groups move into one menu button. `active` is the item key; `counts` maps item keys to badge numbers.
+ * Admin app bar: logo, grouped navigation with dropdowns, then search, notifications, language, theme and account menu.
+ * Below lg the groups move into one menu button. `active` is the item key; `counts` maps item keys to badge numbers;
+ * `notifications` is the useAdminNotifications() result shown by the bell.
  */
-export default function AdminNavbar({ active = "dashboard", user, onLogout, counts = {} }) {
+export default function AdminNavbar({ active = "dashboard", user, onLogout, counts = {}, notifications }) {
   const [searching, setSearching] = useState(false);
   const searchRef = useRef(null);
   const searchButtonRef = useRef(null);
@@ -206,6 +169,7 @@ export default function AdminNavbar({ active = "dashboard", user, onLogout, coun
           >
             <Icon name={searching ? "close" : "search"} />
           </button>
+          {notifications && <AdminNotificationBell {...notifications} />}
           <LangSwitch />
           <ThemeToggle />
           <Disclosure
