@@ -67,24 +67,24 @@ export default function StudyReportsQueue({ version, onInvestigate, onChanged })
 
       <section aria-busy={loading} aria-label="Study room reports" className={`flex flex-col gap-3 transition-opacity ${loading && result.data ? "opacity-60" : ""}`}>
         {!result.data && loading ? (
-          Array.from({ length: 3 }, (_, i) => <span key={i} className="h-36 animate-pulse rounded-[20px] bg-surface-2" />)
+          Array.from({ length: 3 }, (_, i) => <span key={i} className="h-36 animate-pulse rounded-md bg-surface-2" />)
         ) : result.error && !loading ? (
-          <div role="alert" className="flex flex-col items-center gap-3 rounded-[20px] border border-line bg-surface px-5 py-14 text-center text-sm text-fg-2">
+          <div role="alert" className="flex flex-col items-center gap-3 rounded-md border border-line bg-surface px-5 py-14 text-center text-sm text-fg-2">
             <Icon name="warning" size="lg" className="text-warn" />
             <p>{adminErrorText(result.error, "We couldn't load the reports.")}</p>
             <Button size="s" variant="outline" onClick={() => setTick((t) => t + 1)}>Try again</Button>
           </div>
         ) : items.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 rounded-[20px] border border-line bg-surface px-5 py-14 text-center">
-            <span className="flex size-14 items-center justify-center rounded-2xl bg-success-soft text-success-ink"><Icon name={status === "open" ? "check" : "inbox"} size="lg" /></span>
+          <div className="flex flex-col items-center gap-2 rounded-md border border-line bg-surface px-5 py-14 text-center">
+            <span className="flex size-14 items-center justify-center rounded-md bg-success-soft text-success-ink"><Icon name={status === "open" ? "check" : "inbox"} size="lg" /></span>
             <p className="text-sm font-semibold text-fg">{status === "open" ? "All caught up: no open report on study rooms." : `No ${REPORT_STATUS[status].label.toLowerCase()} reports.`}</p>
           </div>
         ) : (
           items.map((rep) => {
             const open = rep.status === "open";
             return (
-              <article key={rep.id} className="flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-4 transition-shadow hover:shadow-md sm:p-5 lg:flex-row lg:items-center lg:gap-5">
-                <span className={`hidden size-11 shrink-0 items-center justify-center rounded-[14px] sm:flex ${open ? "bg-warn-soft text-warn" : "bg-surface-2 text-fg-3"}`}>
+              <article key={rep.id} className="flex flex-col gap-3 rounded-md border border-line bg-surface p-4 transition-shadow hover:shadow-md sm:p-5 lg:flex-row lg:items-center lg:gap-5">
+                <span className={`hidden size-11 shrink-0 items-center justify-center rounded-md sm:flex ${open ? "bg-warn-soft text-warn" : "bg-surface-2 text-fg-3"}`}>
                   <Icon name="flag" />
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">

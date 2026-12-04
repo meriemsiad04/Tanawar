@@ -13,9 +13,11 @@ function niceMax(v) {
  * and a "View as table" toggle for screen readers / exact values. No legend: the `title` names the series.
  *
  * Props: data [{ label, long, value }], title (accessible name), format(value) → text, emptyText, height,
- * barClassName (bar colour class, default bg-primary), integer (counts: axis ticks stay whole numbers).
+ * barClassName (bar colour class, default bg-primary), integer (counts: axis ticks stay whole numbers),
+ * variant "bar" (default) | "area" (filled line in the brand colour; same tooltips and table).
  */
-export default function ActivityBarChart({ data, title, format = (v) => String(v), emptyText = "No activity in this period yet.", height = 180, barClassName = "bg-primary", integer = false }) {
+export default function ActivityBarChart({ data, title, format = (v) => String(v), emptyText = "No activity in this period yet.", height = 180, barClassName = "bg-primary", integer = false, variant = "bar" }) {
+  const area = variant === "area";
   const [hover, setHover] = useState(null);
   const [asTable, setAsTable] = useState(false);
   const tableId = useId();
@@ -24,6 +26,8 @@ export default function ActivityBarChart({ data, title, format = (v) => String(v
   const max = integer && top % 2 ? top * 2 : top;
   const empty = data.every((d) => !d.value);
   const ticks = [max, max / 2, 0];
+  // Area line: one point at the centre of each column, in a 0–100 box stretched over the plot.
+  const points = data.map((d, i) => `${((i + 0.5) / data.length) * 100},${100 - (d.value / max) * 100}`).join(" ");
   // Too many bars for every label on narrow screens: label every other one (all still have tooltips).
   // Small screens: label every `stride`-th bar, counted back from the newest so the last bar is always labelled.
   const stride = data.length > 14 ? Math.ceil(data.length / 7) : data.length > 8 ? 2 : 1;
@@ -85,6 +89,13 @@ export default function ActivityBarChart({ data, title, format = (v) => String(v
               </p>
             )}
 
+            {area && !empty && (
+              <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 top-0 w-full overflow-visible text-primary" style={{ height }}>
+                <polygon points={`${50 / data.length},100 ${points} ${100 - 50 / data.length},100`} fill="currentColor" opacity="0.12" />
+                <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+              </svg>
+            )}
+
             <ul role="list" aria-label={title} className="relative flex items-end gap-[2px]" style={{ height }}>
               {data.map((d, i) => {
                 const h = d.value > 0 ? Math.max(4, (d.value / max) * height) : 0;
@@ -101,10 +112,14 @@ export default function ActivityBarChart({ data, title, format = (v) => String(v
                     className="group relative flex h-full flex-1 cursor-default items-end justify-center rounded-t outline-none focus-visible:bg-surface-2"
                   >
                     {/* Hit target = the whole column; the visible bar stays thin. */}
-                    <span
-                      className={`block w-full max-w-7 rounded-t-[4px] transition-opacity ${d.value ? barClassName : ""} ${hover !== null && !active ? "opacity-50" : ""}`}
-                      style={{ height: h }}
-                    />
+                    {area ? (
+                      active && <span className="absolute left-1/2 size-2.5 -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-surface bg-primary" style={{ bottom: (d.value / max) * height }} />
+                    ) : (
+                      <span
+                        className={`block w-full max-w-7 rounded-t-[4px] transition-opacity ${d.value ? barClassName : ""} ${hover !== null && !active ? "opacity-50" : ""}`}
+                        style={{ height: h }}
+                      />
+                    )}
                     {active && (
                       <span
                         role="tooltip"

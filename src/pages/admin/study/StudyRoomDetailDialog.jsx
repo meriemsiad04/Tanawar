@@ -93,10 +93,10 @@ export default function StudyRoomDetailDialog({ id, tab: initialTab = "participa
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="animate-dialog-in relative flex max-h-[100dvh] w-full max-w-[1120px] flex-col overflow-hidden border border-line bg-surface shadow-pop outline-none sm:max-h-[92vh] sm:rounded-[20px]"
+        className="animate-dialog-in relative flex max-h-[100dvh] w-full max-w-[1120px] flex-col overflow-hidden border border-line bg-surface shadow-pop outline-none sm:max-h-[92vh] sm:rounded-md"
       >
         <header className="flex items-start gap-3 border-b border-line px-5 py-4 sm:px-6">
-          <span className="mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-accent-soft text-accent-ink">
+          <span className="mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent-ink">
             <Icon name="lamp" />
           </span>
           <div className="min-w-0 flex-1">
@@ -139,7 +139,7 @@ export default function StudyRoomDetailDialog({ id, tab: initialTab = "participa
               <div className="flex min-w-0 flex-col gap-5">
                 <RoomInfo room={r} />
                 <div className="flex flex-col gap-3">
-                  <div role="tablist" aria-label="Room details" className="inline-flex w-fit gap-1 rounded-[14px] bg-surface-2 p-1">
+                  <div role="tablist" aria-label="Room details" className="inline-flex w-fit gap-1 rounded-md bg-surface-2 p-1">
                     {TABS.map((t) => {
                       const count = t.key === "participants" ? r.participants?.length : t.key === "reports" ? openReports || null : null;
                       return (
@@ -151,7 +151,7 @@ export default function StudyRoomDetailDialog({ id, tab: initialTab = "participa
                           aria-selected={tab === t.key}
                           aria-controls={`room-panel-${t.key}`}
                           onClick={() => setTab(t.key)}
-                          className={`flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30 ${
+                          className={`flex h-9 cursor-pointer items-center gap-1.5 rounded px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30 ${
                             tab === t.key ? "bg-surface text-fg shadow-sm" : "text-fg-2 hover:text-fg"
                           }`}
                         >
@@ -224,7 +224,7 @@ function RoomInfo({ room: r }) {
   return (
     <section className="flex flex-col gap-3">
       <SectionTitle>Room</SectionTitle>
-      <div className="flex flex-col gap-4 rounded-2xl border border-line p-4">
+      <div className="flex flex-col gap-4 rounded-md border border-line p-4">
         {r.description ? <p className="whitespace-pre-line break-words text-sm leading-6 text-fg">{r.description}</p> : <p className="text-sm text-fg-3">No description.</p>}
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           <MiniStat icon="activity" label="Studying now" value={fmtNum(r.activeCount)} live={r.activeCount > 0} />
@@ -415,7 +415,7 @@ function ReportsPanel({ room: r, onAnswered, onAction }) {
         const u = rep.reportedUser ? participantOf(rep.reportedUser) : null;
         const href = profileHref(u);
         return (
-          <article key={rep.id} className={`flex flex-col gap-2.5 rounded-2xl border p-4 ${open ? "border-warn/40 bg-warn-soft/30" : "border-line"}`}>
+          <article key={rep.id} className={`flex flex-col gap-2.5 rounded-md border p-4 ${open ? "border-warn/40 bg-warn-soft/30" : "border-line"}`}>
             <div className="flex flex-wrap items-center gap-2">
               <Icon name="flag" size="sm" className={open ? "text-warn" : "text-fg-3"} />
               <span className="min-w-0 flex-1 text-sm font-bold text-fg">{rep.reason}</span>
@@ -428,7 +428,7 @@ function ReportsPanel({ room: r, onAnswered, onAction }) {
             </p>
 
             {u && (
-              <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3 sm:flex-row sm:items-center">
+              <div className="flex flex-col gap-2 rounded border border-line bg-surface p-3 sm:flex-row sm:items-center">
                 <div className="flex min-w-0 flex-1 items-center gap-2.5">
                   <Avatar initials={initialsOf(u.fullName)} src={u.avatarUrl} size={32} className="bg-danger-soft !text-live" />
                   <span className="flex min-w-0 flex-col">
@@ -478,7 +478,7 @@ function ModerationCard({ room: r, error, onAction }) {
   const key = closed ? "reopen" : "close";
   const a = ROOM_ACTIONS[key];
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-line p-4">
+    <section className="flex flex-col gap-3 rounded-md border border-line p-4">
       <div className="flex items-center justify-between gap-2">
         <SectionTitle>Moderation</SectionTitle>
         <StudyRoomStatusBadge status={r.status} />
@@ -491,7 +491,7 @@ function ModerationCard({ room: r, error, onAction }) {
             : "Nobody is studying here right now. Students can still find and join it."}
       </p>
       {closed && r.closedReason && (
-        <div className="rounded-xl bg-surface-2/70 px-3 py-2.5 text-[13px]">
+        <div className="rounded bg-surface-2/70 px-3 py-2.5 text-[13px]">
           <p className="text-xs font-semibold text-fg-3">Closing reason</p>
           <p className="break-words font-semibold text-fg">“{r.closedReason}”</p>
           {(r.closedAt || r.closedBy) && <p className="mt-1 text-xs text-fg-3">{[fmtDateTime(r.closedAt), r.closedBy].filter(Boolean).join(" · ")}</p>}
@@ -513,7 +513,7 @@ function ModerationCard({ room: r, error, onAction }) {
 function HostCard({ host: h }) {
   const href = profileHref(h);
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-line p-4">
+    <section className="flex flex-col gap-3 rounded-md border border-line p-4">
       <div className="flex items-center justify-between gap-2">
         <SectionTitle>Host</SectionTitle>
         {h.accountStatus && <AccountStatusBadge status={h.accountStatus} />}
@@ -564,7 +564,7 @@ function NotesCard({ room, onAdded }) {
   };
 
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-line p-4">
+    <section className="flex flex-col gap-3 rounded-md border border-line p-4">
       <SectionTitle count={notes?.length}>Internal notes</SectionTitle>
       <p className="text-xs text-fg-3">Only admins see these. The host and students never do.</p>
       {notes == null ? (
@@ -572,7 +572,7 @@ function NotesCard({ room, onAdded }) {
       ) : notes.length > 0 ? (
         <ul className="flex max-h-[260px] flex-col gap-2.5 overflow-y-auto">
           {notes.map((n) => (
-            <li key={n.id} className="rounded-xl bg-highlight/15 px-3 py-2.5 text-[13px]">
+            <li key={n.id} className="rounded bg-highlight/15 px-3 py-2.5 text-[13px]">
               <p className="whitespace-pre-line break-words text-fg">{n.text}</p>
               <p className="mt-1 text-xs text-fg-3">{n.by ?? "Admin"} · {fmtDateTime(n.at)}</p>
             </li>
@@ -605,11 +605,11 @@ function SectionTitle({ children, count }) {
   );
 }
 
-const Box = ({ children }) => <div className="rounded-2xl border border-line p-4">{children}</div>;
+const Box = ({ children }) => <div className="rounded-md border border-line p-4">{children}</div>;
 
 function MiniStat({ icon, label, value, live = false }) {
   return (
-    <div className="flex flex-col gap-1 rounded-xl bg-surface-2/70 px-3 py-2.5">
+    <div className="flex flex-col gap-1 rounded bg-surface-2/70 px-3 py-2.5">
       <span className="flex items-center gap-1.5 text-xs font-semibold text-fg-3">
         {live ? <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-success motion-reduce:animate-none" /> : <Icon name={icon} size="sm" className="!size-3.5" />}
         {label}
@@ -689,14 +689,14 @@ function DetailSkeleton() {
     <div role="status" aria-label="Loading room" className="grid grid-cols-1 gap-5 p-5 sm:p-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
       <div className="flex flex-col gap-4">
         <span className="h-4 w-24 animate-pulse rounded bg-surface-2" />
-        <span className="h-40 animate-pulse rounded-2xl bg-surface-2" />
-        <span className="h-9 w-72 animate-pulse rounded-[14px] bg-surface-2" />
-        <span className="h-64 animate-pulse rounded-2xl bg-surface-2" />
+        <span className="h-40 animate-pulse rounded-md bg-surface-2" />
+        <span className="h-9 w-72 animate-pulse rounded-md bg-surface-2" />
+        <span className="h-64 animate-pulse rounded-md bg-surface-2" />
       </div>
       <div className="flex flex-col gap-4">
-        <span className="h-36 animate-pulse rounded-2xl bg-surface-2" />
-        <span className="h-44 animate-pulse rounded-2xl bg-surface-2" />
-        <span className="h-32 animate-pulse rounded-2xl bg-surface-2" />
+        <span className="h-36 animate-pulse rounded-md bg-surface-2" />
+        <span className="h-44 animate-pulse rounded-md bg-surface-2" />
+        <span className="h-32 animate-pulse rounded-md bg-surface-2" />
       </div>
     </div>
   );

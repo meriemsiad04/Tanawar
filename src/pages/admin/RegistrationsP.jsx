@@ -72,12 +72,12 @@ export default function RegistrationsP() {
   return (
     <>
       <header className="flex flex-col gap-1.5">
-        <h1 className="text-2xl font-extrabold leading-8 text-fg">Student registrations</h1>
+        <h1 className="text-[22px] font-extrabold leading-8 tracking-[-0.01em] text-fg">Student registrations</h1>
         <p className="text-sm leading-5 text-fg-2">Check each student's ID against their document, then approve or reject. Students can't use TANAWAR until approved.</p>
       </header>
 
       {notice && (
-        <div role="status" className="flex items-start gap-2 rounded-xl border border-primary/25 bg-primary-soft px-4 py-3 text-sm font-semibold text-primary-text">
+        <div role="status" className="flex items-start gap-2 rounded border border-primary/25 bg-primary-soft px-4 py-3 text-sm font-semibold text-primary-text">
           <Icon name="check" size="sm" className="mt-px" />
           <span className="flex-1">{notice}</span>
           <button type="button" onClick={() => setNotice("")} aria-label="Dismiss" className="cursor-pointer rounded text-primary-text/70 hover:text-primary-text">
@@ -87,7 +87,7 @@ export default function RegistrationsP() {
       )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div role="tablist" aria-label="Filter by status" className="flex gap-1 overflow-x-auto rounded-xl bg-surface-2 p-1">
+        <div role="tablist" aria-label="Filter by status" className="flex gap-1 overflow-x-auto rounded bg-surface-2 p-1">
           {TABS.map((t) => (
             <button
               key={t.value}
@@ -115,7 +115,7 @@ export default function RegistrationsP() {
         />
       </div>
 
-      <section className="overflow-hidden rounded-[20px] border border-line bg-surface">
+      <section className="overflow-hidden rounded-md border border-line bg-surface">
         {state.loading ? (
           <p role="status" className="px-5 py-12 text-center text-sm text-fg-2">Loading registrations…</p>
         ) : state.error ? (
@@ -223,7 +223,7 @@ function ReviewDialog({ id, onClose, onDecided }) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="animate-dialog-in relative my-auto flex w-full max-w-[960px] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-pop outline-none"
+        className="animate-dialog-in relative my-auto flex w-full max-w-[960px] flex-col overflow-hidden rounded-md border border-line bg-surface shadow-pop outline-none"
       >
         <header className="flex items-start gap-3 border-b border-line px-5 py-4 sm:px-6">
           <div className="min-w-0 flex-1">
@@ -261,7 +261,7 @@ function ReviewDialog({ id, onClose, onDecided }) {
                   </a>
                 )}
               </div>
-              <div className="flex flex-1 items-center justify-center overflow-hidden rounded-xl border border-line bg-surface">
+              <div className="flex flex-1 items-center justify-center overflow-hidden rounded border border-line bg-surface">
                 {doc.loading ? (
                   <p role="status" className="text-sm text-fg-2">Loading document…</p>
                 ) : doc.error ? (
@@ -290,7 +290,7 @@ function ReviewDialog({ id, onClose, onDecided }) {
               </dl>
 
               {actionError && (
-                <p role="alert" className="flex items-start gap-2 rounded-[10px] border border-live/25 bg-danger-soft px-3 py-2.5 text-[13px] font-semibold text-live">
+                <p role="alert" className="flex items-start gap-2 rounded border border-live/25 bg-danger-soft px-3 py-2.5 text-[13px] font-semibold text-live">
                   <Icon name="alert" size="sm" className="mt-px" />
                   {actionError}
                 </p>
@@ -332,7 +332,7 @@ function ReviewDialog({ id, onClose, onDecided }) {
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
                     placeholder="Explain what's wrong and what to send instead."
-                    className="w-full resize-none rounded-[10px] border border-line-strong bg-surface px-3 py-2.5 text-sm text-fg outline-none placeholder:text-fg-3 focus:border-primary focus:ring-4 focus:ring-primary/15"
+                    className="w-full resize-none rounded border border-line-strong bg-surface px-3 py-2.5 text-sm text-fg outline-none placeholder:text-fg-3 focus:border-primary focus:ring-4 focus:ring-primary/15"
                   />
                   <div className="flex flex-col gap-2 sm:flex-row">
                     <Button size="m" variant="outline" className="flex-1" disabled={busy} onClick={() => setMode("view")}>

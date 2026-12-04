@@ -111,12 +111,12 @@ export default function UserManagementP() {
   return (
     <>
       <header className="flex flex-col gap-1.5">
-        <h1 className="text-2xl font-extrabold leading-8 text-fg">Students</h1>
+        <h1 className="text-[22px] font-extrabold leading-8 tracking-[-0.01em] text-fg">Students</h1>
         <p className="text-sm leading-5 text-fg-2">Find any student, open their profile, verify registrations, and suspend, ban or reinstate accounts.</p>
       </header>
 
       {notice && (
-        <div role="status" className="flex items-start gap-2 rounded-xl border border-primary/25 bg-primary-soft px-4 py-3 text-sm font-semibold text-primary-text">
+        <div role="status" className="flex items-start gap-2 rounded border border-primary/25 bg-primary-soft px-4 py-3 text-sm font-semibold text-primary-text">
           <Icon name="check" size="sm" className="mt-px" />
           <span className="flex-1">{notice}</span>
           <button type="button" onClick={() => setNotice("")} aria-label="Dismiss" className="cursor-pointer rounded text-primary-text/70 hover:text-primary-text">
@@ -167,7 +167,7 @@ export default function UserManagementP() {
         </div>
 
         {showFilters && (
-          <div id="student-filters" className="grid grid-cols-1 gap-3 rounded-[20px] border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div id="student-filters" className="grid grid-cols-1 gap-3 rounded-md border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-5">
             <FilterField label="Faculty" value={filters.faculty} onChange={setFilter("faculty")} options={facets.faculties} all="All faculties" none="No faculties recorded yet" />
             <FilterField label="Department" value={filters.department} onChange={setFilter("department")} options={facets.departments} all="All departments" none="No departments recorded yet" />
             <FilterField label="Level" value={filters.level} onChange={setFilter("level")} options={facets.levels} all="All levels" none="No levels recorded yet" />
@@ -178,7 +178,7 @@ export default function UserManagementP() {
       </div>
 
       {/* Directory */}
-      <section aria-busy={loading} className="overflow-hidden rounded-[20px] border border-line bg-surface">
+      <section aria-busy={loading} className="overflow-hidden rounded-md border border-line bg-surface">
         {!data && loading ? (
           <TableSkeleton />
         ) : result.error && !loading ? (
