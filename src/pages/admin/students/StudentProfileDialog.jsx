@@ -36,7 +36,7 @@ const textareaCls =
 
 /**
  * Admin student profile (opened from the directory). Shows personal / academic info, the verification document,
- * aggregate activity, account status and the moderation history, and runs verify / reject / suspend / ban / reinstate.
+ * aggregate activity, account status and the moderation history, and runs verify / reject / suspend / ban / reinstate / delete.
  * Previous / Next walk through the directory's current page.
  */
 export default function StudentProfileDialog({ id, position, onPrev, onNext, onClose, onChanged }) {
@@ -160,8 +160,11 @@ export default function StudentProfileDialog({ id, position, onPrev, onNext, onC
           student={s}
           onCancel={() => setAction(null)}
           onDone={() => {
+            const message = ACCOUNT_ACTIONS[action].done(s.fullName);
             setAction(null);
-            refresh(ACCOUNT_ACTIONS[action].done(s.fullName));
+            if (action !== "delete") return refresh(message);
+            onChanged?.(message); // the profile no longer exists: close instead of reloading it
+            onClose();
           }}
         />
       )}
@@ -381,6 +384,9 @@ function AccountCard({ student: s, busy, onAction }) {
           <Field label="By" value={s.accountStatusChangedBy} />
         </dl>
       )}
+      {s.accountStatus !== "active" && (
+        <p className="text-xs text-fg-3">This account can't be deleted while it's {s.accountStatus}, so the matricule and email can't be used to register again.</p>
+      )}
       <div className="flex flex-wrap gap-2">
         {actions.map((key) => {
           const a = ACCOUNT_ACTIONS[key];
@@ -398,6 +404,7 @@ function AccountCard({ student: s, busy, onAction }) {
 const TONE_BUTTON = {
   suspend: "!border-warn/50 !bg-surface !text-warn hover:!bg-warn-soft",
   ban: "!border-live/40 !bg-surface !text-live hover:!bg-danger-soft",
+  delete: "!border-live/40 !bg-surface !text-live hover:!bg-danger-soft",
 };
 
 function HistoryCard({ entries }) {
@@ -487,7 +494,7 @@ function AccountActionDialog({ action, student, onCancel, onDone }) {
           <p className="text-sm leading-5 text-fg-2">{def.message}</p>
         </div>
 
-        <div className="flex flex-col gap-1.5">
+        {def.reason !== "none" && <div className="flex flex-col gap-1.5">
           <label htmlFor={reasonId} className="text-[13px] font-bold text-fg">
             Reason {required ? <span aria-hidden="true">*</span> : <span className="font-normal text-fg-3">(optional)</span>}
           </label>
@@ -502,7 +509,7 @@ function AccountActionDialog({ action, student, onCancel, onDone }) {
             className={textareaCls}
           />
           {required && !reasonOk && <p className="text-xs text-fg-3">At least {ACTION_REASON_MIN} characters.</p>}
-        </div>
+        </div>}
 
         {def.acknowledge && (
           <label className="flex cursor-pointer items-start gap-2.5 text-[13px] text-fg-2">

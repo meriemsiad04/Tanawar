@@ -2,7 +2,7 @@
 import bcrypt from "bcryptjs";
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
-import { query, queryOne } from "../db.js";
+import { query, queryOne, transaction } from "../db.js";
 import { HttpError } from "../http.js";
 import { sendVerificationEmail } from "./emailVerification.js";
 import { removeDocument, storeDocument, uploadDocument } from "./documents.js";
@@ -10,7 +10,7 @@ import { createRegistrationToken, readRegistrationToken, verifyGoogleToken } fro
 import { requireAuth } from "./middleware.js";
 import { createSession, hashToken } from "./sessions.js";
 import { assertNotBlocked, findUser, publicUser } from "./users.js";
-import { MATRICULE_PATTERN, text, validateRegistration } from "./validate.js";
+import { MATRICULE_PATTERN, passwordProblem, text, validateRegistration } from "./validate.js";
 
 const BCRYPT_ROUNDS = 12;
 // Compared against when the matricule doesn't exist, so both cases take the same time.
@@ -101,6 +101,19 @@ authRouter.post("/google", limit(100), async (req, res) => {
 // No sign-in needed: the link is often opened on another device. Holding the token is the proof.
 authRouter.post("/verify-email", limit(30), async (req, res) => {
   await query("select verify_email($1)", [hashToken(text(req.body?.token))]);
+  res.status(204).end();
+});
+
+// An invited operator chooses their password. The link from the e-mail works once.
+authRouter.post("/accept-invite", limit(30), async (req, res) => {
+  const password = text(req.body?.password);
+  const problem = passwordProblem(password);
+  if (problem) throw new HttpError(422, "VALIDATION_ERROR", problem, { fields: { password: problem } });
+  const hash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+  await transaction(async (db) => {
+    const { rows } = await db.query("select reset_password($1, $2) as id", [hashToken(text(req.body?.token)), hash]);
+    await db.query("update users set invitation_pending = false, email_verified_at = coalesce(email_verified_at, now()) where id = $1", [rows[0].id]);
+  });
   res.status(204).end();
 });
 

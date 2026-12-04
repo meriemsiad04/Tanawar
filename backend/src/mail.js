@@ -5,6 +5,8 @@ import { config } from "./config.js";
 const transport = config.smtpUrl ? nodemailer.createTransport(config.smtpUrl) : null;
 
 export const mailer = {
+  /** false = SMTP_URL is empty: nothing really leaves the server. */
+  configured: Boolean(transport),
   async send({ to, subject, text }) {
     if (transport) return transport.sendMail({ from: config.mailFrom, to, subject, text });
     // The text contains a secret link: never write it to production logs.

@@ -6,16 +6,27 @@ import Dropdown from "../../Components/uiC/Dropdown.jsx";
 import Avatar from "../../Components/uiC/Avatar.jsx";
 import VerificationStatusBadge from "../../Components/sharedC/VerificationStatusBadge.jsx";
 import AccountStatusBadge from "../../Components/sharedC/AccountStatusBadge.jsx";
+import AddStudentDialog from "./students/AddStudentDialog.jsx";
 import StudentProfileDialog from "./students/StudentProfileDialog.jsx";
-import { ACCOUNT_STATUS, listStudents } from "../../services/adminStudentsService.js";
+import VerificationReviewDialog from "./students/VerificationReviewDialog.jsx";
+import { ACCOUNT_STATUS, VERIFICATION_TABS, listStudents } from "../../services/adminStudentsService.js";
 import { adminErrorText, fmtDay, initialsOf } from "./students/format.js";
 
-const EMPTY_FILTERS = { faculty: "", department: "", level: "", verification: "", status: "" };
-const VERIFICATION_OPTIONS = [
-  { value: "approved", label: "Verified" },
-  { value: "pending", label: "Pending review" },
-  { value: "rejected", label: "Rejected" },
-];
+const EMPTY_FILTERS = { faculty: "", department: "", level: "", status: "" };
+const TABS = [{ value: "all", label: "All students" }, ...VERIFICATION_TABS];
+const EMPTY_TAB = {
+  all: "No students have registered yet.",
+  pending: "No student is waiting for verification.",
+  rejected: "No rejected accounts.",
+  approved: "No verified students yet.",
+};
+
+/** The tab is in the hash (#approved…), so a reload or a link keeps it. /admin/registrations links open on "To verify". */
+const readTab = () => {
+  const tab = window.location.hash.slice(1);
+  if (EMPTY_TAB[tab]) return tab;
+  return window.location.pathname.startsWith("/admin/registrations") ? "pending" : "all";
+};
 const STATUS_OPTIONS = Object.entries(ACCOUNT_STATUS).map(([value, s]) => ({ value, label: s.label }));
 
 /** `?student=<id>` opens that profile, so a profile can be linked to (e.g. from the activity log). */
@@ -28,11 +39,13 @@ const writeStudentParam = (id) => {
 };
 
 /**
- * Admin: student directory (/admin/users): search, filters, sorting, pagination, and the student profile
- * with verification and account actions. Content only, rendered inside AdminLayout.
+ * Admin: students (/admin/users, also /admin/registrations): the full list and its verification tabs, search, filters, sorting and pagination.
+ * The eye opens the document review for a student who isn't verified, and the profile (account actions) for one who is.
+ * Content only, rendered inside AdminLayout.
  * Every permission is enforced by the server (docs/student-management.md); hiding a button here is UX only.
  */
 export default function UserManagementP() {
+  const [tab, setTab] = useState(readTab);
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const [filters, setFilters] = useState(EMPTY_FILTERS);
@@ -42,7 +55,9 @@ export default function UserManagementP() {
   const [tick, setTick] = useState(0);
   const [result, setResult] = useState({ key: null, data: null, error: null });
   const [openId, setOpenId] = useState(readStudentParam);
+  const [view, setView] = useState("profile"); // which dialog openId is shown in: "review" | "profile"
   const [notice, setNotice] = useState("");
+  const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(query), 300);
@@ -50,11 +65,11 @@ export default function UserManagementP() {
   }, [query]);
 
   // "loading" until a result for this exact key arrives (the previous rows stay visible meanwhile, dimmed).
-  const key = JSON.stringify([debounced, filters, sort, page, tick]);
+  const key = JSON.stringify([debounced, filters, sort, page, tick, tab]);
   useEffect(() => {
     let active = true;
-    const [q, f, s, p] = JSON.parse(key);
-    listStudents({ q, ...f, sort: s.by, order: s.order, page: p }).then(
+    const [q, f, s, p, , verification] = JSON.parse(key);
+    listStudents({ q, ...f, verification: verification === "all" ? "" : verification, sort: s.by, order: s.order, page: p }).then(
       (data) => {
         if (!active) return;
         // An action can move the last row of the last page out of the filter: step back instead of an empty page.
@@ -77,6 +92,10 @@ export default function UserManagementP() {
   const reload = () => setTick((t) => t + 1);
 
   const facets = data?.facets ?? { faculties: [], departments: [], levels: [] };
+  // "All students" is the sum of the verification tabs.
+  const counts = data?.counts ?? {};
+  const countOf = (value) =>
+    value !== "all" ? counts[value] : VERIFICATION_TABS.every((t) => counts[t.value] != null) ? VERIFICATION_TABS.reduce((n, t) => n + counts[t.value], 0) : null;
   const activeFilters = Object.values(filters).filter(Boolean).length;
   const filtered = Boolean(debounced.trim()) || activeFilters > 0;
 
@@ -92,9 +111,18 @@ export default function UserManagementP() {
     setSort((s) => (s.by === by ? { by, order: s.order === "asc" ? "desc" : "asc" } : { by, order: by === "name" ? "asc" : "desc" }));
     setPage(1);
   };
-  const open = (id) => {
+  const selectTab = (value) => {
+    setTab(value);
+    setPage(1);
+    window.history.replaceState(null, "", `#${value}`);
+  };
+  const show = (id) => {
     setOpenId(id);
     writeStudentParam(id);
+  };
+  const open = (student) => {
+    setView(student.verificationStatus === "approved" ? "profile" : "review");
+    show(student.id);
   };
   const close = () => {
     setOpenId(null);
@@ -107,13 +135,52 @@ export default function UserManagementP() {
 
   const index = items.findIndex((s) => s.id === openId);
   const first = (page - 1) * pageSize + 1;
+  const dialog = {
+    id: openId,
+    position: index >= 0 ? { index: first + index, total } : null,
+    // open(), not show(): in "All students" the neighbour may need the other dialog.
+    onPrev: index > 0 ? () => open(items[index - 1]) : null,
+    onNext: index >= 0 && index < items.length - 1 ? () => open(items[index + 1]) : null,
+    onClose: close,
+  };
 
   return (
     <>
-      <header className="flex flex-col gap-1.5">
-        <h1 className="text-[22px] font-extrabold leading-8 tracking-[-0.01em] text-fg">Students</h1>
-        <p className="text-sm leading-5 text-fg-2">Find any student, open their profile, verify registrations, and suspend, ban or reinstate accounts.</p>
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-1.5">
+          <h1 className="text-[22px] font-extrabold leading-8 tracking-[-0.01em] text-fg">Students</h1>
+          <p className="text-sm leading-5 text-fg-2">Find any student by name, email or matricule. Open one with the eye to see their profile or check their document.</p>
+        </div>
+        <Button size="s" className="shrink-0" aria-haspopup="dialog" onClick={() => setAdding(true)}>
+          <Icon name="userPlus" size="sm" /> Add student
+        </Button>
       </header>
+
+      <div role="tablist" aria-label="Verification status" className="grid grid-cols-2 gap-1.5 rounded-md border border-line bg-surface p-1.5 lg:grid-cols-4">
+        {TABS.map((t) => {
+          const selected = tab === t.value;
+          const count = countOf(t.value);
+          return (
+            <button
+              key={t.value}
+              type="button"
+              role="tab"
+              aria-selected={selected}
+              onClick={() => selectTab(t.value)}
+              className={`flex min-h-11 cursor-pointer first:col-span-2 lg:first:col-span-1 items-center justify-center gap-2 rounded-lg border px-3 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                selected ? "border-primary bg-primary text-white" : "border-line text-fg-2 hover:bg-surface-2 hover:text-fg"
+              }`}
+            >
+              {t.label}
+              {count != null && (
+                <span className={`rounded-full px-2 py-0.5 text-xs leading-4 tabular-nums ${selected ? "bg-white/20 text-white" : "bg-primary text-white"}`}>
+                  {count.toLocaleString()}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
 
       {notice && (
         <div role="status" className="flex items-start gap-2 rounded border border-primary/25 bg-primary-soft px-4 py-3 text-sm font-semibold text-primary-text">
@@ -167,11 +234,10 @@ export default function UserManagementP() {
         </div>
 
         {showFilters && (
-          <div id="student-filters" className="grid grid-cols-1 gap-3 rounded-md border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div id="student-filters" className="grid grid-cols-1 gap-3 rounded-md border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
             <FilterField label="Faculty" value={filters.faculty} onChange={setFilter("faculty")} options={facets.faculties} all="All faculties" none="No faculties recorded yet" />
             <FilterField label="Department" value={filters.department} onChange={setFilter("department")} options={facets.departments} all="All departments" none="No departments recorded yet" />
             <FilterField label="Level" value={filters.level} onChange={setFilter("level")} options={facets.levels} all="All levels" none="No levels recorded yet" />
-            <FilterField label="Verification" value={filters.verification} onChange={setFilter("verification")} options={VERIFICATION_OPTIONS} all="Any verification" />
             <FilterField label="Account status" value={filters.status} onChange={setFilter("status")} options={STATUS_OPTIONS} all="Any status" />
           </div>
         )}
@@ -190,7 +256,7 @@ export default function UserManagementP() {
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-5 py-14 text-center">
             <Icon name="users" size="lg" className="text-fg-3" />
-            <p className="text-sm font-semibold text-fg">{filtered ? "No student matches these filters." : "No students have registered yet."}</p>
+            <p className="text-sm font-semibold text-fg">{filtered ? (tab === "all" ? "No student matches your search." : "No student in this tab matches your search.") : EMPTY_TAB[tab]}</p>
             {filtered && <p className="text-[13px] text-fg-3">Try another search or clear the filters.</p>}
           </div>
         ) : (
@@ -205,22 +271,22 @@ export default function UserManagementP() {
                     <th scope="col" className="px-3 py-3.5">Email</th>
                     <th scope="col" className="px-3 py-3.5">Faculty · Department</th>
                     <th scope="col" className="px-3 py-3.5">Level</th>
-                    <th scope="col" className="px-3 py-3.5">Verification</th>
+                    {tab === "all" && <th scope="col" className="px-3 py-3.5">Verification</th>}
                     <th scope="col" className="px-3 py-3.5">Account</th>
                     <SortHeader label="Registered" by="registeredAt" sort={sort} onSort={toggleSort} className="pr-5" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {items.map((s) => (
-                    <tr key={s.id} onClick={() => open(s.id)} className={`cursor-pointer transition-colors hover:bg-surface-2/60 ${openId === s.id ? "bg-surface-2/60" : ""}`}>
+                    <tr key={s.id} onClick={() => open(s)} className={`cursor-pointer transition-colors hover:bg-surface-2/60 ${openId === s.id ? "bg-surface-2/60" : ""}`}>
                       <td className="py-3 pl-5">
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            open(s.id);
+                            open(s);
                           }}
-                          aria-label={`View ${s.fullName}'s profile`}
+                          aria-label={s.verificationStatus === "approved" ? `View ${s.fullName}'s profile` : `Check ${s.fullName}'s document`}
                           aria-haspopup="dialog"
                           className="inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-fg-2 hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                         >
@@ -241,7 +307,7 @@ export default function UserManagementP() {
                         <span className="line-clamp-2">{[s.faculty, s.department].filter(Boolean).join(" · ") || "—"}</span>
                       </td>
                       <td className="px-3 py-3 text-fg-2">{s.level ?? "—"}</td>
-                      <td className="px-3 py-3"><VerificationStatusBadge status={s.verificationStatus} /></td>
+                      {tab === "all" && <td className="px-3 py-3"><VerificationStatusBadge status={s.verificationStatus} /></td>}
                       <td className="px-3 py-3"><AccountStatusBadge status={s.accountStatus} /></td>
                       <td className="whitespace-nowrap py-3 pl-3 pr-5 text-fg-2">{fmtDay(s.registeredAt)}</td>
                     </tr>
@@ -256,7 +322,7 @@ export default function UserManagementP() {
                 <li key={s.id}>
                   <button
                     type="button"
-                    onClick={() => open(s.id)}
+                    onClick={() => open(s)}
                     aria-haspopup="dialog"
                     className="flex w-full cursor-pointer items-start gap-3 px-4 py-3.5 text-left hover:bg-surface-2/60 focus-visible:bg-surface-2 focus-visible:outline-none"
                   >
@@ -294,16 +360,22 @@ export default function UserManagementP() {
         )}
       </section>
 
-      {openId && (
-        <StudentProfileDialog
-          id={openId}
-          position={index >= 0 ? { index: first + index, total } : null}
-          onPrev={index > 0 ? () => open(items[index - 1].id) : null}
-          onNext={index >= 0 && index < items.length - 1 ? () => open(items[index + 1].id) : null}
-          onClose={close}
-          onChanged={onChanged}
-        />
-      )}
+      {adding && <AddStudentDialog onClose={() => setAdding(false)} onAdded={onChanged} />}
+
+      {openId &&
+        (view === "review" ? (
+          <VerificationReviewDialog
+            {...dialog}
+            onOpenProfile={() => setView("profile")}
+            onDecided={(message) => {
+              close();
+              onChanged(message);
+              window.dispatchEvent(new Event("tanawar:admin-counts"));
+            }}
+          />
+        ) : (
+          <StudentProfileDialog {...dialog} onChanged={onChanged} />
+        ))}
     </>
   );
 }

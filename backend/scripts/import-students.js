@@ -13,10 +13,10 @@
  * Safe to run again: existing matricules are left untouched (their password is not changed),
  * and students without an e-mail are skipped until one is added.
  */
-import { randomInt } from "node:crypto";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { newPassword } from "../src/auth/password.js";
 
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "private");
 const STUDENTS = path.join(DIR, "students.csv");
@@ -75,15 +75,6 @@ function readEmails() {
     used.add(email);
   }
   return { emails, problems };
-}
-
-/** 12 characters without look-alikes (0/O, 1/l/I), always with a letter and a digit (the API's rule). */
-function newPassword() {
-  const alphabet = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  for (;;) {
-    const password = Array.from({ length: 12 }, () => alphabet[randomInt(alphabet.length)]).join("");
-    if (/[A-Za-z]/.test(password) && /\d/.test(password)) return password;
-  }
 }
 
 async function createAccounts(students) {
