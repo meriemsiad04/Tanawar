@@ -5,10 +5,12 @@
 import bcrypt from "bcryptjs";
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
-import { query } from "../db.js";
+import { query, queryOne } from "../db.js";
 import { HttpError } from "../http.js";
 import { requireAuth } from "../auth/middleware.js";
-import { passwordProblem, text } from "../auth/validate.js";
+import { publicUser } from "../auth/users.js";
+import { EMAIL_PATTERN, passwordProblem, text } from "../auth/validate.js";
+import { startEmailChange } from "./emailChange.js";
 import { confirmIdentity } from "./identity.js";
 
 const BCRYPT_ROUNDS = 12;
@@ -49,4 +51,29 @@ accountRouter.put("/auth/me/password", requireAuth, perUser(10), async (req, res
     [req.user.id, req.tokenHash],
   );
   res.status(204).end();
+});
+
+/**
+ * PUT /auth/me/email { email, currentPassword } → the user, with pendingEmail.
+ * The address changes only once the link sent to the new one is opened (POST /auth/verify-email).
+ */
+accountRouter.put("/auth/me/email", requireAuth, perUser(10), async (req, res) => {
+  if (!req.user.password_hash)
+    throw new HttpError(409, "GOOGLE_ACCOUNT", "Your email comes from your Google account, so it can’t be changed here.");
+  const email = text(req.body?.email).trim().toLowerCase();
+  if (!EMAIL_PATTERN.test(email) || email.length > 254) throw fieldError({ email: "Enter a valid email address." });
+  if (email === req.user.email) throw fieldError({ email: "This is already your email address." });
+  await confirmIdentity(req, req.body?.currentPassword);
+
+  // Checked again when the link is opened (confirm_email_change), in case someone takes it meanwhile.
+  const taken = await queryOne("select 1 from users where email = $1 and deleted_at is null", [email]);
+  if (taken) throw new HttpError(409, "EMAIL_TAKEN", "Another account already uses this email.");
+
+  try {
+    await startEmailChange(req.user, email);
+  } catch (err) {
+    console.error("Email change e-mail not sent:", err.message);
+    throw new HttpError(503, "EMAIL_NOT_SENT", "We couldn't send the confirmation email. Please try again later.");
+  }
+  res.json({ ...publicUser(req.user), pendingEmail: email });
 });

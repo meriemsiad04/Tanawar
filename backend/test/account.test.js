@@ -16,6 +16,9 @@ test("account API", { skip: !url && "set TEST_DATABASE_URL to run" }, async (t) 
   process.env.DATABASE_URL = url;
   const { app } = await import("../src/app.js");
   const { pool } = await import("../src/db.js");
+  const { mailer } = await import("../src/mail.js");
+  const mails = []; // e-mails are caught here instead of being sent or printed
+  mailer.send = async (mail) => void mails.push(mail);
   let server;
   await new Promise((resolve) => (server = app.listen(0, resolve)));
   const base = `http://localhost:${server.address().port}/api`;
@@ -81,5 +84,31 @@ test("account API", { skip: !url && "set TEST_DATABASE_URL to run" }, async (t) 
     assert.equal((await call("/auth/me", { token: phone })).status, 401);
     assert.equal(await login(s.matricule), undefined);
     assert.ok(await login(s.matricule, "better123"));
+  });
+
+  await t.test("change email: nothing changes until the link sent to the new address is opened", async () => {
+    const s = await newStudent();
+    const other = await newStudent();
+    const token = await login(s.matricule);
+    const change = (body) => call("/auth/me/email", { method: "PUT", token, body });
+    const newEmail = `new-${s.matricule}@tanawar.dev`;
+
+    assert.equal((await change({ email: newEmail, currentPassword: "wrong123" })).data.code, "WRONG_PASSWORD");
+    assert.ok((await change({ email: "not-an-email", currentPassword: "demo1234" })).data.fields.email);
+    assert.ok((await change({ email: s.email, currentPassword: "demo1234" })).data.fields.email);
+    assert.equal((await change({ email: other.email, currentPassword: "demo1234" })).data.code, "EMAIL_TAKEN");
+
+    mails.length = 0;
+    const ok = await change({ email: ` ${newEmail.toUpperCase()} `, currentPassword: "demo1234" });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.data.email, s.email);
+    assert.equal(ok.data.pendingEmail, newEmail);
+    assert.deepEqual(mails.map((m) => m.to).sort(), [newEmail, s.email].sort());
+    assert.equal((await call("/auth/me", { token })).data.email, s.email);
+
+    const link = mails.find((m) => m.to === newEmail).text.match(/#token=(\S+)/)[1];
+    assert.equal((await call("/auth/verify-email", { method: "POST", body: { token: link } })).status, 204);
+    assert.equal((await call("/auth/me", { token })).data.email, newEmail);
+    assert.equal((await call("/auth/verify-email", { method: "POST", body: { token: link } })).status, 400); // used once
   });
 });
