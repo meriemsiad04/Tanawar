@@ -4,6 +4,8 @@ import express from "express";
 import { authRouter } from "./auth/routes.js";
 import { config } from "./config.js";
 import { HttpError, errorHandler } from "./http.js";
+import { attendanceRouter } from "./sessions/attendance.js";
+import { joinRequestsRouter, sessionsRouter } from "./sessions/routes.js";
 
 export const app = express();
 
@@ -17,6 +19,9 @@ api.use((req, res, next) => {
   next();
 });
 api.use("/auth", authRouter);
+api.use("/sessions", sessionsRouter);
+api.use("/join-requests", joinRequestsRouter);
+api.use("/students", attendanceRouter);
 app.use("/api", api);
 
 app.use((req) => {
