@@ -109,10 +109,10 @@ export default function SessionDetailDialog({ id, position, onPrev, onNext, onCl
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="animate-dialog-in relative flex max-h-[100dvh] w-full max-w-[1120px] flex-col overflow-hidden border border-line bg-surface shadow-pop outline-none sm:max-h-[92vh] sm:rounded-[20px]"
+        className="animate-dialog-in relative flex max-h-[100dvh] w-full max-w-[1120px] flex-col overflow-hidden border border-line bg-surface shadow-pop outline-none sm:max-h-[92vh] sm:rounded-md"
       >
         <header className="flex items-start gap-3 border-b border-line px-5 py-4 sm:px-6">
-          <span className="mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-accent-soft text-accent-ink">
+          <span className="mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent-ink">
             <Icon name={s?.type === "instant" ? "bolt" : "calendar"} />
           </span>
           <div className="min-w-0 flex-1">
@@ -207,7 +207,7 @@ function OverviewSection({ session: s }) {
   return (
     <section className="flex flex-col gap-3">
       <SectionTitle>Session</SectionTitle>
-      <div className="flex flex-col gap-4 rounded-2xl border border-line p-4">
+      <div className="flex flex-col gap-4 rounded-md border border-line p-4">
         {s.description ? <p className="whitespace-pre-line break-words text-sm leading-6 text-fg">{s.description}</p> : <p className="text-sm text-fg-3">No description.</p>}
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-[13px] sm:grid-cols-3">
           <Field label="Module" value={s.module} />
@@ -235,7 +235,7 @@ function ParticipantsSection({ session: s }) {
   return (
     <section className="flex flex-col gap-3">
       <SectionTitle count={s.participantCount}>Participants</SectionTitle>
-      <div className="rounded-2xl border border-line p-4">
+      <div className="rounded-md border border-line p-4">
         {list == null ? (
           <Unavailable>{s.participantCount != null ? `${s.participantCount} joined. The list of names isn't available yet.` : null}</Unavailable>
         ) : list.length === 0 ? (
@@ -263,7 +263,7 @@ function JoinRequestsSection({ requests }) {
   return (
     <section className="flex flex-col gap-3">
       <SectionTitle count={pending?.length}>Join requests</SectionTitle>
-      <div className="flex flex-col gap-3 rounded-2xl border border-line p-4">
+      <div className="flex flex-col gap-3 rounded-md border border-line p-4">
         <p className="flex items-start gap-2 text-xs text-fg-3">
           <Icon name="lock" size="sm" className="!size-3.5 mt-px" /> Private session: the host approves or declines requests. Admins can see them but don't decide them.
         </p>
@@ -296,7 +296,7 @@ function ResourcesSection({ resources }) {
   return (
     <section className="flex flex-col gap-3">
       <SectionTitle count={resources?.length}>Resources</SectionTitle>
-      <div className="rounded-2xl border border-line p-4">
+      <div className="rounded-md border border-line p-4">
         {error && <ErrorLine>{error}</ErrorLine>}
         {resources == null ? (
           <Unavailable />
@@ -355,7 +355,7 @@ function ReportsSection({ session: s, onAnswered }) {
   return (
     <section className="flex flex-col gap-3">
       <SectionTitle count={reports ? open : null}>Reports</SectionTitle>
-      <div className="flex flex-col gap-3 rounded-2xl border border-line p-4">
+      <div className="flex flex-col gap-3 rounded-md border border-line p-4">
         {error && <ErrorLine>{error}</ErrorLine>}
         {reports == null ? (
           <Unavailable>Reports aren't available yet.</Unavailable>
@@ -404,7 +404,7 @@ function ActionsCard({ session: s, busy, error, onApprove, onAction }) {
   const actions = actionsFor(s);
   const expired = reviewExpired(s);
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-line p-4">
+    <section className="flex flex-col gap-3 rounded-md border border-line p-4">
       <div className="flex items-center justify-between gap-2">
         <SectionTitle>Moderation</SectionTitle>
         <AdminSessionStatusBadge status={s.status} removed={s.removed} />
@@ -413,7 +413,7 @@ function ActionsCard({ session: s, busy, error, onApprove, onAction }) {
       <p className="text-[13px] leading-5 text-fg-2">{statusExplanation(s, expired)}</p>
 
       {s.statusReason && (
-        <div className="rounded-xl bg-surface-2/70 px-3 py-2.5 text-[13px]">
+        <div className="rounded bg-surface-2/70 px-3 py-2.5 text-[13px]">
           <p className="text-xs font-semibold text-fg-3">{s.removed ? "Removal reason" : REASON_TITLE[s.status] ?? "Reason"}</p>
           <p className="break-words font-semibold text-fg">“{s.statusReason}”</p>
         </div>
@@ -468,7 +468,7 @@ function statusExplanation(s, expired) {
 
 function HostCard({ host: h }) {
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-line p-4">
+    <section className="flex flex-col gap-3 rounded-md border border-line p-4">
       <div className="flex items-center justify-between gap-2">
         <SectionTitle>Host</SectionTitle>
         {h.accountStatus && <AccountStatusBadge status={h.accountStatus} />}
@@ -519,7 +519,7 @@ function NotesCard({ session, onAdded }) {
   };
 
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-line p-4">
+    <section className="flex flex-col gap-3 rounded-md border border-line p-4">
       <SectionTitle count={notes?.length}>Internal notes</SectionTitle>
       <p className="text-xs text-fg-3">Only admins see these. The host and students never do.</p>
       {notes == null ? (
@@ -527,7 +527,7 @@ function NotesCard({ session, onAdded }) {
       ) : notes.length > 0 ? (
         <ul className="flex flex-col gap-2.5">
           {notes.map((n) => (
-            <li key={n.id} className="rounded-xl bg-highlight/15 px-3 py-2.5 text-[13px]">
+            <li key={n.id} className="rounded bg-highlight/15 px-3 py-2.5 text-[13px]">
               <p className="whitespace-pre-line break-words text-fg">{n.text}</p>
               <p className="mt-1 text-xs text-fg-3">{n.by ?? "Admin"} · {fmtDateTime(n.at)}</p>
             </li>
@@ -550,7 +550,7 @@ function NotesCard({ session, onAdded }) {
 
 function HistoryCard({ entries }) {
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-line p-4">
+    <section className="flex flex-col gap-3 rounded-md border border-line p-4">
       <SectionTitle>Moderation & approval history</SectionTitle>
       {entries == null ? (
         <Unavailable />

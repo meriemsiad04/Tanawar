@@ -41,7 +41,7 @@ import { HOME_BY_ROLE, VERIFY_PATH, clearSession, enforceAccountAccess, getSessi
 
 const SETUP_PATH = "/app/profile/setup";
 
-// Admin area: path → [sidebar key (ADMIN_NAV in AdminSidebar), page]. Admin home is /admin (HOME_BY_ROLE.admin).
+// Admin area: path → [nav key (ADMIN_NAV in AdminNavbar), page]. Admin home is /admin (HOME_BY_ROLE.admin).
 const ADMIN_ROUTES = {
   "/admin": ["dashboard", AdminDashboardP],
   "/admin/registrations": ["students", RegistrationsP],

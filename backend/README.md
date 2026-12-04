@@ -43,6 +43,8 @@ Delete `.env.local` to go back to the in-browser demo.
 | `POST /api/join-requests/:id/approve` · `/decline` | host: accept or decline a request → `204` |
 | `PUT /api/students/me/profile` | create or update your profile (approved students): `{ fullName, major, level, birthdate, bio, strongModules, avatarUrl }` → the saved profile with `memberSince` |
 | `GET /api/students/me/attendance?from=YYYY-MM-DD` | sessions you attended per day (profile heatmap) → `[{ date, count, minutes, sessions: [{ id, title }] }]` |
+| `GET /api/admin/overview?days=7\|30\|90` | admin only: the dashboard statistics, charts, pending work and recent activity (`docs/admin-dashboard.md`) |
+| `GET /api/admin/counts` | admin only: pending registrations and session approvals (navbar badges) |
 
 ## Sessions
 

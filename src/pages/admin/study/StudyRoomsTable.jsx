@@ -136,13 +136,13 @@ export default function StudyRoomsTable({ version, openId, onOpen, onPage, onQui
         />
 
         {showFilters && (
-          <div id="room-filters" className="animate-dialog-in grid grid-cols-1 gap-3 rounded-[20px] border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <div id="room-filters" className="animate-dialog-in grid grid-cols-1 gap-3 rounded-md border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             {showVisibility && <FilterField label="Visibility" value={filters.visibility} onChange={setFilter("visibility")} options={VISIBILITY_OPTIONS} all="Public and private" />}
             <FilterField label="Module" value={filters.module} onChange={setFilter("module")} options={data?.facets.modules ?? []} all="All modules" none="No modules yet" />
             <Input label="Host" icon="user" placeholder="Name or matricule" value={filters.host} onChange={(e) => setFilter("host")(e.target.value)} />
             <Input label="Created from" icon="calendar" type="date" value={filters.from} max={filters.to || undefined} onChange={(e) => setFilter("from")(e.target.value)} />
             <Input label="Created to" icon="calendar" type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => setFilter("to")(e.target.value)} />
-            <label className="flex h-11 cursor-pointer items-center gap-2.5 self-end rounded-[10px] border border-line-strong px-3 text-sm font-semibold text-fg">
+            <label className="flex h-11 cursor-pointer items-center gap-2.5 self-end rounded border border-line-strong px-3 text-sm font-semibold text-fg">
               <input type="checkbox" checked={filters.reported} onChange={(e) => setFilter("reported")(e.target.checked)} className="size-4 accent-primary" />
               <Icon name="flag" size="sm" className="text-warn" /> Reported only
             </label>
@@ -150,7 +150,7 @@ export default function StudyRoomsTable({ version, openId, onOpen, onPage, onQui
         )}
       </div>
 
-      <section aria-busy={loading} aria-label="Study rooms" className="overflow-hidden rounded-[20px] border border-line bg-surface">
+      <section aria-busy={loading} aria-label="Study rooms" className="overflow-hidden rounded-md border border-line bg-surface">
         {!data && loading ? (
           <TableSkeleton />
         ) : result.error && !loading ? (
@@ -161,7 +161,7 @@ export default function StudyRoomsTable({ version, openId, onOpen, onPage, onQui
           </div>
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-5 py-14 text-center">
-            <span className="flex size-14 items-center justify-center rounded-2xl bg-surface-2 text-fg-3"><Icon name="lamp" size="lg" /></span>
+            <span className="flex size-14 items-center justify-center rounded-md bg-surface-2 text-fg-3"><Icon name="lamp" size="lg" /></span>
             <p className="text-sm font-semibold text-fg">{filtered ? "No study room matches these filters." : "No study rooms have been opened yet."}</p>
             {filtered && (
               <button type="button" onClick={clearAll} className="cursor-pointer text-[13px] font-bold text-primary-text hover:underline">Clear the filters</button>
@@ -270,7 +270,7 @@ export default function StudyRoomsTable({ version, openId, onOpen, onPage, onQui
                       onClick={() => setPage(n)}
                       aria-current={n === page ? "page" : undefined}
                       disabled={loading}
-                      className={`h-[38px] min-w-[38px] cursor-pointer rounded-[10px] px-2 text-sm font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
+                      className={`h-[38px] min-w-[38px] cursor-pointer rounded px-2 text-sm font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
                         n === page ? "bg-primary text-white" : "text-fg-2 hover:bg-surface-2 hover:text-fg"
                       }`}
                     >
