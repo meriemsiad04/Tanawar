@@ -100,6 +100,7 @@ import {
   History,
   UserCog,
   Wrench,
+  Menu,
 } from "lucide-react";
 
 /**
@@ -210,6 +211,7 @@ const ICONS = {
   history: History,
   userCog: UserCog,
   wrench: Wrench,
+  menu: Menu,
 };
 
 // The only sizes allowed in the UI.

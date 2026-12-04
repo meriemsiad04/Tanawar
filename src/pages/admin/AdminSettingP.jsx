@@ -37,7 +37,7 @@ export default function AdminSettingP() {
     return (
       <>
         <Header />
-        <div role="alert" className="flex flex-col items-center gap-3 rounded-[20px] border border-line bg-surface px-5 py-14 text-center text-sm text-fg-2">
+        <div role="alert" className="flex flex-col items-center gap-3 rounded-md border border-line bg-surface px-5 py-14 text-center text-sm text-fg-2">
           <Icon name="warning" size="lg" className="text-warn" />
           <p>{adminErrorText(error, "We couldn't load the settings.")}</p>
           <Button size="s" variant="outline" onClick={reload}>Try again</Button>
@@ -51,7 +51,7 @@ export default function AdminSettingP() {
 function Header({ meta }) {
   return (
     <header className="flex flex-col gap-1.5">
-      <h1 className="text-2xl font-extrabold leading-8 text-fg">Settings</h1>
+      <h1 className="text-[22px] font-extrabold leading-8 tracking-[-0.01em] text-fg">Settings</h1>
       <p className="text-sm leading-5 text-fg-2">Platform-wide rules for every student. Each change is recorded in the change log.</p>
       {meta}
     </header>
@@ -119,19 +119,19 @@ function SettingsForm({ initial, editable }) {
       />
 
       {DEMO_MODE && !isApiConfigured() && (
-        <p className="flex items-start gap-2 rounded-xl border border-highlight/50 bg-highlight/15 px-4 py-3 text-sm text-fg">
+        <p className="flex items-start gap-2 rounded border border-highlight/50 bg-highlight/15 px-4 py-3 text-sm text-fg">
           <Icon name="alert" size="sm" className="mt-px" />
           Demo: settings are saved in this browser and appear in the change log, but the app doesn't apply them until the server does.
         </p>
       )}
       {!editable && (
-        <p className="flex items-start gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-fg-2">
+        <p className="flex items-start gap-2 rounded border border-line bg-surface px-4 py-3 text-sm text-fg-2">
           <Icon name="lock" size="sm" className="mt-px text-fg-3" />
           Only super admins can change platform settings. You can read them.
         </p>
       )}
       {values.maintenanceMode && saved.values.maintenanceMode && (
-        <p role="status" className="flex items-start gap-2 rounded-xl border border-live/25 bg-danger-soft px-4 py-3 text-sm font-semibold text-live">
+        <p role="status" className="flex items-start gap-2 rounded border border-live/25 bg-danger-soft px-4 py-3 text-sm font-semibold text-live">
           <Icon name="wrench" size="sm" className="mt-px" />
           Maintenance mode is on: students can't use TANAWAR right now.
         </p>
@@ -144,7 +144,7 @@ function SettingsForm({ initial, editable }) {
               const changed = s.fields.some((f) => dirty.includes(f.key));
               return (
                 <li key={s.key}>
-                  <a href={`#${s.key}`} className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold text-fg-2 transition-colors hover:bg-surface hover:text-fg">
+                  <a href={`#${s.key}`} className="flex items-center gap-2.5 rounded px-3 py-2 text-sm font-semibold text-fg-2 transition-colors hover:bg-surface hover:text-fg">
                     <Icon name={s.icon} size="sm" />
                     <span className="flex-1">{s.title}</span>
                     {changed && <span className="size-2 rounded-full bg-highlight" aria-label="unsaved changes" />}
@@ -157,9 +157,9 @@ function SettingsForm({ initial, editable }) {
 
         <fieldset disabled={!editable || busy} className="flex min-w-0 flex-col gap-5">
           {SETTINGS_SECTIONS.map((s) => (
-            <section key={s.key} id={s.key} className="scroll-mt-24 overflow-hidden rounded-[20px] border border-line bg-surface">
+            <section key={s.key} id={s.key} className="scroll-mt-24 overflow-hidden rounded-md border border-line bg-surface">
               <div className="flex items-start gap-3 border-b border-line px-5 py-4">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary-text">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded bg-primary-soft text-primary-text">
                   <Icon name={s.icon} />
                 </span>
                 <div className="flex flex-col gap-0.5">
@@ -180,7 +180,7 @@ function SettingsForm({ initial, editable }) {
       {notice && (
         <div
           role={notice.tone === "error" ? "alert" : "status"}
-          className={`flex items-start gap-2 rounded-xl border px-4 py-3 text-sm font-semibold ${
+          className={`flex items-start gap-2 rounded border px-4 py-3 text-sm font-semibold ${
             notice.tone === "error" ? "border-live/25 bg-danger-soft text-live" : "border-primary/25 bg-primary-soft text-primary-text"
           }`}
         >
@@ -190,7 +190,7 @@ function SettingsForm({ initial, editable }) {
       )}
 
       {editable && dirty.length > 0 && (
-        <div className="sticky bottom-4 z-20 flex flex-col gap-3 rounded-[20px] border border-line bg-surface px-5 py-3.5 shadow-pop sm:flex-row sm:items-center">
+        <div className="sticky bottom-4 z-20 flex flex-col gap-3 rounded-md border border-line bg-surface px-5 py-3.5 shadow-pop sm:flex-row sm:items-center">
           <p className="flex-1 text-sm font-semibold text-fg">
             {dirty.length} unsaved change{dirty.length === 1 ? "" : "s"}
           </p>

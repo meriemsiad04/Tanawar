@@ -93,13 +93,13 @@ export default function ChangelogP() {
   return (
     <>
       <header className="flex flex-col gap-1.5">
-        <h1 className="text-2xl font-extrabold leading-8 text-fg">Change log</h1>
+        <h1 className="text-[22px] font-extrabold leading-8 tracking-[-0.01em] text-fg">Change log</h1>
         <p className="text-sm leading-5 text-fg-2">
           Every action taken by an operator, newest first. Entries are recorded automatically and can't be edited or deleted.
         </p>
       </header>
 
-      <div className="grid grid-cols-1 gap-3 rounded-[20px] border border-line bg-surface p-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))_auto] xl:items-end">
+      <div className="grid grid-cols-1 gap-3 rounded-md border border-line bg-surface p-4 md:grid-cols-2 xl:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))_auto] xl:items-end">
         <Input
           label="Search"
           icon="search"
@@ -128,7 +128,7 @@ export default function ChangelogP() {
         </button>
       </div>
 
-      <section aria-busy={loading} className="overflow-hidden rounded-[20px] border border-line bg-surface">
+      <section aria-busy={loading} className="overflow-hidden rounded-md border border-line bg-surface">
         {!data && loading ? (
           <Skeleton />
         ) : result.error && !loading ? (
@@ -217,7 +217,7 @@ function Entry({ entry: e }) {
         </div>
 
         {e.reason && (
-          <p className="rounded-[10px] border-l-[3px] border-line-strong bg-surface-2/70 px-3 py-2 text-[13px] leading-5 text-fg-2">“{e.reason}”</p>
+          <p className="rounded border-l-[3px] border-line-strong bg-surface-2/70 px-3 py-2 text-[13px] leading-5 text-fg-2">“{e.reason}”</p>
         )}
 
         {e.changes?.length > 0 && (
