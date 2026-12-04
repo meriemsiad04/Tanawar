@@ -49,9 +49,10 @@ function toAvatarDataUrl(file) {
 /**
  * Student profile form, shared by first-login setup and profile editing.
  * Props: initial (profile fields), submitLabel, onSubmit(profile) → Promise (throw to show an error), onCancel? (edit mode),
- *   onDirtyChange?(dirty) (Settings page: highlights unsaved edits and warns before leaving).
+ *   onDirtyChange?(dirty) (Settings page: highlights unsaved edits and warns before leaving),
+ *   onValuesChange?(values) (setup page: live card preview).
  */
-export default function ProfileForm({ initial, submitLabel, onSubmit, onCancel, onDirtyChange }) {
+export default function ProfileForm({ initial, submitLabel, onSubmit, onCancel, onDirtyChange, onValuesChange }) {
   const fileRef = useRef(null);
   const bioId = useId();
   const [start] = useState(() => ({
@@ -68,6 +69,9 @@ export default function ProfileForm({ initial, submitLabel, onSubmit, onCancel, 
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
+  useEffect(() => {
+    onValuesChange?.(values);
+  }, [values, onValuesChange]);
   const [touched, setTouched] = useState({});
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
