@@ -88,3 +88,19 @@ studyRoomsRouter.post("/:id/join", async (req, res) => {
   });
   res.json(detail);
 });
+
+/**
+ * POST /study-rooms/:id/leave -> RoomDetail  (404 ROOM_NOT_FOUND)
+ * Ends the student's open sitting in this room at now() (end_reason = left). History is append-only:
+ * only left_at and end_reason are filled. A sitting already silent for 90 s ends at its last heartbeat instead
+ * (end_reason = timeout), via leave_study_room(). Idempotent: leaving again, or a room you are not in, changes nothing.
+ */
+studyRoomsRouter.post("/:id/leave", async (req, res) => {
+  const id = roomIdParam(req);
+  const detail = await withTransaction(async (db) => {
+    const room = await findListedRoom(db, id);
+    await db.query("select leave_study_room($1, $2)", [room.id, req.user.id]);
+    return getRoomDetail(db, id, req.user); // same transaction: the frozen time is exact as of serverTime
+  });
+  res.json(detail);
+});
