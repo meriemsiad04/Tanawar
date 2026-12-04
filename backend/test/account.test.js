@@ -133,4 +133,22 @@ test("account API", { skip: !url && "set TEST_DATABASE_URL to run" }, async (t) 
     assert.equal((await call("/auth/sessions", { token: laptop })).data.length, 1);
     assert.equal((await call("/auth/sessions/abc", { method: "DELETE", token: laptop })).status, 404);
   });
+
+  await t.test("export: a JSON file with my data and no secrets", async () => {
+    const s = await newStudent();
+    const token = await login(s.matricule);
+    const res = await fetch(`${base}/students/me/export`, { headers: { Authorization: `Bearer ${token}` } });
+    assert.equal(res.status, 200);
+    assert.match(res.headers.get("content-disposition"), /attachment; filename="?tanawar-data-\d{4}-\d{2}-\d{2}\.json"?/);
+    const raw = await res.text();
+    const data = JSON.parse(raw);
+    assert.equal(data.account.matricule, s.matricule);
+    assert.equal(data.profile.major, "Informatique");
+    assert.equal(data.devices.length, 1);
+    assert.ok(Array.isArray(data.sessions.hosted) && Array.isArray(data.connections));
+    for (const secret of ["password_hash", "token_hash", "storage_key", "avatar_key", "$2a$"]) assert.ok(!raw.includes(secret), secret);
+
+    const admin = await login("100000000001", "admin1234");
+    assert.equal((await call("/students/me/export", { token: admin })).data.code, "STUDENTS_ONLY");
+  });
 });

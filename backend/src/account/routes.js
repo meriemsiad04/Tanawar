@@ -7,9 +7,10 @@ import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { query, queryOne } from "../db.js";
 import { HttpError } from "../http.js";
-import { requireAuth } from "../auth/middleware.js";
+import { requireAuth, requireVerified } from "../auth/middleware.js";
 import { publicUser } from "../auth/users.js";
 import { EMAIL_PATTERN, passwordProblem, text } from "../auth/validate.js";
+import { buildExport } from "./dataExport.js";
 import { startEmailChange } from "./emailChange.js";
 import { confirmIdentity } from "./identity.js";
 
@@ -27,6 +28,16 @@ const perUser = (max, windowMinutes = 15) =>
     keyGenerator: (req) => `user:${req.user.id}`,
     handler: (req, res) => res.status(429).json({ code: "RATE_LIMITED", message: "Too many attempts. Please wait a moment." }),
   });
+
+/** /students/me/*: approved students only, like the rest of /students. */
+const student = [
+  requireAuth,
+  requireVerified,
+  (req, res, next) => {
+    if (req.user.role !== "student") throw new HttpError(403, "STUDENTS_ONLY", "This is for students only.");
+    next();
+  },
+];
 
 const fieldError = (fields) => new HttpError(422, "VALIDATION_ERROR", "Some fields need your attention.", { fields });
 
@@ -114,4 +125,11 @@ accountRouter.delete("/auth/sessions/:id", requireAuth, async (req, res) => {
     ));
   if (!revoked) throw new HttpError(404, "DEVICE_NOT_FOUND", "This device is already signed out.");
   res.status(204).end();
+});
+
+/** GET /students/me/export → a JSON file with everything stored about the student (see dataExport.js). */
+accountRouter.get("/students/me/export", student, perUser(5, 60), async (req, res) => {
+  const data = await buildExport(req.user);
+  res.attachment(`tanawar-data-${data.exportedAt.slice(0, 10)}.json`);
+  res.type("application/json").send(JSON.stringify(data, null, 2));
 });
