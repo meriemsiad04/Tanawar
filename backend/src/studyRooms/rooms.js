@@ -21,7 +21,7 @@ export const ROOM_IS_LISTED = `
 const SITTING_SECONDS = `extract(epoch from coalesce(s.left_at, now()) - s.joined_at)::float8`;
 
 /** A room with its module name and creator. Internal ids stay inside the API; JSON only carries public_id. */
-const ROOM_SELECT = `
+export const ROOM_SELECT = `
   select r.id, r.public_id, r.title, m.name as module, r.description, r.created_at,
          c.public_id as creator_public_id, c.full_name as creator_name
     from study_rooms r
