@@ -1,6 +1,6 @@
-
-/** /students/* Contract: header of src/services/profileService.js (frontend). */
+﻿/** /students/* Contract: header of src/services/profileService.js (frontend). */
 import { Router } from "express";
+import { rateLimit } from "express-rate-limit";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
@@ -12,8 +12,22 @@ import { HttpError } from "../http.js";
 import { getMyProfile } from "./profile.js";
 import { saveMyProfile } from "./saveProfile.js";
 import { getMySettings, saveMySettings } from "./settings.js";
+import { exportMyData } from "./exportData.js";
 
 export const studentsRouter = Router();
+
+const exportRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 3,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => `user:${req.user.id}`,
+  handler: (_req, res) =>
+    res.status(429).json({
+      code: "RATE_LIMITED",
+      message: "Too many data export requests. Please try again later.",
+    }),
+});
 
 studentsRouter.get("/me/profile", requireAuth, requireVerified, async (req, res) => {
   res.json(await getMyProfile(req.user));
@@ -30,6 +44,23 @@ studentsRouter.get("/me/settings", requireAuth, requireVerified, async (req, res
 studentsRouter.put("/me/settings", requireAuth, requireVerified, async (req, res) => {
   res.json(await saveMySettings(req.user, req.body));
 });
+
+studentsRouter.get(
+  "/me/export",
+  requireAuth,
+  requireVerified,
+  exportRateLimit,
+  async (req, res) => {
+    const data = await exportMyData(req.user);
+
+    res.setHeader(
+      "Content-Disposition",
+      'attachment; filename="tanawar-data.json"',
+    );
+    res.type("application/json").send(JSON.stringify(data, null, 2));
+  },
+);
+
 studentsRouter.get("/:publicId/avatar", requireAuth, requireVerified, async (req, res) => {
   const student = await queryOne(
     `select p.avatar_key
