@@ -1,5 +1,5 @@
 /**
- * /admin/overview and /admin/counts: the admin home page and the navbar badges.
+ * /admin/overview, /admin/counts and /admin/notifications: the admin home page, navbar badges and bell.
  * Contract: docs/admin-dashboard.md and the header of src/services/adminDashboardService.js.
  *
  * Everything is read from the tables students write to (sign-up, sessions, resources).
@@ -20,6 +20,7 @@ const RANGES = ["7", "30", "90"];
 const TASK_ITEMS = 4;
 const ACTIVITY_ITEMS = 12;
 const MODULE_ITEMS = 6;
+const NOTIFICATION_ITEMS = 30;
 
 const STUDENT = "u.role = 'student' and u.deleted_at is null";
 /** A session that took place (or is running): published and its start time has passed. */
@@ -117,6 +118,32 @@ const recentActivity = () => {
   ];
   return query(`${parts.map(newest).join(" union all ")} order by at desc, id limit ${ACTIVITY_ITEMS}`);
 };
+
+/**
+ * What the admin bell rings for: documents sent for verification and sessions students created.
+ * `sessionRequest` still waits for approval; `session` is already published. Names only.
+ */
+const notifications = () => {
+  const newest = (sql) => `(${sql} order by at desc limit ${NOTIFICATION_ITEMS})`;
+  const parts = [
+    `select 'sub-' || v.id as id,
+            case when exists (select 1 from verification_submissions p where p.user_id = v.user_id and p.id < v.id)
+                 then 'resubmission' else 'registration' end as type,
+            u.full_name as actor, null::text as subject, v.submitted_at as at
+       from verification_submissions v join users u on u.id = v.user_id
+      where ${STUDENT}`,
+    `select 'ses-' || s.public_id, case when s.status = 'pending' then 'sessionRequest' else 'session' end,
+            h.full_name, s.title, s.created_at as at
+       from study_sessions s join users h on h.id = s.host_id and h.deleted_at is null
+      where s.status in ('pending', 'approved', 'completed')`,
+  ];
+  return query(`${parts.map(newest).join(" union all ")} order by at desc, id limit ${NOTIFICATION_ITEMS}`);
+};
+
+adminOverviewRouter.get("/notifications", adminOnly, async (req, res) => {
+  const { rows } = await notifications();
+  res.json(rows.map((n) => ({ ...n, at: n.at.toISOString() })));
+});
 
 adminOverviewRouter.get("/overview", adminOnly, async (req, res) => {
   const range = req.query.days ?? "30";
