@@ -1,4 +1,4 @@
-/** Protect routes with these, in this order: requireAuth, then requireVerified or requireAdmin. */
+/** Protect routes with these, in this order: requireAuth, then requireStudent (student-only features), then requireVerified or requireAdmin. */
 import { query } from "../db.js";
 import { HttpError } from "../http.js";
 import { hashToken } from "./sessions.js";
@@ -34,6 +34,15 @@ export function requireVerified(req, res, next) {
   if (role === "admin" || status === "approved") return next();
   const code = status === "rejected" ? "VERIFICATION_REJECTED" : "VERIFICATION_PENDING";
   throw new HttpError(403, code, "Your registration is not approved yet.", status === "rejected" ? { rejectionReason: reason } : undefined);
+}
+
+/**
+ * For features that only students use (Study With Me): admins work from the admin area instead.
+ * requireVerified lets admins through, so put this one before it.
+ */
+export function requireStudent(req, res, next) {
+  if (req.user.role !== "student") throw new HttpError(403, "FORBIDDEN", "Students only.");
+  next();
 }
 
 export function requireAdmin(req, res, next) {
