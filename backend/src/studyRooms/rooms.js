@@ -5,6 +5,7 @@
  * Sittings are always read through the view study_sittings_effective (002_functions.sql), which already ends a
  * sitting at its last heartbeat after 90 s without one (rule 4), even before the sweep job writes it.
  */
+import { HttpError } from "../http.js";
 
 /**
  * A room is listed when it is not archived AND someone studied there in the last 24 h (or it is less than 24 h old).
@@ -27,6 +28,9 @@ export const ROOM_SELECT = `
     from study_rooms r
     join modules m on m.id = r.module_id
     join users c on c.id = r.created_by`;
+
+/** Unknown, archived or idle rooms all answer the same way (the contract's 404 ROOM_NOT_FOUND). */
+export const roomNotFound = () => new HttpError(404, "ROOM_NOT_FOUND", "This study room doesn’t exist anymore.");
 
 /** The database clock, as the ISO string every response carries. */
 export const serverTime = async (db) => (await db.query("select now() as t")).rows[0].t.toISOString();
@@ -90,4 +94,47 @@ export async function listStudyRooms(db, userId) {
     .sort((a, b) => b.activeCount - a.activeCount || b.totalSeconds - a.totalSeconds || b.createdAt.localeCompare(a.createdAt));
 
   return { serverTime: await serverTime(db), myActiveRoomId: await activeRoomOf(db, userId), rooms: summaries };
+}
+
+/** The listed room with this public_id (internal id included, for the write functions), or 404 ROOM_NOT_FOUND. */
+export async function findListedRoom(db, publicId) {
+  const { rows } = await db.query(`${ROOM_SELECT} where r.public_id = $1 and ${ROOM_IS_LISTED}`, [publicId]);
+  if (!rows[0]) throw roomNotFound();
+  return rows[0];
+}
+
+/** How many participants the room page shows besides the active ones (contract: "all active + top 50 by seconds"). */
+const TOP_PARTICIPANTS = 50;
+
+/**
+ * RoomDetail = { serverTime, room (RoomSummary without participants), participants, me }.
+ * `user` is req.user: `me` is computed from the full list, so it is right even outside the top 50.
+ */
+export async function getRoomDetail(db, publicId, user) {
+  const room = await findListedRoom(db, publicId);
+  const students = (await studentsInRooms(db, [room.id])).sort((a, b) => b.seconds - a.seconds);
+  const now = await serverTime(db);
+
+  const participants = students
+    .filter((p, rank) => p.active || rank < TOP_PARTICIPANTS)
+    .map((p) => ({
+      ...person(p.public_id, p.full_name),
+      seconds: Math.floor(p.seconds),
+      active: p.active,
+      sittingSeconds: p.active ? Math.floor(p.sitting_seconds) : 0,
+      lastSeenAt: p.active ? now : p.last_left_at.toISOString(),
+    }));
+
+  const mine = students.find((p) => p.public_id === user.public_id);
+  const { participants: _preview, ...summary } = roomSummary(room, students);
+  return {
+    serverTime: now,
+    room: summary,
+    participants,
+    me: {
+      inRoom: Boolean(mine?.active),
+      seconds: Math.floor(mine?.seconds ?? 0),
+      sittingSeconds: mine?.active ? Math.floor(mine.sitting_seconds) : 0,
+    },
+  };
 }

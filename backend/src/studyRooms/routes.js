@@ -3,7 +3,7 @@ import { Router } from "express";
 import { requireAuth, requireStudent, requireVerified } from "../auth/middleware.js";
 import { queryOne, withTransaction } from "../db.js";
 import { HttpError } from "../http.js";
-import { ROOM_SELECT, listStudyRooms, roomSummary, serverTime } from "./rooms.js";
+import { ROOM_SELECT, getRoomDetail, listStudyRooms, roomNotFound, roomSummary, serverTime } from "./rooms.js";
 import { validateNewStudyRoom } from "./validate.js";
 
 export const studyRoomsRouter = Router();
@@ -17,6 +17,13 @@ studyRoomsRouter.use(requireAuth, requireStudent, requireVerified);
 
 // Reads run in one read-only transaction: one snapshot and one now() for the whole response.
 const read = (fn) => withTransaction(fn, { readOnly: true });
+
+// Room ids in URLs are public_id uuids. Anything else cannot be a room: 404 without querying.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const roomIdParam = (req) => {
+  if (!UUID.test(req.params.id)) throw roomNotFound();
+  return req.params.id;
+};
 
 /** GET /study-rooms -> { serverTime, myActiveRoomId, rooms: [RoomSummary] } */
 studyRoomsRouter.get("/", async (req, res) => {
@@ -57,4 +64,10 @@ studyRoomsRouter.post("/", async (req, res) => {
     throw err;
   }
   res.status(201).json(result);
+});
+
+/** GET /study-rooms/:id -> RoomDetail { serverTime, room, participants, me }  (404 ROOM_NOT_FOUND) */
+studyRoomsRouter.get("/:id", async (req, res) => {
+  const id = roomIdParam(req);
+  res.json(await read((db) => getRoomDetail(db, id, req.user)));
 });
