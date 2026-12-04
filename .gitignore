@@ -22,3 +22,21 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Environment files (real values stay local; only the examples are committed)
+.env
+.env.*
+!.env.example
+
+# Confidential data: student lists, e-mails, passwords, uploaded documents
+backend/private/
+backend/uploads/
+
+# Keys and credential files
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+client_secret*.json
+service-account*.json
