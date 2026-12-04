@@ -87,9 +87,11 @@ function validate(v, { started = false, minSeats = 0, minDuration = 0 } = {}) {
       e.duration = `Between ${LIMITS.duration.min} and ${LIMITS.duration.max} minutes.`;
     else if (d <= minDuration) e.duration = `Already running for ${minDuration} min.`;
   } else if (!started) {
+    // A past day is the date's fault; today with a time already gone is the time's fault.
     if (!v.date) e.date = "Pick a date.";
+    else if (v.date < localDate(new Date())) e.date = "This date has passed. Choose today or a later day.";
     if (!v.time) e.time = "Pick a time.";
-    if (v.date && v.time && new Date(`${v.date}T${v.time}`) <= new Date()) e.time = "Choose a time in the future.";
+    else if (v.date && !e.date && new Date(`${v.date}T${v.time}`) <= new Date()) e.time = "This time has passed. Choose a later time.";
   }
 
   if (v.mode === "online") {
