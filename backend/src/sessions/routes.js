@@ -148,17 +148,20 @@ sessionsRouter.delete("/:id", async (req, res) => {
   res.status(204).end();
 });
 
-/** GET /sessions/:id/participants: who joined, for the host. → [{ id, name, joinedAt }] */
+/** GET /sessions/:id/participants: who joined, for the host, first to join first. → [{ id, name, major, level, joinedAt }] */
 sessionsRouter.get("/:id/participants", async (req, res) => {
   const session = await hostedSession(req);
   const { rows } = await query(
-    `select u.public_id, u.full_name, sm.joined_at
-       from session_members sm join users u on u.id = sm.user_id
+    `select u.public_id, u.full_name, d.name as major, p.level, sm.joined_at
+       from session_members sm
+       join users u on u.id = sm.user_id
+       left join user_profiles p on p.user_id = u.id
+       left join departments d on d.id = p.department_id
       where sm.session_id = $1
       order by sm.joined_at`,
     [session.id],
   );
-  res.json(rows.map((r) => ({ id: r.public_id, name: r.full_name, joinedAt: r.joined_at.toISOString() })));
+  res.json(rows.map((r) => ({ id: r.public_id, name: r.full_name, major: r.major, level: r.level, joinedAt: r.joined_at.toISOString() })));
 });
 
 /** DELETE /sessions/:id/participants/:userId: the host removes a participant (userId = the student's public id). → 204 */

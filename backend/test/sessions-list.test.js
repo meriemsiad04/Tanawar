@@ -126,12 +126,12 @@ test("sessions API: list", { skip: !url && "set TEST_DATABASE_URL to run" }, asy
     assert.equal(await find(sara, id), undefined);
   });
 
-  await t.test("a cancelled session stays visible to its host and participants only", async () => {
+  await t.test("a cancelled session stays visible to its participants only (the host deleted it)", async () => {
     const s = await newSession();
     assert.equal((await call(`/sessions/${s.id}/join`, { method: "POST", token: sara })).status, 204);
     assert.equal((await call(`/sessions/${s.id}`, { method: "DELETE", token: host })).status, 204);
     assert.equal((await find(sara, s.id)).status, "cancelled");
-    assert.equal((await find(host, s.id)).status, "cancelled");
+    assert.equal(await find(host, s.id), undefined);
     assert.equal(await find(yacine, s.id), undefined);
   });
 

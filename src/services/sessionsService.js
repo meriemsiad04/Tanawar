@@ -34,6 +34,8 @@ import { calculateRelevanceScore } from "../utils/search/calculateRelevanceScore
  *   DELETE /sessions/:id      → 204 (host only, upcoming or running. No hard delete: the session becomes "cancelled",
  *                               participants are notified and it is no longer listed to the host.)
  *   DELETE /sessions/:id/resources/:resourceId → 204 (host only)
+ *   GET    /sessions/:id/participants → [{ id, name, major, level, joinedAt }] (host only, first to join first)
+ *   DELETE /sessions/:id/participants/:userId → 204 (host only, upcoming or running sessions; the student loses their seat)
  *                             GET /sessions/:id also answers the host, with the list item fields and myStatus "host".
  *   POST /sessions/:id/join   → 204
  *   POST /sessions/:id/leave  → 204
@@ -215,6 +217,18 @@ export async function deleteSession(id) {
 export async function deleteResource(id, resourceId) {
   if (isDemo()) return;
   await call(`/sessions/${sid(id)}/resources/${sid(resourceId)}`, { method: "DELETE" });
+}
+
+/** Host: the students in their session. */
+export async function listParticipants(id) {
+  if (isDemo()) return [];
+  return call(`/sessions/${sid(id)}/participants`);
+}
+
+/** Host removes a student from their session. */
+export async function removeParticipant(id, userId) {
+  if (isDemo()) return;
+  await call(`/sessions/${sid(id)}/participants/${sid(userId)}`, { method: "DELETE" });
 }
 
 export const MAX_UPLOAD_MB = 10;

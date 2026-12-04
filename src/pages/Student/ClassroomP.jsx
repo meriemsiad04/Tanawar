@@ -5,6 +5,7 @@ import SessionStatusBadge from "../../Components/sharedC/SessionStatusBadge.jsx"
 import ConfirmDialog from "../../Components/sharedC/ConfirmDialog.jsx";
 import OwnerActions from "../../Components/sharedC/OwnerActions.jsx";
 import OwnerSessionDialogs from "../../Components/sharedC/OwnerSessionDialogs.jsx";
+import SessionParticipants from "../../Components/sharedC/SessionParticipants.jsx";
 import { ALLOWED_FILE_ACCEPT } from "../../data/sessionOptions.js";
 import { useAsync } from "../../hooks/useAsync.js";
 import { useSessionActions } from "../../hooks/useSessionActions.js";
@@ -197,7 +198,9 @@ const isEmbeddable = (url) => {
 
 function Room({ s: loaded }) {
   const actions = useSessionActions({ onDeleted: () => window.location.assign("/app/sessions") });
-  const s = actions.apply([loaded])[0] ?? loaded; // with the host's edits
+  const [removedCount, setRemovedCount] = useState(0); // participants the host removed on this page
+  const edited = actions.apply([loaded])[0] ?? loaded; // with the host's edits
+  const s = { ...edited, joined: Math.max(0, (edited.joined ?? 0) - removedCount) };
   const startsAt = useMemo(() => new Date(s.startsAt).getTime(), [s.startsAt]);
   const left = useCountdown(startsAt);
   const online = s.mode === "online";
@@ -283,6 +286,9 @@ function Room({ s: loaded }) {
           allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write"
           className="h-[70vh] min-h-[420px] w-full rounded-[20px] border border-line bg-black"
         />
+      )}
+      {s.myStatus === "host" && (
+        <SessionParticipants sessionId={s.id} canRemove={canManage(s)} onRemoved={() => setRemovedCount((n) => n + 1)} />
       )}
       <Resources sessionId={s.id} items={s.resources} isHost={s.myStatus === "host"} />
       <OwnerSessionDialogs {...actions.owner} />
