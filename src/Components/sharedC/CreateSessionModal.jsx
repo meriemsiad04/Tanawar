@@ -133,7 +133,8 @@ function Choice({ selected, onClick, icon, title, hint, className = "" }) {
 /**
  * Create Session pop-up (Dashboard CTA). Two columns: form on the left, live preview on the right.
  * Mount it only while open (state resets on every mount).
- * Props: user ({ fullName, initials }), onClose(), onCreate(session) — receives the validated session.
+ * Props: user ({ fullName, initials }), onClose(), onCreate(session) — receives the validated session (may be async;
+ * a rejection is shown in the form, which stays open).
  * Edit mode: pass `session` (the one to change) and `onSave(changes)` (async; a rejection is shown in the form).
  * The type can't be changed, the start time is locked once the session is running, and resources are managed
  * in the classroom.
@@ -266,15 +267,15 @@ export default function CreateSessionModal({ user, session, onClose, onCreate, o
       description: values.description.trim(),
       resources: resources.map(({ id, kind, name, href, file }) => ({ id, kind, name, ...(kind === "link" ? { url: href } : { file }) })),
     };
-    if (!editing) return onCreate?.(payload);
-
-    delete payload.resources;
+    if (editing) delete payload.resources;
     setSaving(true);
     setSaveError("");
     try {
-      await onSave(payload);
+      await (editing ? onSave(payload) : onCreate?.(payload));
     } catch (err) {
-      setSaveError(err?.message || "Couldn’t save your changes. Please try again.");
+      // The server's per-field messages say more than its general one.
+      const fields = Object.values(err?.details?.fields ?? {}).join(" ");
+      setSaveError(fields || err?.message || (editing ? "Couldn’t save your changes. Please try again." : "Couldn’t publish the session. Please try again."));
       setSaving(false);
     }
   };
@@ -548,7 +549,7 @@ export default function CreateSessionModal({ user, session, onClose, onCreate, o
               Cancel
             </Button>
             <Button type="submit" size="m" className="min-w-[200px]" disabled={saving}>
-              <Icon name={editing ? "check" : "calendarPlus"} size="sm" /> {editing ? (saving ? "Saving…" : "Save changes") : "Create Session"}
+              <Icon name={editing ? "check" : "calendarPlus"} size="sm" /> {editing ? (saving ? "Saving…" : "Save changes") : saving ? "Creating…" : "Create Session"}
             </Button>
           </footer>
         </form>
