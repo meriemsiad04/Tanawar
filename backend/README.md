@@ -41,6 +41,7 @@ Delete `.env.local` to go back to the in-browser demo.
 | `DELETE /api/sessions/:id/join-requests` | cancel your pending request → `204` |
 | `GET /api/sessions/join-requests` | host: pending requests on your sessions |
 | `POST /api/join-requests/:id/approve` · `/decline` | host: accept or decline a request → `204` |
+| `PUT /api/students/me/profile` | create or update your profile (approved students): `{ fullName, major, level, birthdate, bio, strongModules, avatarUrl }` → the saved profile with `memberSince` |
 | `GET /api/students/me/attendance?from=YYYY-MM-DD` | sessions you attended per day (profile heatmap) → `[{ date, count, minutes, sessions: [{ id, title }] }]` |
 
 ## Sessions
