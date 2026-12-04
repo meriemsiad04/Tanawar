@@ -68,7 +68,7 @@ See the header of `src/services/accountService.js`:
 | `POST /auth/logout-all` → 204 | Revokes all tokens, including the caller's. |
 | `GET /students/me/export` → JSON attachment | Profile, settings, sessions, bookings, connections, resources, study time. Rate-limit it. |
 | `POST /students/me/deactivate { currentPassword?, confirm: true }` → 204 | Hide the profile, revoke sessions; signing in again reactivates. |
-| `DELETE /students/me { currentPassword?, confirm: "DELETE" }` → 204 | Permanent. Cancel hosted sessions and notify participants. |
+| `DELETE /students/me { currentPassword?, confirm: "DELETE" }` → 204 | Permanent. Cancel hosted sessions and notify participants. Frees the matricule and email. Refused for suspended / banned accounts. |
 
 Google accounts (`authProvider: "google"`) have no password: they omit `currentPassword`, so the server must require a recent sign-in (for example a token issued within the last 10 minutes) for deactivate and delete.
 

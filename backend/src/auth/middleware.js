@@ -1,6 +1,7 @@
-/** Protect routes with these, in this order: requireAuth, then requireVerified or requireAdmin. */
+/** Protect routes with these, in this order: requireAuth, then requireVerified, requireAdmin, requirePermission or requireSuperAdmin. */
 import { query } from "../db.js";
 import { HttpError } from "../http.js";
+import { isSuperAdmin, permissionsOf } from "./permissions.js";
 import { hashToken } from "./sessions.js";
 import { assertNotBlocked, findUser } from "./users.js";
 
@@ -38,5 +39,20 @@ export function requireVerified(req, res, next) {
 
 export function requireAdmin(req, res, next) {
   if (req.user.role !== "admin") throw new HttpError(403, "FORBIDDEN", "Administrators only.");
+  next();
+}
+
+/** Admins holding at least one of `keys` (super admins hold them all). Read on every request, so changes apply at once. */
+export const requirePermission =
+  (...keys) =>
+  (req, res, next) => {
+    requireAdmin(req, res, () => {});
+    const held = permissionsOf(req.user);
+    if (!keys.some((key) => held.includes(key))) throw new HttpError(403, "FORBIDDEN", "Your role doesn't allow this.");
+    next();
+  };
+
+export function requireSuperAdmin(req, res, next) {
+  if (!isSuperAdmin(req.user)) throw new HttpError(403, "FORBIDDEN", "Super admins only.");
   next();
 }

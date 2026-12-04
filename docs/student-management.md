@@ -1,7 +1,9 @@
 # Admin: Student management
 
-Student directory, student profiles, verification and account actions at `/admin/users` (sidebar: **Students**).
-The **frontend is implemented**. The **backend does not exist yet**: this document is the contract it must implement.
+Student directory, student profiles, verification and account actions at `/admin/users` (navbar: **Community → Students**).
+Tabs: **All students** (default, no `verification` filter), **To verify** (`pending`), **Rejected**, **Verified** (`approved`).
+The backend implements the directory, the profile, verification and the account actions (suspend, ban, reinstate, delete)
+in `backend/src/admin/students.js` and `registrations.js`.
 The frontend calls it through `src/services/adminStudentsService.js` once `VITE_API_URL` is set.
 
 ## Frontend map
@@ -15,7 +17,7 @@ The frontend calls it through `src/services/adminStudentsService.js` once `VITE_
 | Forced sign-out of blocked accounts | `src/services/apiClient.js` (`ACCOUNT_BLOCKED_EVENT`), `src/services/authService.js` |
 | Dev stand-in | `src/services/demoRegistry.js` (`students`, `student`, `setAccountStatus`), `demoStudyRooms.studentStats` |
 
-`/admin/users?student=<id>` opens a profile directly. Verification review also stays available at `/admin/registrations`.
+`/admin/users?student=<id>` opens a profile directly. `/admin/registrations` opens the same page. The review dialog is `students/VerificationReviewDialog.jsx`.
 
 ## Two separate statuses
 
@@ -35,7 +37,7 @@ The `/admin` role check in `App.jsx` is UX only.
 ### `GET /admin/students`
 
 Query: `q` (name, email or matricule, case-insensitive), `faculty`, `department`, `level`, `verification`
-(`pending|approved|rejected`), `status` (`active|suspended|banned`), `sort` (`name|registeredAt`), `order` (`asc|desc`),
+(`pending|rejected|approved`), `status` (`active|suspended|banned`), `sort` (`name|registeredAt`), `order` (`asc|desc`),
 `page` (1-based), `pageSize` (max 100, default 20). Unknown values → 400.
 
 ```jsonc
@@ -46,6 +48,7 @@ Query: `q` (name, email or matricule, case-insensitive), `faculty`, `department`
     "verificationStatus": "approved", "accountStatus": "active", "registeredAt": "2026-10-02T08:00:00Z"
   }],
   "total": 1240, "page": 1, "pageSize": 20,
+  "counts": { "pending": 3, "rejected": 0, "approved": 1236 },   // all students, whatever the filters
   "facets": { "faculties": ["…"], "departments": ["…"], "levels": ["L1", "…"] }   // values that exist, for the filter menus
 }
 ```
@@ -54,7 +57,7 @@ Students only (never admins). Deleted accounts are excluded. Sort ties are broke
 
 ### `GET /admin/students/:id`
 
-The summary above plus:
+The summary above plus `submissions` (every attempt, newest first) and:
 
 ```jsonc
 {
@@ -86,6 +89,8 @@ room contents or who the student studied with.
 | `POST /admin/students/:id/suspend` | `{ reason }` (required, ≥ 10 chars) | `active` | `suspended` |
 | `POST /admin/students/:id/ban` | `{ reason }` (required, ≥ 10 chars) | `active`, `suspended` | `banned` |
 | `POST /admin/students/:id/reinstate` | `{ reason? }` | `suspended`, `banned` | `active` (log: `reinstated` / `unbanned`) |
+| `POST /admin/students` | `{ fullName, matricule, email }` | none yet | verified account → `201 { id, password }` (one-time password; `409 MATRICULE_TAKEN` / `EMAIL_TAKEN`) |
+| `DELETE /admin/students/:id` | none | `active` | account deleted (`409 ACCOUNT_BLOCKED` when suspended / banned) |
 
 → `204`. `409 INVALID_TRANSITION` from any other state (another admin acted first), `422` for a missing/short reason,
 `404` unknown student, `403` when the target isn't a student.
@@ -105,8 +110,11 @@ they must also write `verification_approved` / `verification_rejected` log entri
 3. **Activity log.** Each action writes `{ adminId, studentId, action, reason, at }` in the same transaction as the
    status change. Entries are append-only. Suspensions, reinstatements and bans also feed `GET /admin/overview`
    `activity` with types `suspension`, `reinstatement`, `ban` (actor = admin, subject = student).
-4. **No deletion.** Suspend and ban change a status only; sessions, bookings, resources, ratings and history are kept.
-   Content hidden from other students while an account is blocked is a display rule, not a delete.
+4. **No deletion on suspend / ban.** They change a status only; sessions, bookings, resources, ratings and history are
+   kept. Content hidden from other students while an account is blocked is a display rule, not a delete.
+5. **Deleting frees, blocking keeps.** A deleted account (by the student or an admin) is anonymised and its matricule and
+   email become free, so the person can register again. A suspended or banned account can't be deleted by anyone
+   (lift the block first), so it keeps them and a new sign-up is refused.
 
 ## Development without a backend
 
