@@ -19,7 +19,7 @@ import {
   moderationErrorText,
   reviewExpired,
 } from "../../../services/adminSessionsService.js";
-import { sessionPlace } from "../../../services/sessionsService.js";
+import { downloadResource, isProtectedFile, sessionPlace } from "../../../services/sessionsService.js";
 import { adminErrorText, fmtDateTime, initialsOf } from "../students/format.js";
 import SessionActionDialog, { ErrorLine } from "./SessionActionDialog.jsx";
 import { fmtDate, fmtMinutes, fmtTimeRange, safeHref, textareaCls } from "./sessionFormat.js";
@@ -288,10 +288,16 @@ function JoinRequestsSection({ requests }) {
 }
 
 function ResourcesSection({ resources }) {
+  const [error, setError] = useState("");
+  const download = (r) => {
+    setError("");
+    downloadResource(r).catch((err) => setError(adminErrorText(err, "Couldn't download the file. Please try again.")));
+  };
   return (
     <section className="flex flex-col gap-3">
       <SectionTitle count={resources?.length}>Resources</SectionTitle>
       <div className="rounded-2xl border border-line p-4">
+        {error && <ErrorLine>{error}</ErrorLine>}
         {resources == null ? (
           <Unavailable />
         ) : resources.length === 0 ? (
@@ -303,7 +309,9 @@ function ResourcesSection({ resources }) {
               return (
                 <li key={r.id} className="flex items-center gap-2.5 text-[13px]">
                   <Icon name={r.kind === "link" ? "link" : "file"} size="sm" className="text-fg-3" />
-                  {href ? (
+                  {isProtectedFile(r) ? (
+                    <button type="button" onClick={() => download(r)} className="min-w-0 flex-1 cursor-pointer truncate text-left font-bold text-primary-text hover:underline">{r.name}</button>
+                  ) : href ? (
                     <a href={href} target="_blank" rel="noreferrer noopener" className="min-w-0 flex-1 truncate font-bold text-primary-text hover:underline">{r.name}</a>
                   ) : (
                     <span className="min-w-0 flex-1 truncate font-bold text-fg">{r.name}</span>

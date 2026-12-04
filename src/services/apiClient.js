@@ -7,6 +7,7 @@
  */
 const BASE_URL = (import.meta.env.VITE_API_URL ?? "").replace(/\/+$/, "");
 const TIMEOUT_MS = 15000;
+const TRANSFER_TIMEOUT_MS = 120000; // uploads and downloads
 
 export class ApiError extends Error {
   constructor(message, { status = 0, code = "UNKNOWN", details } = {}) {
@@ -43,11 +44,11 @@ export async function apiRequest(path, { method = "GET", body, token, signal, re
     });
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-  signal?.addEventListener("abort", () => controller.abort(), { once: true });
-
   const isForm = typeof FormData !== "undefined" && body instanceof FormData; // multipart: browser sets the boundary header
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), isForm || responseType === "blob" ? TRANSFER_TIMEOUT_MS : TIMEOUT_MS);
+  signal?.addEventListener("abort", () => controller.abort(), { once: true });
 
   let res;
   try {
