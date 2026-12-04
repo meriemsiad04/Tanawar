@@ -10,7 +10,7 @@ export const app = express();
 
 app.disable("x-powered-by");
 app.use(cors({ origin: config.corsOrigins }));
-app.use(express.json({ limit: "20kb" }));
+app.use(express.json({ limit: "8mb" }));
 
 const api = express.Router();
 api.use((req, res, next) => {

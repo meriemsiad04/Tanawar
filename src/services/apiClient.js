@@ -1,3 +1,4 @@
+
 /**
  * Thin fetch wrapper for the TANAWAR backend.
  *
@@ -47,7 +48,7 @@ export async function apiRequest(path, { method = "GET", body, token, signal, re
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   signal?.addEventListener("abort", () => controller.abort(), { once: true });
 
-  const isForm = typeof FormData !== "undefined" && body instanceof FormData; // multipart: browser sets the boundary header
+  const isForm = typeof FormData !== "undefined" && body instanceof FormData;
 
   let res;
   try {
@@ -93,4 +94,17 @@ export async function apiRequest(path, { method = "GET", body, token, signal, re
     });
   }
   return data;
+}
+
+/**
+ * Loads a protected image using the authenticated API request.
+ * Returns a temporary browser URL that must be revoked after use.
+ */
+export async function apiImageUrl(path, token) {
+  const blob = await apiRequest(path, {
+    token,
+    responseType: "blob",
+  });
+
+  return URL.createObjectURL(blob);
 }
