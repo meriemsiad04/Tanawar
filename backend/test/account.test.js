@@ -151,4 +151,22 @@ test("account API", { skip: !url && "set TEST_DATABASE_URL to run" }, async (t) 
     const admin = await login("100000000001", "admin1234");
     assert.equal((await call("/students/me/export", { token: admin })).data.code, "STUDENTS_ONLY");
   });
+
+  await t.test("deactivate: hidden and signed out until the next sign-in", async () => {
+    const s = await newStudent();
+    const token = await login(s.matricule);
+    const other = await login(s.matricule);
+    const deactivate = (body) => call("/students/me/deactivate", { method: "POST", token, body });
+
+    assert.ok((await deactivate({ currentPassword: "demo1234" })).data.fields.confirm);
+    assert.equal((await deactivate({ currentPassword: "wrong123", confirm: true })).data.code, "WRONG_PASSWORD");
+    assert.equal((await deactivate({ currentPassword: "demo1234", confirm: true })).status, 204);
+
+    assert.equal((await call("/auth/me", { token })).status, 401);
+    assert.equal((await call("/auth/me", { token: other })).status, 401);
+    const status = async () => (await pool.query("select status from users where id = $1", [s.id])).rows[0].status;
+    assert.equal(await status(), "deactivated");
+    assert.ok(await login(s.matricule)); // signing in again reactivates
+    assert.equal(await status(), "active");
+  });
 });

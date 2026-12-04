@@ -133,3 +133,14 @@ accountRouter.get("/students/me/export", student, perUser(5, 60), async (req, re
   res.attachment(`tanawar-data-${data.exportedAt.slice(0, 10)}.json`);
   res.type("application/json").send(JSON.stringify(data, null, 2));
 });
+
+/**
+ * POST /students/me/deactivate { currentPassword?, confirm: true } → 204
+ * Hides the student and signs out every device (deactivate_account()); signing in again reactivates the account.
+ */
+accountRouter.post("/students/me/deactivate", student, perUser(10), async (req, res) => {
+  if (req.body?.confirm !== true) throw fieldError({ confirm: "Confirm that you want to deactivate your account." });
+  await confirmIdentity(req, req.body?.currentPassword);
+  await query("select deactivate_account($1)", [req.user.id]);
+  res.status(204).end();
+});
