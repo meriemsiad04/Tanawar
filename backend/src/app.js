@@ -1,6 +1,7 @@
 /** The Express app, without listening (so tests can start it on any port). */
 import cors from "cors";
 import express from "express";
+import { accountRouter } from "./account/routes.js";
 import { authRouter } from "./auth/routes.js";
 import { config } from "./config.js";
 import { HttpError, errorHandler } from "./http.js";
@@ -21,6 +22,7 @@ api.use((req, res, next) => {
 api.use("/auth", authRouter);
 api.use("/sessions", sessionsRouter);
 api.use("/join-requests", joinRequestsRouter);
+api.use(accountRouter); // full paths under /auth and /students
 api.use("/students", studentsRouter);
 app.use("/api", api);
 
