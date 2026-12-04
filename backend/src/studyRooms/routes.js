@@ -3,7 +3,7 @@ import { Router } from "express";
 import { requireAuth, requireStudent, requireVerified } from "../auth/middleware.js";
 import { queryOne, withTransaction } from "../db.js";
 import { HttpError } from "../http.js";
-import { ROOM_SELECT, getRoomDetail, listStudyRooms, roomNotFound, roomSummary, serverTime } from "./rooms.js";
+import { ROOM_SELECT, findListedRoom, getRoomDetail, listStudyRooms, roomNotFound, roomSummary, serverTime } from "./rooms.js";
 import { validateNewStudyRoom } from "./validate.js";
 
 export const studyRoomsRouter = Router();
@@ -70,4 +70,21 @@ studyRoomsRouter.post("/", async (req, res) => {
 studyRoomsRouter.get("/:id", async (req, res) => {
   const id = roomIdParam(req);
   res.json(await read((db) => getRoomDetail(db, id, req.user)));
+});
+
+/**
+ * POST /study-rooms/:id/join -> RoomDetail  (404 ROOM_NOT_FOUND)
+ * Idempotent: joining the room you are already in keeps the same sitting (refresh, reconnect).
+ * Joining another room first ends the open sitting there (end_reason = switched), in this same transaction.
+ * join_study_room() locks the student's row, and a partial unique index allows one open sitting per student,
+ * so two joins arriving at once (two tabs, double click) can never open two sittings.
+ */
+studyRoomsRouter.post("/:id/join", async (req, res) => {
+  const id = roomIdParam(req);
+  const detail = await withTransaction(async (db) => {
+    const room = await findListedRoom(db, id); // unknown, archived or idle for 24 h -> 404
+    await db.query("select join_study_room($1, $2)", [room.id, req.user.id]);
+    return getRoomDetail(db, id, req.user); // same transaction: the new sitting is visible, sittingSeconds = 0
+  });
+  res.json(detail);
 });
