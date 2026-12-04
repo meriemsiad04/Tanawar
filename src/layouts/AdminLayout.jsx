@@ -2,6 +2,7 @@ import AdminSidebar from "../Components/layoutC/AdminSidebar.jsx";
 import Avatar from "../Components/uiC/Avatar.jsx";
 import ThemeToggle from "../Components/layoutC/ThemeToggle.jsx";
 import LangSwitch from "../Components/layoutC/LangSwitch.jsx";
+import GlobalSearchBar from "../Components/layoutC/GlobalSearchBar.jsx";
 import { DEMO_MODE } from "../config/demo.js";
 import { useAsync } from "../hooks/useAsync.js";
 import { getAdminCounts } from "../services/adminDashboardService.js";
@@ -31,6 +32,7 @@ export default function AdminLayout({ active, user, onLogout, children }) {
               Demo data
             </span>
           )}
+          <GlobalSearchBar role="admin" />
           <div className="flex-1" />
           <div className="flex items-center gap-2 [&_button]:border-line [&_button]:text-fg [&_button:hover]:bg-surface-2">
             <LangSwitch />

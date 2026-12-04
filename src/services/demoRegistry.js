@@ -1,5 +1,6 @@
 import { DEMO_MODE } from "../config/demo.js";
 import { ApiError, isApiConfigured } from "./apiClient.js";
+import { searchStudentsByMatricule } from "../utils/search/searchStudentsByMatricule.js";
 
 /**
  * DEV ONLY: an in-browser stand-in for the registration backend, so the sign-up → pending → admin review
@@ -285,6 +286,7 @@ function createDemoRegistry() {
     students({ q = "", faculty = "", department = "", level = "", verification = "", status = "", sort = "registeredAt", order = "desc", page = 1, pageSize = 20 } = {}) {
       const all = load().map(studentSummaryOf);
       const needle = q.trim().toLowerCase();
+      const byMatricule = new Set(searchStudentsByMatricule(all, q).map((s) => s.id));
       const facet = (key) => [...new Set(all.map((s) => s[key]).filter(Boolean))].sort((a, b) => a.localeCompare(b));
       const cmp =
         {
@@ -292,7 +294,7 @@ function createDemoRegistry() {
           registeredAt: (a, b) => (a.registeredAt ?? "").localeCompare(b.registeredAt ?? ""),
         }[sort] ?? (() => 0);
       const filtered = all
-        .filter((s) => !needle || [s.fullName, s.email, s.matricule].some((v) => v?.toLowerCase().includes(needle)))
+        .filter((s) => !needle || [s.fullName, s.email].some((v) => v?.toLowerCase().includes(needle)) || byMatricule.has(s.id))
         .filter((s) => (!faculty || s.faculty === faculty) && (!department || s.department === department) && (!level || s.level === level))
         .filter((s) => (!verification || s.verificationStatus === verification) && (!status || s.accountStatus === status))
         .sort((a, b) => (order === "asc" ? 1 : -1) * cmp(a, b) || a.fullName.localeCompare(b.fullName));

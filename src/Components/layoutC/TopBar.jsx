@@ -3,31 +3,13 @@ import Avatar from "../uiC/Avatar.jsx";
 import ThemeToggle from "./ThemeToggle.jsx";
 import LangSwitch from "./LangSwitch.jsx";
 import NotificationBell from "./NotificationBell.jsx";
+import GlobalSearchBar from "./GlobalSearchBar.jsx";
 
-// Enter in the app-bar search opens the Sessions page filtered by the query.
-const goSearch = (e) => {
-  e.preventDefault();
-  const q = new FormData(e.currentTarget).get("q")?.toString().trim();
-  if (q) window.location.assign(`/app/sessions?q=${encodeURIComponent(q)}`);
-};
-
-/** Student app bar: search (→ Sessions), language, notifications (bell + hover preview), user chip. */
-export default function TopBar({ user, onSearch }) {
+/** Student app bar: global search (sessions, modules, students), language, notifications (bell + hover preview), user chip. */
+export default function TopBar({ user }) {
   return (
     <header className="sticky top-0 z-30 flex h-[72px] shrink-0 items-center gap-3 border-b border-line bg-surface px-6 short:h-16 xl:px-8">
-      <form role="search" onSubmit={goSearch} className="w-full min-w-0 max-w-[520px]">
-        <label className="flex h-11 items-center gap-2.5 rounded-xl bg-surface-2 px-3.5 text-fg-3 focus-within:ring-2 focus-within:ring-primary/40">
-          <Icon name="search" size="sm" />
-          <input
-            type="search"
-            name="q"
-            aria-label="Search sessions"
-            placeholder="Search sessions, modules, hosts"
-            onChange={(e) => onSearch?.(e.target.value)}
-            className="w-full bg-transparent text-[15px] leading-[23px] text-fg outline-none placeholder:text-fg-3"
-          />
-        </label>
-      </form>
+      <GlobalSearchBar role="student" />
 
       <div className="flex-1" />
 
