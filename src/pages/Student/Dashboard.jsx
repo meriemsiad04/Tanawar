@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Button from "../../Components/uiC/Button.jsx";
 import Icon from "../../Components/uiC/Icon.jsx";
 import KpiCard from "../../Components/sharedC/KpiCard.jsx";
@@ -12,8 +12,11 @@ import OwnerSessionDialogs from "../../Components/sharedC/OwnerSessionDialogs.js
 import ModuleCard from "../../Components/sharedC/ModuleCard.jsx";
 import SuggestedStudentCard from "../../Components/sharedC/SuggestedStudentCard.jsx";
 import StudyWithMePanel from "../../Components/sharedC/StudyWithMePanel.jsx";
-import { classroomPath, joinSession, leaveSession } from "../../services/sessionsService.js";
+import LeaveSessionDialog from "../../Components/sharedC/LeaveSessionDialog.jsx";
+import { classroomPath, listSessions, recommendSessions, sessionPlace, sessionState } from "../../services/sessionsService.js";
+import { getSession } from "../../services/authService.js";
 import { useAsync } from "../../hooks/useAsync.js";
+import { useSessionActions } from "../../hooks/useSessionActions.js";
 import { getModules, getSuggestedStudents, sendFriendRequest } from "../../services/studentsService.js";
 
 // Placeholder data (Figma v1.1) until the sessions/bookings API is wired.
@@ -31,11 +34,6 @@ const DEMO_REQUESTERS = [
   { initials: "AK", name: "Amine Kaci", level: "L3", avatarClassName: "bg-accent" },
 ];
 
-const RECOMMENDED = [
-  { id: 1, module: "Systèmes d’exploitation · L3", status: "Scheduled", statusTone: "clay", reason: "Matches your module", title: "Ordonnancement des processus : exercices type examen", host: { initials: "LO", name: "Lina Ouali", rating: "4.8", className: "bg-accent" }, when: "Tomorrow · 16:00 · 90 min", where: "Bloc 2, Salle 7", booked: 6, capacity: 15, access: "Public" },
-  { id: 2, module: "Génie logiciel · L3", status: "Scheduled", statusTone: "clay", reason: "Same field and level", title: "Diagrammes UML : cas d’utilisation et séquence", host: { initials: "RS", name: "Rania Saadi", rating: "4.9", className: "bg-primary" }, when: "Thu · 18:00 · 60 min", where: "Online classroom", whereIcon: "video", booked: 8, capacity: 10, access: "Private" },
-  { id: 3, module: "Analyse 2 · L2", status: "Full", statusTone: "neutral", reason: "Module you need help with", title: "Intégrales généralisées : méthode et exercices types", host: { initials: "AK", name: "Amina Khelifi", rating: "4.8", className: "bg-warn" }, when: "Tomorrow · 10:00 · 120 min", where: "Amphi B", booked: 20, capacity: 20, access: "Public" },
-];
 
 // Placeholder: two sessions "created by" the user, to preview the "Your sessions" column until the sessions API exists.
 // Remove (start from []) once real data is wired.
@@ -194,6 +192,89 @@ const whenLabel = (iso) => {
  * Right column, under "Create session": the sessions this user created.
  * Order: the one running now, then scheduled ones (soonest first), then ended ones (latest first).
  */
+const initialsOf = (name = "") => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+
+/** A session from GET /sessions, in the shape RecommendedSessionCard draws. */
+function toCard(s) {
+  const live = sessionState(s) === "live";
+  return {
+    id: s.id,
+    module: `${s.module} · ${s.level}`,
+    status: live ? "Live now" : "Scheduled",
+    statusTone: live ? "live" : "clay",
+    reason: s.reasons.includes("Your module") ? "Matches your module" : "Taught at your level",
+    title: s.title,
+    host: { initials: initialsOf(s.host?.name), name: s.host?.name ?? "", rating: s.host?.rating ?? "new", className: "bg-accent" },
+    when: `${whenLabel(s.startsAt)} · ${s.durationMin} min`,
+    where: sessionPlace(s),
+    whereIcon: s.mode === "online" ? "video" : "pin",
+    booked: s.joined,
+    capacity: s.seats,
+    access: s.visibility === "private" ? "Private" : "Public",
+  };
+}
+
+// Sessions and the student's modules load together; the modules are optional (the level alone is enough).
+async function loadRecommended() {
+  const [sessions, modules] = await Promise.all([listSessions(), getModules().catch(() => [])]);
+  return { sessions, modules };
+}
+
+/**
+ * "Recommended for you": up to 3 upcoming sessions from other students in a module the student studies
+ * (one of their modules, or a module taught at their level). Join / request / leave call the API.
+ */
+function RecommendedSessions() {
+  const { status, data, reload } = useAsync(loadRecommended);
+  const actions = useSessionActions();
+  const { apply } = actions;
+  const level = getSession()?.user?.level ?? "";
+  const picks = useMemo(() => {
+    const modules = (data?.modules ?? []).map((m) => m.name);
+    return recommendSessions(apply(data?.sessions ?? []), { modules, level })
+      .filter((s) => sessionState(s) !== "ended" && (s.reasons.includes("Your module") || s.reasons.includes(`Level ${level}`)))
+      .slice(0, 3);
+  }, [apply, data, level]);
+
+  return (
+    <>
+      {actions.error && <p role="alert" className="text-[13px] font-bold text-live">{actions.error}</p>}
+      {status === "loading" ? (
+        <Note>Finding sessions for you…</Note>
+      ) : status === "error" ? (
+        <Note>
+          Recommendations aren’t available right now.{" "}
+          <button type="button" onClick={reload} className="cursor-pointer font-bold text-primary-text underline">
+            Try again
+          </button>
+        </Note>
+      ) : picks.length ? (
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {picks.map((s) => (
+            <RecommendedSessionCard
+              key={s.id}
+              session={toCard(s)}
+              joined={s.myStatus === "joined"}
+              requested={s.myStatus === "pending"}
+              onAction={() => actions.onAction(s)}
+              onEnter={() => actions.enter(s)}
+              onLeave={() => actions.askLeave(s)}
+            />
+          ))}
+        </div>
+      ) : (
+        <Note>No upcoming sessions in your modules yet. Host one, or browse every session from the Sessions page.</Note>
+      )}
+      <LeaveSessionDialog
+        session={actions.leaving}
+        busy={actions.busyId === actions.leaving?.id}
+        onConfirm={actions.confirmLeave}
+        onCancel={actions.cancelLeave}
+      />
+    </>
+  );
+}
+
 function MySessionsPanel({ sessions, running, onEnd, onEdit, onDelete }) {
   const runningId = running?.id;
   const rank = (s) => (s.id === runningId ? 0 : s.type === "scheduled" ? 1 : 2);
@@ -280,31 +361,8 @@ export default function Dashboard({ user = { name: "Meriem" } }) {
   const [running, setRunning] = useState(null); // the session this user is hosting right now
   const [createOpen, setCreateOpen] = useState(false);
   const [created, setCreated] = useState(null);
-  const [joined, setJoined] = useState({}); // recommended session id → true once joined (public sessions)
-  const [requested, setRequested] = useState({}); // recommended session id → true once a join request is sent (private sessions)
-  const [joinError, setJoinError] = useState("");
   const [upcoming, setUpcoming] = useState(INITIAL_UPCOMING);
   const [mine, setMine] = useState(initialMine); // sessions this user created (right column), until the sessions API exists
-  const join = async ({ id }) => {
-    setJoinError("");
-    try {
-      await joinSession(id);
-      setJoined((j) => ({ ...j, [id]: true }));
-    } catch {
-      setJoinError("Couldn’t join the session. Please try again.");
-    }
-  };
-  // TODO: call the join-request API once it exists; the host then approves or declines.
-  const requestJoin = ({ id }) => setRequested((r) => ({ ...r, [id]: true }));
-  const leave = async ({ id }) => {
-    setJoinError("");
-    try {
-      await leaveSession(id);
-      setJoined(({ ...j }) => (delete j[id], j));
-    } catch {
-      setJoinError("Couldn’t leave the session. Please try again.");
-    }
-  };
   const dismiss = (req) => setRequests((rs) => rs.filter((r) => r.id !== req.id));
   const approve = (req) => {
     // TODO: call approve API
@@ -513,25 +571,12 @@ export default function Dashboard({ user = { name: "Meriem" } }) {
           <div className="flex min-w-0 flex-col gap-0.5">
             <h2 className="text-lg font-extrabold leading-6 text-fg">Recommended for you</h2>
             <p className="text-[13px] leading-[19px] text-fg-2">
-              Based on your modules, field and level, connections, host ratings and timing.
+              Upcoming sessions in the modules you study, from other students.
             </p>
           </div>
           <ViewAll />
         </div>
-        {joinError && <p role="alert" className="text-[13px] font-bold text-live">{joinError}</p>}
-        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {RECOMMENDED.map((session) => (
-            <RecommendedSessionCard
-              key={session.id}
-              session={session}
-              joined={Boolean(joined[session.id])}
-              requested={Boolean(requested[session.id])}
-              onAction={session.access === "Public" ? join : requestJoin}
-              onEnter={({ id }) => window.location.assign(classroomPath(id))}
-              onLeave={leave}
-            />
-          ))}
-        </div>
+        <RecommendedSessions />
       </section>
 
       <ModulesAndStudents />
