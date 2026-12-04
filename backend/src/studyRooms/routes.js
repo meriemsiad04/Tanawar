@@ -104,3 +104,22 @@ studyRoomsRouter.post("/:id/leave", async (req, res) => {
   });
   res.json(detail);
 });
+
+const notInRoom = () => new HttpError(409, "NOT_IN_ROOM", "You’re no longer in this room.");
+
+/**
+ * POST /study-rooms/:id/heartbeat -> { serverTime, inRoom: true }  (409 NOT_IN_ROOM)
+ * Called every 20 s by the room page. heartbeat_study_room() only touches an open sitting HERE whose last
+ * heartbeat is less than 90 s old, so a late heartbeat can never revive an expired sitting (rule 4).
+ * The contract has no 404 here: an unknown room simply means "not in this room".
+ */
+studyRoomsRouter.post("/:id/heartbeat", async (req, res) => {
+  if (!UUID.test(req.params.id)) throw notInRoom();
+  const result = await withTransaction(async (db) => {
+    const { rows } = await db.query("select id from study_rooms where public_id = $1", [req.params.id]);
+    if (!rows[0]) throw notInRoom();
+    await db.query("select heartbeat_study_room($1, $2)", [rows[0].id, req.user.id]); // raises NOT_IN_ROOM (TW409)
+    return { serverTime: await serverTime(db), inRoom: true }; // same now() as last_heartbeat_at
+  });
+  res.json(result);
+});
