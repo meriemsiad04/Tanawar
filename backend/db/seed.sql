@@ -56,9 +56,9 @@ select m.id, l.level::study_level
   join modules m on m.code = l.code;
 
 -- Admin (created directly: admins do not go through student verification).
-insert into users (email, full_name, matricule, password_hash, role, admin_role, verification_status, email_verified_at)
+insert into users (email, full_name, matricule, password_hash, role, verification_status, email_verified_at)
 values ('admin@tanawar.dev', 'Admin Tanawar', '100000000001',
-        '$2a$10$iwtZ20JSiySVP8M41zKE6uTabGHhtp7.LABbkYwWDNwBl9Us5mLMS', 'admin', 'super_admin', 'approved', now());
+        '$2a$10$iwtZ20JSiySVP8M41zKE6uTabGHhtp7.LABbkYwWDNwBl9Us5mLMS', 'admin', 'approved', now());
 insert into user_settings (user_id) select id from users where matricule = '100000000001';
 
 -- Students: register (pending) ...

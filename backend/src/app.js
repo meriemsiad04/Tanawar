@@ -1,7 +1,6 @@
 /** The Express app, without listening (so tests can start it on any port). */
 import cors from "cors";
 import express from "express";
-import { adminOperatorsRouter, moderatorPermissionsRouter } from "./admin/operators.js";
 import { adminOverviewRouter } from "./admin/overview.js";
 import { adminRegistrationsRouter } from "./admin/registrations.js";
 import { adminStudentsRouter } from "./admin/students.js";
@@ -33,8 +32,6 @@ api.use("/sessions", sessionsRouter);
 api.use("/admin/sessions", adminSessionsRouter);
 api.use("/admin/students", adminStudentsRouter);
 api.use("/admin/registrations", adminRegistrationsRouter);
-api.use("/admin/operators", adminOperatorsRouter);
-api.use("/admin/moderator-permissions", moderatorPermissionsRouter);
 api.use("/admin", adminOverviewRouter);
 api.use("/join-requests", joinRequestsRouter);
 api.use("/students", accountRouter);

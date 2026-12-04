@@ -10,7 +10,6 @@ import { Router } from "express";
 import { query, queryOne } from "../db.js";
 import { HttpError } from "../http.js";
 import { requireAdmin, requireAuth } from "../auth/middleware.js";
-import { permissionsOf } from "../auth/permissions.js";
 import { TIME_ZONE } from "../sessions/attendance.js";
 
 export const adminOverviewRouter = Router();
@@ -143,10 +142,7 @@ const notifications = () => {
 
 adminOverviewRouter.get("/notifications", adminOnly, async (req, res) => {
   const { rows } = await notifications();
-  // Only ring for work this admin can open.
-  const rights = permissionsOf(req.user);
-  const needed = (n) => (n.type.startsWith("session") ? "sessions" : "registrations");
-  res.json(rows.filter((n) => rights.includes(needed(n))).map((n) => ({ ...n, at: n.at.toISOString() })));
+  res.json(rows.map((n) => ({ ...n, at: n.at.toISOString() })));
 });
 
 adminOverviewRouter.get("/overview", adminOnly, async (req, res) => {
@@ -166,17 +162,14 @@ adminOverviewRouter.get("/overview", adminOnly, async (req, res) => {
     recentActivity(),
   ]);
 
-  const rights = permissionsOf(req.user);
-
   res.json({
     serverTime: new Date().toISOString(),
     stats: { ...students, ...sessions, ...pending, unresolvedReports: null, studyParticipants: null },
     series: { registrations: registrations.rows, sessions: held.rows, studyHours: null },
     popularModules: modules.rows,
     activity: activity.rows.map((a) => ({ ...a, at: a.at.toISOString() })),
-    // Names in the review queues are only for admins who can act on them.
     tasks: {
-      verifications: !rights.includes("registrations") ? null : {
+      verifications: {
         total: pending.pendingVerifications,
         items: verifications.rows.map((v) => ({
           id: String(v.id),
@@ -185,7 +178,7 @@ adminOverviewRouter.get("/overview", adminOnly, async (req, res) => {
           at: v.submitted_at.toISOString(),
         })),
       },
-      sessionApprovals: !rights.includes("sessions") ? null : {
+      sessionApprovals: {
         total: pending.pendingSessionApprovals,
         items: approvals.rows.map((s) => ({
           id: s.public_id,
@@ -200,11 +193,5 @@ adminOverviewRouter.get("/overview", adminOnly, async (req, res) => {
 });
 
 adminOverviewRouter.get("/counts", adminOnly, async (req, res) => {
-  const rights = permissionsOf(req.user);
-  const { pendingVerifications, pendingSessionApprovals } = await counts();
-  res.json({
-    pendingVerifications: rights.includes("registrations") ? pendingVerifications : null,
-    pendingSessionApprovals: rights.includes("sessions") ? pendingSessionApprovals : null,
-    unresolvedReports: null,
-  });
+  res.json({ ...(await counts()), unresolvedReports: null });
 });

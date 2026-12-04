@@ -13,13 +13,13 @@
 import { Router } from "express";
 import { query, queryOne } from "../db.js";
 import { HttpError } from "../http.js";
-import { requireAuth, requirePermission } from "../auth/middleware.js";
+import { requireAdmin, requireAuth } from "../auth/middleware.js";
 import { publicResource } from "./resources.js";
 import { SESSION_MODES, SESSION_TYPES, SESSION_VISIBILITIES, STUDY_LEVELS } from "./validate.js";
 import { TIME_ZONE } from "./attendance.js";
 
 export const adminSessionsRouter = Router();
-adminSessionsRouter.use(requireAuth, requirePermission("sessions"));
+adminSessionsRouter.use(requireAuth, requireAdmin);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUSES = ["pending", "approved", "active", "completed", "cancelled", "rejected"];
