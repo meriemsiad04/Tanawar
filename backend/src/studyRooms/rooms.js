@@ -138,3 +138,61 @@ export async function getRoomDetail(db, publicId, user) {
     },
   };
 }
+
+/** A day counts towards the streak with at least this much study (docs: "consecutive days with ≥ 60 s"). */
+const STREAK_MIN_SECONDS = 60;
+
+/**
+ * MyStudyStats for GET /study-rooms/me/stats. Days are calendar days in Africa/Algiers and a sitting that crosses
+ * midnight is split between the two days: study_daily_seconds() (002_functions.sql) does both, open sittings up to now().
+ * Dates travel as 'YYYY-MM-DD' text so the Node process's time zone can never shift them.
+ */
+export async function getMyStudyStats(db, userId) {
+  // Today and this Monday in Algiers, and the first day to read: the student's first sitting (for best day and
+  // streak), and at least 7 days back (for last7; this Monday is always inside those 7 days).
+  const { rows: [range] } = await db.query(
+    `select to_char(today, 'YYYY-MM-DD') as today,
+            to_char(date_trunc('week', today)::date, 'YYYY-MM-DD') as monday,
+            to_char(least(today - 6, coalesce(first_day, today)), 'YYYY-MM-DD') as from_day
+       from (select (now() at time zone 'Africa/Algiers')::date as today,
+                    (select (min(joined_at) at time zone 'Africa/Algiers')::date
+                       from study_sittings where student_id = $1) as first_day) t`,
+    [userId],
+  );
+  const { rows: days } = await db.query(
+    `select to_char(day, 'YYYY-MM-DD') as date, seconds::int as seconds
+       from study_daily_seconds($1, $2::date, $3::date)`,
+    [userId, range.from_day, range.today],
+  ); // one row per day, oldest first, the last one is today
+
+  const { rows: [totals] } = await db.query(
+    `select count(*)::int as sittings, coalesce(sum(d), 0) as total, coalesce(max(d), 0) as longest
+       from (select extract(epoch from coalesce(left_at, now()) - joined_at)::float8 as d
+               from study_sittings_effective where student_id = $1) t`,
+    [userId],
+  );
+  const { rows: [open] } = await db.query(
+    `select r.public_id, r.title, extract(epoch from now() - s.joined_at)::float8 as seconds
+       from study_sittings_effective s join study_rooms r on r.id = s.room_id
+      where s.student_id = $1 and s.is_open`,
+    [userId],
+  );
+
+  // Streak: count back from today, or from yesterday if today is not a study day (yet).
+  let i = days.at(-1).seconds >= STREAK_MIN_SECONDS ? days.length - 1 : days.length - 2;
+  let streakDays = 0;
+  for (; i >= 0 && days[i].seconds >= STREAK_MIN_SECONDS; i--) streakDays++;
+
+  return {
+    serverTime: await serverTime(db),
+    active: open ? { roomId: open.public_id, roomTitle: open.title, sittingSeconds: Math.floor(open.seconds) } : null,
+    todaySeconds: days.at(-1).seconds,
+    weekSeconds: days.filter((d) => d.date >= range.monday).reduce((sum, d) => sum + d.seconds, 0),
+    totalSeconds: Math.floor(totals.total),
+    longestSittingSeconds: Math.floor(totals.longest),
+    bestDaySeconds: Math.max(0, ...days.map((d) => d.seconds)),
+    sittings: totals.sittings,
+    streakDays,
+    last7: days.slice(-7),
+  };
+}
