@@ -3,13 +3,19 @@ import { Router } from "express";
 import { query, queryOne } from "../db.js";
 import { HttpError } from "../http.js";
 import { requireAuth, requireVerified } from "../auth/middleware.js";
-import { displayStatus, findSession, publicSession } from "./sessions.js";
+import { displayStatus, findSession, listSessions, publicSession } from "./sessions.js";
 import { validateNewSession, validateSessionEdit } from "./validate.js";
 
 export const sessionsRouter = Router();
 
 // Every session route is for signed-in, approved students (and admins).
 sessionsRouter.use(requireAuth, requireVerified);
+
+/** GET /sessions: the sessions the signed-in student may see (rules in listSessions), soonest first. → [session] */
+sessionsRouter.get("/", async (req, res) => {
+  const rows = await listSessions(req.user.id);
+  res.json(rows.map((s) => publicSession(s, req.user.id)));
+});
 
 /** POST /sessions: the signed-in student creates a session and becomes its host. */
 sessionsRouter.post("/", async (req, res) => {
