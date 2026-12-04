@@ -3,7 +3,8 @@ import { Router } from "express";
 import { query, queryOne } from "../db.js";
 import { HttpError } from "../http.js";
 import { requireAuth, requireVerified } from "../auth/middleware.js";
-import { displayStatus, findSession, listSessions, publicSession } from "./sessions.js";
+import { listResources, resourcesRouter } from "./resources.js";
+import { displayStatus, findSession, listVisibleSessions, publicSession } from "./sessions.js";
 import { validateNewSession, validateSessionEdit } from "./validate.js";
 
 export const sessionsRouter = Router();
@@ -11,9 +12,9 @@ export const sessionsRouter = Router();
 // Every session route is for signed-in, approved students (and admins).
 sessionsRouter.use(requireAuth, requireVerified);
 
-/** GET /sessions: the sessions the signed-in student may see (rules in listSessions), soonest first. → [session] */
+/** GET /sessions: every session this student may see (see listVisibleSessions). */
 sessionsRouter.get("/", async (req, res) => {
-  const rows = await listSessions(req.user.id);
+  const rows = await listVisibleSessions(req.user.id);
   res.json(rows.map((s) => publicSession(s, req.user.id)));
 });
 
@@ -309,26 +310,26 @@ sessionsRouter.delete("/:id/join-requests", async (req, res) => {
   res.status(204).end();
 });
 
-/** /join-requests/:id/approve|decline: the host answers a request (id from GET /sessions/join-requests). */
 /**
- * GET /sessions/:id: the classroom view of one session, with its shared resources (links, and files by name).
- * Only its host and participants (and admins) get it: 403 for other students. 404 if it does not exist.
+ * GET /sessions/:id: the classroom, with its resources. For the host and the participants only.
+ * A pending or rejected session exists only for its host; a cancelled one has no classroom any more.
+ * Declared after GET /join-requests, so that path is not taken for a session id.
  */
 sessionsRouter.get("/:id", async (req, res) => {
   const session = await anySession(req);
-  if (!isHost(session, req) && !session.is_member && req.user.role !== "admin")
-    throw new HttpError(403, "NOT_A_PARTICIPANT", "Join this session to open its classroom.");
-  const { rows } = await query(
-    `select public_id, kind, title, url from resources
-      where session_id = $1 and status = 'approved' order by created_at`,
-    [session.id],
-  );
-  res.json({
-    ...publicSession(session, req.user.id),
-    resources: rows.map((r) => ({ id: r.public_id, kind: r.kind, name: r.title, url: r.url })),
-  });
+  const host = isHost(session, req);
+  if (!host) {
+    if (["pending", "rejected"].includes(session.status))
+      throw new HttpError(404, "SESSION_NOT_FOUND", "This session does not exist.");
+    if (!session.is_member) throw new HttpError(403, "NOT_A_PARTICIPANT", "Join this session to enter its classroom.");
+  }
+  if (session.status === "cancelled") throw new HttpError(409, "SESSION_NOT_OPEN", "This session was cancelled.");
+  res.json({ ...publicSession(session, req.user.id), resources: await listResources(session, req.user.id) });
 });
 
+sessionsRouter.use("/:id/resources", resourcesRouter);
+
+/** /join-requests/:id/approve|decline: the host answers a request (id from GET /sessions/join-requests). */
 export const joinRequestsRouter = Router();
 joinRequestsRouter.use(requireAuth, requireVerified);
 

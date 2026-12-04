@@ -125,7 +125,9 @@ export default function ProfileForm({ initial, submitLabel, onSubmit, onCancel, 
         avatarUrl: values.avatarUrl,
       });
     } catch (err) {
-      setFormError(err?.message || "We couldn't save your profile. Please try again.");
+      // A 422 says which fields were refused: show those reasons, not just "Some fields need your attention."
+      const reasons = Object.values(err?.details?.fields ?? {}).join(" ");
+      setFormError(reasons || err?.message || "We couldn't save your profile. Please try again.");
       setSaving(false);
     }
   };
