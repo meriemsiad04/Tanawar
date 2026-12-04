@@ -1,6 +1,7 @@
 import { DEMO_MODE } from "../config/demo.js";
 import { ApiError, apiRequest } from "./apiClient.js";
 import { DEMO_ACCOUNT, getSession } from "./authService.js";
+import { calculateRelevanceScore } from "../utils/search/calculateRelevanceScore.js";
 
 /**
  * Sessions list, classroom, join/leave, join requests and recommendations.
@@ -65,13 +66,15 @@ export async function createSession(session) {
 
 /**
  * Keeps the sessions matching every active filter. Empty values mean "All".
- * `query` matches the title, description, module and host name (case-insensitive).
+ * `query` finds sessions by name: partial, accent-insensitive and typo-tolerant (see calculateRelevanceScore),
+ * best match first. It also matches the description, module and host name as plain text (case-insensitive).
  */
 export function filterSessions(list, { query = "", module = "", level = "", mode = "", visibility = "", state = "", availableOnly = false } = {}, now = Date.now()) {
   const q = query.trim().toLowerCase();
-  return list.filter(
+  const nameScore = new Map(list.map((s) => [s, q ? calculateRelevanceScore(s.title, query) : 0]));
+  const matches = list.filter(
     (s) =>
-      (!q || [s.title, s.description, s.module, s.host?.name].some((t) => t?.toLowerCase().includes(q))) &&
+      (!q || nameScore.get(s) > 0 || [s.description, s.module, s.host?.name].some((t) => t?.toLowerCase().includes(q))) &&
       (!module || s.module === module) &&
       (!level || s.level === level) &&
       (!mode || s.mode === mode) &&
@@ -79,6 +82,8 @@ export function filterSessions(list, { query = "", module = "", level = "", mode
       (!state || sessionState(s, now) === state) &&
       (!availableOnly || s.seats - s.joined > 0)
   );
+  // With a query, the best name matches come first; the others keep their order (the sort is stable).
+  return q ? matches.sort((a, b) => nameScore.get(b) - nameScore.get(a)) : matches;
 }
 
 /**
