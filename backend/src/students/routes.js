@@ -11,6 +11,7 @@ import { HttpError } from "../http.js";
 
 import { getMyProfile } from "./profile.js";
 import { saveMyProfile } from "./saveProfile.js";
+import { getMySettings, saveMySettings } from "./settings.js";
 
 export const studentsRouter = Router();
 
@@ -22,6 +23,13 @@ studentsRouter.put("/me/profile", requireAuth, requireVerified, async (req, res)
   res.json(await saveMyProfile(req.user, req.body));
 });
 
+studentsRouter.get("/me/settings", requireAuth, requireVerified, async (req, res) => {
+  res.json(await getMySettings(req.user));
+});
+
+studentsRouter.put("/me/settings", requireAuth, requireVerified, async (req, res) => {
+  res.json(await saveMySettings(req.user, req.body));
+});
 studentsRouter.get("/:publicId/avatar", requireAuth, requireVerified, async (req, res) => {
   const student = await queryOne(
     `select p.avatar_key
