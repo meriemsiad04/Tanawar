@@ -111,4 +111,26 @@ test("account API", { skip: !url && "set TEST_DATABASE_URL to run" }, async (t) 
     assert.equal((await call("/auth/me", { token })).data.email, newEmail);
     assert.equal((await call("/auth/verify-email", { method: "POST", body: { token: link } })).status, 400); // used once
   });
+
+  await t.test("devices: list them, sign one out, never someone else's", async () => {
+    const s = await newStudent();
+    const other = await newStudent();
+    const laptop = await login(s.matricule);
+    const phone = await login(s.matricule);
+
+    const list = (await call("/auth/sessions", { token: laptop })).data;
+    assert.equal(list.length, 2);
+    assert.equal(list[0].current, true);
+    assert.equal(list[1].current, false);
+    assert.deepEqual(Object.keys(list[0]).sort(), ["browser", "createdAt", "current", "device", "id", "lastActiveAt", "location", "os"]);
+
+    const otherToken = await login(other.matricule);
+    assert.equal((await call(`/auth/sessions/${list[1].id}`, { method: "DELETE", token: otherToken })).status, 404);
+    assert.equal((await call("/auth/me", { token: phone })).status, 200);
+
+    assert.equal((await call(`/auth/sessions/${list[1].id}`, { method: "DELETE", token: laptop })).status, 204);
+    assert.equal((await call("/auth/me", { token: phone })).status, 401);
+    assert.equal((await call("/auth/sessions", { token: laptop })).data.length, 1);
+    assert.equal((await call("/auth/sessions/abc", { method: "DELETE", token: laptop })).status, 404);
+  });
 });

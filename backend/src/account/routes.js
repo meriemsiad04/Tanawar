@@ -77,3 +77,41 @@ accountRouter.put("/auth/me/email", requireAuth, perUser(10), async (req, res) =
   }
   res.json({ ...publicUser(req.user), pendingEmail: email });
 });
+
+/**
+ * GET /auth/sessions → [{ id, device, browser, os, location, lastActiveAt, createdAt, current }]
+ * One entry per signed-in device (refresh_tokens), most recently used first.
+ */
+accountRouter.get("/auth/sessions", requireAuth, async (req, res) => {
+  const { rows } = await query(
+    `select id, device, browser, os, location, last_used_at, created_at, token_hash = $2 as current
+       from refresh_tokens
+      where user_id = $1 and revoked_at is null and expires_at > now()
+      order by token_hash = $2 desc, last_used_at desc`,
+    [req.user.id, req.tokenHash],
+  );
+  res.json(
+    rows.map((r) => ({
+      id: String(r.id),
+      device: r.device ?? "desktop",
+      browser: r.browser ?? "Browser",
+      os: r.os ?? "Unknown OS",
+      location: r.location,
+      lastActiveAt: r.last_used_at.toISOString(),
+      createdAt: r.created_at.toISOString(),
+      current: r.current,
+    })),
+  );
+});
+
+/** DELETE /auth/sessions/:id → 204: signs that device out. Only the user's own devices; unknown id → 404. */
+accountRouter.delete("/auth/sessions/:id", requireAuth, async (req, res) => {
+  const revoked =
+    /^\d{1,18}$/.test(req.params.id) &&
+    (await queryOne(
+      "update refresh_tokens set revoked_at = now() where id = $1 and user_id = $2 and revoked_at is null returning id",
+      [req.params.id, req.user.id],
+    ));
+  if (!revoked) throw new HttpError(404, "DEVICE_NOT_FOUND", "This device is already signed out.");
+  res.status(204).end();
+});
