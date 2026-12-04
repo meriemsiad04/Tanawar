@@ -135,6 +135,24 @@ test("sessions API: list", { skip: !url && "set TEST_DATABASE_URL to run" }, asy
     assert.equal(await find(yacine, s.id), undefined);
   });
 
+  await t.test("GET /sessions/:id opens the classroom for its host and participants only", async () => {
+    const s = await newSession();
+    const asHost = await call(`/sessions/${s.id}`, { token: host });
+    assert.equal(asHost.status, 200);
+    assert.equal(asHost.data.myStatus, "host");
+    assert.deepEqual(asHost.data.resources, []);
+
+    assert.equal((await call(`/sessions/${s.id}`, { token: sara })).data.code, "NOT_A_PARTICIPANT");
+    assert.equal((await call(`/sessions/${s.id}/join`, { method: "POST", token: sara })).status, 204);
+    const asMember = await call(`/sessions/${s.id}`, { token: sara });
+    assert.equal(asMember.status, 200);
+    assert.equal(asMember.data.myStatus, "joined");
+    assert.equal(asMember.data.joined, 1);
+
+    assert.equal((await call("/sessions/00000000-0000-0000-0000-000000000000", { token: sara })).status, 404);
+    assert.equal((await call("/sessions/join-requests", { token: host })).status, 200); // still the requests list, not a session id
+  });
+
   await t.test("soonest first", async () => {
     const starts = (await list(sara)).map((s) => new Date(s.startsAt).getTime());
     assert.deepEqual(starts, [...starts].sort((a, b) => a - b));

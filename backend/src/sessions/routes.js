@@ -310,6 +310,25 @@ sessionsRouter.delete("/:id/join-requests", async (req, res) => {
 });
 
 /** /join-requests/:id/approve|decline: the host answers a request (id from GET /sessions/join-requests). */
+/**
+ * GET /sessions/:id: the classroom view of one session, with its shared resources (links, and files by name).
+ * Only its host and participants (and admins) get it: 403 for other students. 404 if it does not exist.
+ */
+sessionsRouter.get("/:id", async (req, res) => {
+  const session = await anySession(req);
+  if (!isHost(session, req) && !session.is_member && req.user.role !== "admin")
+    throw new HttpError(403, "NOT_A_PARTICIPANT", "Join this session to open its classroom.");
+  const { rows } = await query(
+    `select public_id, kind, title, url from resources
+      where session_id = $1 and status = 'approved' order by created_at`,
+    [session.id],
+  );
+  res.json({
+    ...publicSession(session, req.user.id),
+    resources: rows.map((r) => ({ id: r.public_id, kind: r.kind, name: r.title, url: r.url })),
+  });
+});
+
 export const joinRequestsRouter = Router();
 joinRequestsRouter.use(requireAuth, requireVerified);
 
