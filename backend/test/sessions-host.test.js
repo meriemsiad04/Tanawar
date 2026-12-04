@@ -93,6 +93,7 @@ test("sessions API: host actions", { skip: !url && "set TEST_DATABASE_URL to run
     assert.equal(data.length, 2);
     assert.ok(data.some((p) => p.id === saraIds.public_id));
     assert.ok(data.every((p) => p.name && p.joinedAt));
+    assert.equal(data.find((p) => p.id === saraIds.public_id).level, "L3"); // shown next to the name
   });
 
   await t.test("the host edits fields; the others keep their value", async () => {
