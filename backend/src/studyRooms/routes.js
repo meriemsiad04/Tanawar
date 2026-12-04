@@ -3,7 +3,9 @@ import { Router } from "express";
 import { requireAuth, requireStudent, requireVerified } from "../auth/middleware.js";
 import { queryOne, withTransaction } from "../db.js";
 import { HttpError } from "../http.js";
-import { ROOM_SELECT, findListedRoom, getRoomDetail, listStudyRooms, roomNotFound, roomSummary, serverTime } from "./rooms.js";
+import {
+  ROOM_SELECT, findListedRoom, getMyStudyStats, getRoomDetail, listStudyRooms, roomNotFound, roomSummary, serverTime,
+} from "./rooms.js";
 import { validateNewStudyRoom } from "./validate.js";
 
 export const studyRoomsRouter = Router();
@@ -64,6 +66,11 @@ studyRoomsRouter.post("/", async (req, res) => {
     throw err;
   }
   res.status(201).json(result);
+});
+
+/** GET /study-rooms/me/stats -> MyStudyStats. Declared BEFORE /:id, otherwise "me" would be read as a room id. */
+studyRoomsRouter.get("/me/stats", async (req, res) => {
+  res.json(await read((db) => getMyStudyStats(db, req.user.id)));
 });
 
 /** GET /study-rooms/:id -> RoomDetail { serverTime, room, participants, me }  (404 ROOM_NOT_FOUND) */
