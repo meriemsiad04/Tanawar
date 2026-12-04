@@ -1,8 +1,10 @@
 /** /study-rooms/*  Contract: docs/study-with-me.md (student side of Study With Me). */
 import { Router } from "express";
 import { requireAuth, requireStudent, requireVerified } from "../auth/middleware.js";
-import { withTransaction } from "../db.js";
-import { listStudyRooms } from "./rooms.js";
+import { queryOne, withTransaction } from "../db.js";
+import { HttpError } from "../http.js";
+import { ROOM_SELECT, listStudyRooms, roomSummary, serverTime } from "./rooms.js";
+import { validateNewStudyRoom } from "./validate.js";
 
 export const studyRoomsRouter = Router();
 
@@ -19,4 +21,40 @@ const read = (fn) => withTransaction(fn, { readOnly: true });
 /** GET /study-rooms -> { serverTime, myActiveRoomId, rooms: [RoomSummary] } */
 studyRoomsRouter.get("/", async (req, res) => {
   res.json(await read((db) => listStudyRooms(db, req.user.id)));
+});
+
+/**
+ * POST /study-rooms { title, module, description? } -> 201 { serverTime, room: RoomSummary }.
+ * Does not join: the client joins next. The limit of rooms per student per 24 h is enforced by the
+ * study_rooms insert trigger (it locks the student's row, so simultaneous creates are counted one by one).
+ */
+studyRoomsRouter.post("/", async (req, res) => {
+  const input = validateNewStudyRoom(req.body ?? {});
+
+  // The form sends the module's name; the table stores its id. Unknown names are a field error, like the other checks.
+  const module = await queryOne(`select id from modules where name = $1 and is_active`, [input.module]);
+  if (!module)
+    throw new HttpError(422, "VALIDATION_ERROR", "Some fields need your attention.", {
+      fields: { module: "Choose a module from the list." },
+    });
+
+  let result;
+  try {
+    result = await withTransaction(async (db) => {
+      const { rows } = await db.query(
+        `insert into study_rooms (title, module_id, description, created_by) values ($1, $2, $3, $4) returning id`,
+        [input.title, module.id, input.description, req.user.id],
+      );
+      const room = (await db.query(`${ROOM_SELECT} where r.id = $1`, [rows[0].id])).rows[0];
+      return { serverTime: await serverTime(db), room: roomSummary(room, []) }; // brand new: nobody has studied yet
+    });
+  } catch (err) {
+    // The trigger only says ROOM_LIMIT; the frontend shows the server's message for this code, so make it readable.
+    if (err.code === "TW429" && err.message === "ROOM_LIMIT") {
+      const { max_study_rooms_per_day: limit } = await queryOne(`select max_study_rooms_per_day from platform_settings`);
+      throw new HttpError(429, "ROOM_LIMIT", `You can open up to ${limit} rooms a day. Join an existing one instead.`);
+    }
+    throw err;
+  }
+  res.status(201).json(result);
 });
