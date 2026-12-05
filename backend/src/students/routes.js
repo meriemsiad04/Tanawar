@@ -1,4 +1,4 @@
-﻿/** /students/* Contract: header of src/services/profileService.js (frontend). */
+/** /students/* Contract: header of src/services/profileService.js (frontend). */
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { readFile } from "node:fs/promises";
@@ -10,9 +10,11 @@ import { config } from "../config.js";
 import { HttpError } from "../http.js";
 
 import { getMyProfile } from "./profile.js";
+import { getStudentProfile } from "./publicProfile.js";
 import { saveMyProfile } from "./saveProfile.js";
 import { getMySettings, saveMySettings } from "./settings.js";
 import { exportMyData } from "./exportData.js";
+import { getMyModules, getSuggestedStudents, getMyFriends, sendFriendRequest } from "./social.js";
 
 export const studentsRouter = Router();
 
@@ -60,6 +62,27 @@ studentsRouter.get(
     res.type("application/json").send(JSON.stringify(data, null, 2));
   },
 );
+
+studentsRouter.get("/:publicId", requireAuth, requireVerified, async (req, res) => {
+  res.json(await getStudentProfile(req.user, req.params.publicId));
+});
+
+studentsRouter.get("/me/modules", requireAuth, requireVerified, async (req, res) => {
+  res.json(await getMyModules(req.user));
+});
+
+studentsRouter.get("/me/suggestions", requireAuth, requireVerified, async (req, res) => {
+  res.json(await getSuggestedStudents(req.user));
+});
+
+studentsRouter.get("/me/friends", requireAuth, requireVerified, async (req, res) => {
+  res.json(await getMyFriends(req.user));
+});
+
+studentsRouter.post("/:publicId/friend-requests", requireAuth, requireVerified, async (req, res) => {
+  await sendFriendRequest(req.user, req.params.publicId);
+  res.status(204).end();
+});
 
 studentsRouter.get("/:publicId/avatar", requireAuth, requireVerified, async (req, res) => {
   const student = await queryOne(
