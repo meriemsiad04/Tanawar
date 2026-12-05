@@ -118,6 +118,71 @@ authRouter.post("/resend-verification", requireAuth, limit(5, { keyGenerator: (r
 
 authRouter.get("/me", requireAuth, (req, res) => res.json(publicUser(req.user)));
 
+/** Change password and revoke other devices. */
+authRouter.put("/me/password", requireAuth, async (req, res) => {
+  const currentPassword =
+    typeof req.body?.currentPassword === "string" ? req.body.currentPassword : "";
+  const newPassword =
+    typeof req.body?.newPassword === "string" ? req.body.newPassword : "";
+
+  if (!req.user.password_hash) {
+    throw new HttpError(409, "PASSWORD_NOT_SET",
+      "This account does not have a password. Use your Google account.");
+  }
+
+  const fields = {};
+
+  if (!currentPassword) {
+    fields.currentPassword = "Enter your current password.";
+  }
+
+  if (newPassword.length < 8) {
+    fields.newPassword = "Use at least 8 characters.";
+  } else if (Buffer.byteLength(newPassword) > 72) {
+    fields.newPassword = "Use at most 72 characters.";
+  } else if (!/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) {
+    fields.newPassword = "Use at least one letter and one number.";
+  }
+
+  if (Object.keys(fields).length) {
+    throw new HttpError(422, "VALIDATION_ERROR",
+      "Some fields need your attention.", { fields });
+  }
+
+  const matches = await bcrypt.compare(currentPassword, req.user.password_hash);
+
+  if (!matches) {
+    throw new HttpError(401, "WRONG_PASSWORD",
+      "Your current password is incorrect.");
+  }
+
+  const newHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+
+  const updated = await query(
+    `update users
+        set password_hash = $1
+      where id = $2 and password_hash = $3
+      returning id`,
+    [newHash, req.user.id, req.user.password_hash],
+  );
+
+  if (!updated.rows.length) {
+    throw new HttpError(409, "PASSWORD_CHANGED",
+      "Your password has changed. Please sign in again.");
+  }
+
+  await query(
+    `update refresh_tokens
+        set revoked_at = now()
+      where user_id = $1
+        and token_hash <> $2
+        and revoked_at is null`,
+    [req.user.id, req.tokenHash],
+  );
+
+  res.status(204).end();
+});
+
 authRouter.post("/logout", requireAuth, async (req, res) => {
   await query("update refresh_tokens set revoked_at = now() where token_hash = $1", [req.tokenHash]);
   res.status(204).end();
