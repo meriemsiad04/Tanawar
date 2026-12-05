@@ -1,13 +1,12 @@
-/** Student profile: reading the profile of the signed-in student. */
+﻿/** Student profile: reading the profile of the signed-in student. */
 import { query, queryOne } from "../db.js";
 
 /** The URL the frontend puts in <img src>. Null when the student has no photo. */
 const avatarUrlOf = (publicId, avatarKey) => (avatarKey ? `/api/students/${publicId}/avatar` : null);
 
 /**
- * The profile of the signed-in student, in the shape profileService.js expects:
- * { fullName, major, level, avatarUrl, birthdate, bio, strongModules[], memberSince }
- * A student who has not filled the profile yet gets empty strings (the form starts from those).
+ * The profile of the signed-in student.
+ * Includes spokenLanguages and strongModules.
  */
 export async function getMyProfile(user) {
   const row = await queryOne(
@@ -21,6 +20,7 @@ export async function getMyProfile(user) {
       where u.id = $1`,
     [user.id],
   );
+
   const { rows: modules } = await query(
     `select m.name
        from user_strong_modules s
@@ -29,6 +29,15 @@ export async function getMyProfile(user) {
       order by s.position`,
     [user.id],
   );
+
+  const { rows: languages } = await query(
+    `select language
+       from user_spoken_languages
+      where user_id = $1
+      order by position`,
+    [user.id],
+  );
+
   return {
     fullName: row.full_name,
     major: row.major ?? "",
@@ -37,6 +46,7 @@ export async function getMyProfile(user) {
     birthdate: row.birthdate ?? "",
     bio: row.bio ?? "",
     strongModules: modules.map((m) => m.name),
+    spokenLanguages: languages.map((item) => item.language),
     memberSince: row.member_since,
   };
 }

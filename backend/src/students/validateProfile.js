@@ -2,29 +2,29 @@
 import { HttpError } from "../http.js";
 
 export const LEVELS = ["L1", "L2", "L3", "M1", "M2", "ING1", "ING2", "ING3", "ING4", "ING5"];
-export const PROFILE_LIMITS = { name: 80, bio: 300, strongModules: 8, age: { min: 15, max: 80 } };
+export const PROFILE_LIMITS = {
+  name: 80,
+  bio: 300,
+  strongModules: 8,
+  spokenLanguages: 8,
+  age: { min: 15, max: 80 },
+};
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const text = (value) => (typeof value === "string" ? value : "");
 
-/** Today minus `years`, as "YYYY-MM-DD" (UTC). */
 function yearsAgo(years) {
   const d = new Date();
   d.setUTCFullYear(d.getUTCFullYear() - years);
   return d.toISOString().slice(0, 10);
 }
 
-/** A real calendar date written "YYYY-MM-DD" ("2001-02-31" is refused). */
 function isRealDate(value) {
   if (!DATE_PATTERN.test(value)) return false;
   const d = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
 }
 
-/**
- * Returns the cleaned values { fullName, major, level, birthdate, bio, strongModules },
- * or throws 422 { fields }. Whether the major and the modules exist is checked later, against the database.
- */
 export function validateProfileInput(body) {
   const input = body && typeof body === "object" ? body : {};
   const fields = {};
@@ -57,6 +57,27 @@ export function validateProfileInput(body) {
     if (strongModules.length > PROFILE_LIMITS.strongModules) fields.strongModules = `Pick at most ${PROFILE_LIMITS.strongModules} modules.`;
   }
 
+  let spokenLanguages = [];
+  if (input.spokenLanguages !== undefined && !Array.isArray(input.spokenLanguages)) {
+    fields.spokenLanguages = "Send a list of spoken languages.";
+  } else if (Array.isArray(input.spokenLanguages)) {
+    const languages = input.spokenLanguages.map((language) => text(language).trim()).filter(Boolean);
+    if (languages.some((language) => language.length > 40)) {
+      fields.spokenLanguages = "Each language must contain at most 40 characters.";
+    } else {
+      const seenLanguages = new Set();
+      spokenLanguages = languages.filter((language) => {
+        const key = language.toLowerCase();
+        if (seenLanguages.has(key)) return false;
+        seenLanguages.add(key);
+        return true;
+      });
+      if (spokenLanguages.length > PROFILE_LIMITS.spokenLanguages) {
+        fields.spokenLanguages = `Pick at most ${PROFILE_LIMITS.spokenLanguages} languages.`;
+      }
+    }
+  }
+
   if (Object.keys(fields).length) throw new HttpError(422, "VALIDATION_ERROR", "Some fields need your attention.", { fields });
-  return { fullName, major, level, birthdate, bio: bio || null, strongModules };
+  return { fullName, major, level, birthdate, bio: bio || null, strongModules, spokenLanguages };
 }

@@ -1,4 +1,4 @@
-﻿/** Public profile of another student, respecting privacy settings. */
+/** Public profile of another student, respecting privacy settings. */
 import { query, queryOne } from "../db.js";
 import { HttpError } from "../http.js";
 
@@ -94,6 +94,14 @@ export async function getStudentProfile(viewer, publicId) {
     [row.user_id],
   );
 
+  const languagesResult = await query(
+    `select language
+       from user_spoken_languages
+      where user_id = $1
+      order by position`,
+    [row.user_id],
+  );
+
   const canViewStats = canView(row.stats_visibility, isFriend, isSelf);
 
   return {
@@ -111,6 +119,7 @@ export async function getStudentProfile(viewer, publicId) {
     ratingCount: canViewStats ? Number(row.rating_count ?? 0) : 0,
     sessionsGiven: canViewStats ? Number(row.sessions_given ?? 0) : null,
     strongModules: modulesResult.rows.map((module) => module.name),
+    spokenLanguages: languagesResult.rows.map((item) => item.language),
     interests: [],
     friendStatus:
       row.connection_status === "accepted"

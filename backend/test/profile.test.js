@@ -67,3 +67,41 @@ test("removes duplicate modules", () => {
 
   assert.deepEqual(result.strongModules, ["Java", "Algorithmique"]);
 });
+
+test("accepts valid spoken languages", () => {
+  const result = validateProfileInput({
+    ...validProfile,
+    spokenLanguages: ["Arabe", "Français", "Anglais"],
+  });
+
+  assert.deepEqual(result.spokenLanguages, ["Arabe", "Français", "Anglais"]);
+});
+
+test("removes duplicate spoken languages regardless of case", () => {
+  const result = validateProfileInput({
+    ...validProfile,
+    spokenLanguages: ["Français", " français ", "Anglais"],
+  });
+
+  assert.deepEqual(result.spokenLanguages, ["Français", "Anglais"]);
+});
+
+test("rejects more than 8 spoken languages", () => {
+  assert.throws(
+    () => validateProfileInput({
+      ...validProfile,
+      spokenLanguages: Array.from({ length: 9 }, (_, i) => `Language ${i}`),
+    }),
+    (error) => error.status === 422 && Boolean(error.extra.fields.spokenLanguages),
+  );
+});
+
+test("rejects a spoken language longer than 40 characters", () => {
+  assert.throws(
+    () => validateProfileInput({
+      ...validProfile,
+      spokenLanguages: ["A".repeat(41)],
+    }),
+    (error) => error.status === 422 && Boolean(error.extra.fields.spokenLanguages),
+  );
+});

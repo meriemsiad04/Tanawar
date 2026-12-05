@@ -31,11 +31,11 @@ const Note = ({ children }) => (
 const InfoTile = ({ label, value }) => (
   <div className="flex min-w-0 flex-col gap-0.5 rounded-[14px] bg-surface-2 px-4 py-3">
     <span className="text-xs leading-4 text-fg-2">{label}</span>
-    <span className="truncate text-[15px] font-bold leading-5 text-fg">{value || "–"}</span>
+    <span className="truncate text-[15px] font-bold leading-5 text-fg">{value || "â€“"}</span>
   </div>
 );
 
-/** Interactive 1–5 stars for rating a tutor. */
+/** Interactive 1â€“5 stars for rating a tutor. */
 function RateStars({ value, disabled, onRate }) {
   const [hover, setHover] = useState(0);
   const shown = hover || value || 0;
@@ -78,13 +78,13 @@ export default function StudentProfileP({ studentId }) {
 
   const hosted = useMemo(() => apply((sessions.data ?? []).filter((s) => s.host?.id === studentId)), [apply, sessions.data, studentId]);
 
-  if (student.status === "loading") return <Note>Loading profile…</Note>;
+  if (student.status === "loading") return <Note>Loading profileâ€¦</Note>;
   if (student.status === "error")
     return (
       <Note>
-        {student.error?.message === "Student not found." ? "This student doesn’t exist or isn’t visible to you." : "This profile isn’t available right now."}
+        {student.error?.message === "Student not found." ? "This student doesnâ€™t exist or isnâ€™t visible to you." : "This profile isnâ€™t available right now."}
         <a href="/app/connections" className="text-sm font-bold text-primary-text hover:underline">
-          Back to connections ›
+          Back to connections â€º
         </a>
       </Note>
     );
@@ -102,7 +102,7 @@ export default function StudentProfileP({ studentId }) {
       setFriendStatus("pending");
     } catch {
       setFriendStatus(null);
-      setError("Couldn’t send the friend request. Please try again.");
+      setError("Couldnâ€™t send the friend request. Please try again.");
     }
   };
 
@@ -113,7 +113,7 @@ export default function StudentProfileP({ studentId }) {
       const saved = await rateStudent(p.id, value);
       setRating({ ...saved, myRating: value });
     } catch {
-      setError("Couldn’t save your rating. Please try again.");
+      setError("Couldnâ€™t save your rating. Please try again.");
     } finally {
       setRateBusy(false);
     }
@@ -147,7 +147,7 @@ export default function StudentProfileP({ studentId }) {
               </Button>
             ) : (
               <Button size="s" onClick={addFriend} disabled={status === "sending"}>
-                {status === "sending" ? "Sending…" : "Add friend"}
+                {status === "sending" ? "Sendingâ€¦" : "Add friend"}
               </Button>
             )}
           </div>
@@ -160,6 +160,19 @@ export default function StudentProfileP({ studentId }) {
           </div>
 
           {p.bio && <p className="whitespace-pre-line text-sm leading-6 text-fg">{p.bio}</p>}
+
+          {p.spokenLanguages?.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <h2 className="text-sm font-bold text-fg">Languages spoken</h2>
+              <ul className="flex flex-wrap gap-2">
+                {p.spokenLanguages.map((language) => (
+                  <li key={language}>
+                    <Label variant="neutral">{language}</Label>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {(p.strongModules?.length > 0 || p.interests?.length > 0) && (
             <ul className="flex flex-wrap gap-2">
@@ -191,12 +204,12 @@ export default function StudentProfileP({ studentId }) {
           {attendance.status === "ready" ? (
             <ContributionHeatmap data={attendance.data} />
           ) : (
-            <p className="py-6 text-sm text-fg-2">{attendance.status === "loading" ? "Loading…" : "Attendance isn’t available right now."}</p>
+            <p className="py-6 text-sm text-fg-2">{attendance.status === "loading" ? "Loadingâ€¦" : "Attendance isnâ€™t available right now."}</p>
           )}
         </Panel>
 
         <Panel title="Rating" className="flex flex-col">
-          <p className="text-[42px] font-extrabold leading-[46px] tracking-[-0.01em] text-fg">{r.ratingCount ? Number(r.rating).toFixed(1) : "–"}</p>
+          <p className="text-[42px] font-extrabold leading-[46px] tracking-[-0.01em] text-fg">{r.ratingCount ? Number(r.rating).toFixed(1) : "â€“"}</p>
           <div className="flex items-center gap-2 pt-1">
             <RatingStars value={r.rating} />
             <span className="text-sm text-fg-2">
@@ -204,7 +217,7 @@ export default function StudentProfileP({ studentId }) {
             </span>
           </div>
           <div className="mt-4 flex flex-col gap-2 border-t border-line pt-4">
-            <p className="text-sm font-bold text-fg">{r.myRating ? `You rated ${firstName} ${r.myRating}★` : "Rate this tutor"}</p>
+            <p className="text-sm font-bold text-fg">{r.myRating ? `You rated ${firstName} ${r.myRating}â˜…` : "Rate this tutor"}</p>
             <RateStars value={r.myRating} disabled={rateBusy} onRate={rate} />
           </div>
         </Panel>
@@ -234,9 +247,9 @@ export default function StudentProfileP({ studentId }) {
         ) : (
           <Note>
             {sessions.status === "loading"
-              ? "Loading sessions…"
+              ? "Loading sessionsâ€¦"
               : sessions.status === "error"
-                ? "Sessions aren’t available right now."
+                ? "Sessions arenâ€™t available right now."
                 : `${firstName} has no upcoming session.`}
           </Note>
         )}

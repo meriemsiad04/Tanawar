@@ -48,7 +48,7 @@ function toAvatarDataUrl(file) {
 
 /**
  * Student profile form, shared by first-login setup and profile editing.
- * Props: initial (profile fields), submitLabel, onSubmit(profile) → Promise (throw to show an error), onCancel? (edit mode),
+ * Props: initial (profile fields), submitLabel, onSubmit(profile) â†’ Promise (throw to show an error), onCancel? (edit mode),
  *   onDirtyChange?(dirty) (Settings page: highlights unsaved edits and warns before leaving).
  */
 export default function ProfileForm({ initial, submitLabel, onSubmit, onCancel, onDirtyChange }) {
@@ -61,6 +61,7 @@ export default function ProfileForm({ initial, submitLabel, onSubmit, onCancel, 
     birthdate: initial.birthdate ?? "",
     bio: initial.bio ?? "",
     strongModules: initial.strongModules ?? [],
+    spokenLanguages: initial.spokenLanguages ?? [],
     avatarUrl: initial.avatarUrl ?? null,
   }));
   const [values, setValues] = useState(start);
@@ -74,6 +75,7 @@ export default function ProfileForm({ initial, submitLabel, onSubmit, onCancel, 
   const [formError, setFormError] = useState("");
   const [avatarError, setAvatarError] = useState("");
   const [moduleQuery, setModuleQuery] = useState("");
+  const [languageInput, setLanguageInput] = useState("");
   const [today] = useState(() => localDate(new Date()));
 
   const errors = useMemo(() => validate(values), [values]);
@@ -101,6 +103,25 @@ export default function ProfileForm({ initial, submitLabel, onSubmit, onCancel, 
       return { ...v, strongModules: [...v.strongModules, m] };
     });
 
+  const addLanguage = () => {
+    const language = languageInput.trim();
+    if (!language || language.length > 40) return;
+
+    setValues((v) => {
+      if (v.spokenLanguages.length >= 8) return v;
+      if (v.spokenLanguages.some((item) => item.toLowerCase() === language.toLowerCase())) return v;
+      return { ...v, spokenLanguages: [...v.spokenLanguages, language] };
+    });
+    setLanguageInput("");
+  };
+
+  const removeLanguage = (language) => {
+    setValues((v) => ({
+      ...v,
+      spokenLanguages: v.spokenLanguages.filter((item) => item !== language),
+    }));
+  };
+
   const visibleModules = ALL_MODULES.filter((m) => m.toLowerCase().includes(moduleQuery.trim().toLowerCase()));
   const atModuleLimit = values.strongModules.length >= LIMITS.strongModules;
 
@@ -118,6 +139,7 @@ export default function ProfileForm({ initial, submitLabel, onSubmit, onCancel, 
         birthdate: values.birthdate || null,
         bio: values.bio.trim(),
         strongModules: values.strongModules,
+        spokenLanguages: values.spokenLanguages,
         avatarUrl: values.avatarUrl,
       });
     } catch (err) {
@@ -168,6 +190,53 @@ export default function ProfileForm({ initial, submitLabel, onSubmit, onCancel, 
 
       <fieldset className="flex flex-col gap-2.5">
         <legend className="mb-1.5 flex w-full items-center justify-between text-[13px] font-bold leading-[18px] text-fg">
+          <span>Languages you speak <span className="font-normal text-fg-3">(optional)</span></span>
+          <span className="text-xs font-normal text-fg-3">{values.spokenLanguages.length}/8</span>
+        </legend>
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="min-w-0 flex-1">
+            <Input
+              label="Add a language"
+              placeholder="e.g. Arabic, French, English"
+              maxLength={40}
+              value={languageInput}
+              onChange={(e) => setLanguageInput(e.target.value)}
+            />
+          </div>
+          <Button
+            size="s"
+            type="button"
+            variant="outline"
+            disabled={!languageInput.trim() || values.spokenLanguages.length >= 8}
+            onClick={addLanguage}
+          >
+            Add
+          </Button>
+        </div>
+        {values.spokenLanguages.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {values.spokenLanguages.map((language) => (
+              <span key={language} className="inline-flex items-center gap-2 rounded-full border border-line-strong bg-surface-2 px-3 py-1.5 text-xs font-semibold text-fg">
+                {language}
+                <button
+                  type="button"
+                  onClick={() => removeLanguage(language)}
+                  aria-label={`Remove ${language}`}
+                  className="font-bold text-fg-3 hover:text-danger"
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+        {values.spokenLanguages.length >= 8 && (
+          <p className="text-xs text-fg-3">You can add up to 8 languages.</p>
+        )}
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-2.5">
+        <legend className="mb-1.5 flex w-full items-center justify-between text-[13px] font-bold leading-[18px] text-fg">
           <span>Modules you're good at <span className="font-normal text-fg-3">(optional)</span></span>
           <span className="text-xs font-normal text-fg-3">{values.strongModules.length}/{LIMITS.strongModules}</span>
         </legend>
@@ -191,7 +260,7 @@ export default function ProfileForm({ initial, submitLabel, onSubmit, onCancel, 
               </button>
             );
           })}
-          {!visibleModules.length && <p className="text-sm text-fg-3">No module matches “{moduleQuery}”.</p>}
+          {!visibleModules.length && <p className="text-sm text-fg-3">No module matches â€œ{moduleQuery}â€.</p>}
         </div>
         {atModuleLimit && <p className="text-xs text-fg-3">You can pick up to {LIMITS.strongModules} modules.</p>}
       </fieldset>
@@ -211,7 +280,7 @@ export default function ProfileForm({ initial, submitLabel, onSubmit, onCancel, 
         )}
         <Button size="m" type="submit" disabled={saving}>
           {saving && <Icon name="loader" size="sm" className="animate-spin" />}
-          {saving ? "Saving…" : submitLabel}
+          {saving ? "Savingâ€¦" : submitLabel}
         </Button>
       </div>
     </form>

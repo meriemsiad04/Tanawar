@@ -1,4 +1,4 @@
-/** Saving the profile of the signed-in student (PUT /students/me/profile). */
+﻿/** Saving the profile of the signed-in student (PUT /students/me/profile). */
 import { pool, query } from "../db.js";
 import { HttpError } from "../http.js";
 import { getMyProfile } from "./profile.js";
@@ -14,11 +14,11 @@ import { removeAvatar, storeAvatar } from "./avatarStorage.js";
 export async function saveMyProfile(user, body) {
   const input = validateProfileInput(body);
 
-  // Find the major and modules in the database catalog.
   const dept = await query(
     "select id from departments where name = $1 and is_active order by id limit 1",
     [input.major],
   );
+
   const { rows: found } = await query(
     "select id, name from modules where name = any($1::text[]) and is_active",
     [input.strongModules],
@@ -36,6 +36,7 @@ export async function saveMyProfile(user, body) {
   }
 
   const moduleIds = input.strongModules.map((name) => idByName.get(name));
+  const spokenLanguages = input.spokenLanguages;
   const hasAvatar = body && Object.hasOwn(body, "avatarUrl") && body.avatarUrl !== undefined;
 
   const client = await pool.connect();
@@ -45,7 +46,6 @@ export async function saveMyProfile(user, body) {
   try {
     await client.query("begin");
 
-    // Lock the user row so two profile updates cannot change the photo simultaneously.
     const account = await client.query(
       "select public_id from users where id = $1 for update",
       [user.id],
@@ -57,7 +57,6 @@ export async function saveMyProfile(user, body) {
 
     const publicId = account.rows[0].public_id;
 
-    // Read and lock the existing profile photo.
     const profile = await client.query(
       "select avatar_key from user_profiles where user_id = $1 for update",
       [user.id],
@@ -66,15 +65,12 @@ export async function saveMyProfile(user, body) {
     const oldAvatarKey = profile.rows[0]?.avatar_key ?? null;
     let nextAvatarKey = oldAvatarKey;
 
-    // If avatarUrl is omitted, keep the existing photo.
     if (hasAvatar) {
       const requestedAvatar = body.avatarUrl;
 
       if (requestedAvatar === null) {
-        // null means the student wants to remove the photo.
         nextAvatarKey = null;
       } else if (typeof requestedAvatar === "string" && requestedAvatar.startsWith("data:")) {
-        // A Data URL means a new photo.
         const decoded = decodeAvatar(requestedAvatar);
         newAvatarKey = await storeAvatar(decoded);
         nextAvatarKey = newAvatarKey;
@@ -83,7 +79,6 @@ export async function saveMyProfile(user, body) {
         requestedAvatar === `/api/students/${publicId}/avatar` &&
         oldAvatarKey
       ) {
-        // The exact current URL means the student is keeping the existing photo.
         nextAvatarKey = oldAvatarKey;
       } else {
         throw new HttpError(
@@ -127,16 +122,28 @@ export async function saveMyProfile(user, body) {
       );
     }
 
+    await client.query(
+      "delete from user_spoken_languages where user_id = $1",
+      [user.id],
+    );
+
+    if (spokenLanguages.length) {
+      await client.query(
+        `insert into user_spoken_languages (user_id, position, language)
+         select $1::bigint, t.position, t.language
+           from unnest($2::text[]) with ordinality as t(language, position)`,
+        [user.id, spokenLanguages],
+      );
+    }
+
     await client.query("commit");
 
-    // Do not delete the previous photo until the database transaction succeeds.
     if (oldAvatarKey && oldAvatarKey !== nextAvatarKey) {
       oldAvatarKeyToRemove = oldAvatarKey;
     }
   } catch (err) {
     await client.query("rollback").catch(() => {});
 
-    // Remove the new file if the database transaction failed.
     if (newAvatarKey) {
       await removeAvatar(newAvatarKey).catch(() => {});
     }
@@ -146,8 +153,6 @@ export async function saveMyProfile(user, body) {
     client.release();
   }
 
-  // The database now points to the new photo (or no photo).
-  // A cleanup failure must not make a successful profile update appear to fail.
   if (oldAvatarKeyToRemove) {
     await removeAvatar(oldAvatarKeyToRemove).catch(() => {});
   }
