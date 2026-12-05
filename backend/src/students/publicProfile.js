@@ -1,3 +1,4 @@
+
 /** Public profile of another student, respecting privacy settings. */
 import { query, queryOne } from "../db.js";
 import { HttpError } from "../http.js";
@@ -117,7 +118,9 @@ export async function getStudentProfile(viewer, publicId) {
     verified: true,
     rating: canViewStats ? Number(row.rating ?? 0) : null,
     ratingCount: canViewStats ? Number(row.rating_count ?? 0) : 0,
-    sessionsGiven: canViewStats ? Number(row.sessions_given ?? 0) : null,
+    sessionsGiven: canViewStats
+      ? Number(row.sessions_given ?? 0)
+      : null,
     strongModules: modulesResult.rows.map((module) => module.name),
     spokenLanguages: languagesResult.rows.map((item) => item.language),
     interests: [],
@@ -127,7 +130,7 @@ export async function getStudentProfile(viewer, publicId) {
         : row.connection_status === "pending"
           ? "pending"
           : "none",
-    myRating: canViewStats && row.my_rating != null
+    myRating: row.my_rating != null
       ? Number(row.my_rating)
       : null,
   };

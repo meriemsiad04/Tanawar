@@ -1,4 +1,4 @@
-﻿/** /students/* Contract: header of src/services/profileService.js (frontend). */
+/** /students/* Contract: header of src/services/profileService.js (frontend). */
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { rateLimit } from "express-rate-limit";
@@ -18,6 +18,7 @@ import { saveMyProfile } from "./saveProfile.js";
 import { getMySettings, saveMySettings } from "./settings.js";
 import { exportMyData } from "./exportData.js";
 import { getMyModules, getSuggestedStudents, getMyFriends, sendFriendRequest } from "./social.js";
+import { getMyRating, rateStudent } from "./ratings.js";
 
 export const studentsRouter = Router();
 
@@ -40,6 +41,11 @@ studentsRouter.get("/me/profile", requireAuth, requireVerified, async (req, res)
 
 studentsRouter.put("/me/profile", requireAuth, requireVerified, async (req, res) => {
   res.json(await saveMyProfile(req.user, req.body));
+});
+
+// Current student's reviews and rating statistics.
+studentsRouter.get("/me/rating", requireAuth, requireVerified, async (req, res) => {
+  res.json(await getMyRating(req.user));
 });
 
 studentsRouter.get("/me/settings", requireAuth, requireVerified, async (req, res) => {
@@ -154,8 +160,14 @@ studentsRouter.delete("/me", requireAuth, async (req, res) => {
 
   res.status(204).end();
 });
+
 studentsRouter.get("/:publicId", requireAuth, requireVerified, async (req, res) => {
   res.json(await getStudentProfile(req.user, req.params.publicId));
+});
+
+// Add or update the signed-in student's rating for another student.
+studentsRouter.put("/:publicId/rating", requireAuth, requireVerified, async (req, res) => {
+  res.json(await rateStudent(req.user, req.params.publicId, req.body));
 });
 
 studentsRouter.get("/me/modules", requireAuth, requireVerified, async (req, res) => {
