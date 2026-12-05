@@ -1,15 +1,18 @@
-/** /students/* Contract: header of src/services/profileService.js (frontend). */
+﻿/** /students/* Contract: header of src/services/profileService.js (frontend). */
 import { Router } from "express";
+import bcrypt from "bcryptjs";
 import { rateLimit } from "express-rate-limit";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { requireAuth, requireVerified } from "../auth/middleware.js";
-import { queryOne } from "../db.js";
+import { pool, queryOne } from "../db.js";
 import { config } from "../config.js";
 import { HttpError } from "../http.js";
 
 import { getMyProfile } from "./profile.js";
+import { removeAvatar } from "./avatarStorage.js";
+import { removeDocument } from "../auth/documents.js";
 import { getStudentProfile } from "./publicProfile.js";
 import { saveMyProfile } from "./saveProfile.js";
 import { getMySettings, saveMySettings } from "./settings.js";
@@ -63,6 +66,94 @@ studentsRouter.get(
   },
 );
 
+studentsRouter.delete("/me", requireAuth, async (req, res) => {
+  const { currentPassword, confirm } = req.body ?? {};
+
+  if (confirm !== "DELETE") {
+    throw new HttpError(
+      422,
+      "VALIDATION_ERROR",
+      "Type DELETE to confirm.",
+      { fields: { confirm: "Type DELETE in capital letters." } },
+    );
+  }
+
+  // Password accounts must prove they know their current password.
+  if (req.user.password_hash) {
+    if (typeof currentPassword !== "string" || !currentPassword) {
+      throw new HttpError(
+        422,
+        "VALIDATION_ERROR",
+        "Some fields need your attention.",
+        { fields: { currentPassword: "Enter your current password." } },
+      );
+    }
+
+    const matches = await bcrypt.compare(
+      currentPassword,
+      req.user.password_hash,
+    );
+
+    if (!matches) {
+      throw new HttpError(
+        401,
+        "WRONG_PASSWORD",
+        "Your current password is incorrect.",
+      );
+    }
+  }
+
+  const client = await pool.connect();
+  let storageKeys = [];
+
+  try {
+    await client.query("BEGIN");
+
+    // This table is not covered by ON DELETE CASCADE because users are anonymised.
+    await client.query(
+      "DELETE FROM user_spoken_languages WHERE user_id = $1",
+      [req.user.id],
+    );
+
+    const result = await client.query(
+      "SELECT delete_account($1) AS storage_key",
+      [req.user.id],
+    );
+
+    storageKeys = result.rows
+      .map((row) => row.storage_key)
+      .filter((key) => typeof key === "string");
+
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  // Delete physical files only after the database transaction commits.
+  const cleanup = storageKeys.map((key) => {
+    if (key.startsWith("avatars/") && !key.includes("..")) {
+      return removeAvatar(key);
+    }
+
+    if (key.startsWith("verification/") && !key.includes("..")) {
+      return removeDocument(key);
+    }
+
+    return Promise.resolve();
+  });
+
+  const cleanupResults = await Promise.allSettled(cleanup);
+  cleanupResults.forEach((result) => {
+    if (result.status === "rejected") {
+      console.error("Account deletion file cleanup failed:", result.reason);
+    }
+  });
+
+  res.status(204).end();
+});
 studentsRouter.get("/:publicId", requireAuth, requireVerified, async (req, res) => {
   res.json(await getStudentProfile(req.user, req.params.publicId));
 });
@@ -128,3 +219,4 @@ studentsRouter.get("/:publicId/avatar", requireAuth, requireVerified, async (req
     throw error;
   }
 });
+
