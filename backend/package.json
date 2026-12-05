@@ -1,0 +1,25 @@
+{
+  "name": "tanawar-api",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node --env-file=.env --watch src/server.js",
+    "start": "node --env-file=.env src/server.js",
+    "test": "node --test test/*.test.js",
+    "import-students": "node --env-file-if-exists=.env scripts/import-students.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "google-auth-library": "^11.3.4",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.3",
+    "pg": "^8.23.1"
+  }
+}

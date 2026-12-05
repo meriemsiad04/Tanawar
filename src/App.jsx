@@ -1,122 +1,166 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import PublicLayout from "./layouts/PublicLayout.jsx";
+import StudentLayout from "./layouts/StudentLayout.jsx";
+import LandingPage from "./pages/public/LandingPage.jsx";
+import Dashboard from "./pages/Student/Dashboard.jsx";
+import ClassroomP from "./pages/Student/ClassroomP.jsx";
+import ExploreSP from "./pages/Student/sessions/ExploreSP.jsx";
+import MySessionsP from "./pages/Student/sessions/MySessionsP.jsx";
+import RecommendationsP from "./pages/Student/RecommendationsP.jsx";
+import ResourcesP from "./pages/Student/ResourcesP.jsx";
+import ConnectionsP from "./pages/Student/ConnectionsP.jsx";
+import SettingP from "./pages/Student/SettingP.jsx";
+import NotfP from "./pages/Student/NotfP.jsx";
+import ActivityP from "./pages/Student/ActivityP.jsx";
+import StudyRoomsP from "./pages/Student/study/StudyRoomsP.jsx";
+import StudyRoomP from "./pages/Student/study/StudyRoomP.jsx";
+import HelpP from "./pages/Student/HelpP.jsx";
+import ModulesP from "./pages/Student/ModulesP.jsx";
+import ClassroomsP from "./pages/Student/ClassroomsP.jsx";
+import ProfileP from "./pages/Student/Profile/ProfileP.jsx";
+import EditorProfileP from "./pages/Student/Profile/EditorProfileP.jsx";
+import StudentProfileP from "./pages/Student/Profile/StudentProfileP.jsx";
+import VerificationStatusP from "./pages/Student/VerificationStatusP.jsx";
+import VerifyEmail from "./pages/auth/VerifyEmail.jsx";
+import NotFoundP from "./pages/errors/NotFoundP.jsx";
+import AdminLayout from "./layouts/AdminLayout.jsx";
+import RegistrationsP from "./pages/admin/RegistrationsP.jsx";
+import AdminDashboardP from "./pages/admin/DashboardP.jsx";
+import ApprovalSP from "./pages/admin/ApprovalSP.jsx";
+import ManagementSP from "./pages/admin/ManagementSP.jsx";
+import UserManagementP from "./pages/admin/UserManagementP.jsx";
+import ResourcesModerationP from "./pages/admin/ResourcesModerationP.jsx";
+import AdminModulesP from "./pages/admin/ModulesP.jsx";
+import ReportsP from "./pages/admin/ReportsP.jsx";
+import AdminSettingP from "./pages/admin/AdminSettingP.jsx";
+import StudyWithMeAdminP from "./pages/admin/StudyWithMeAdminP.jsx";
+import AnnouncementsP from "./pages/admin/AnnouncementsP.jsx";
+import AnalyticsP from "./pages/admin/AnalyticsP.jsx";
+import ChangelogP from "./pages/admin/ChangelogP.jsx";
+import OperatorsP from "./pages/admin/OperatorsP.jsx";
+import { HOME_BY_ROLE, VERIFY_PATH, clearSession, enforceAccountAccess, getSession, isVerified } from "./services/authService.js";
 
-function App() {
-  const [count, setCount] = useState(0)
+const SETUP_PATH = "/app/profile/setup";
 
-  return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+// Admin area: path → [sidebar key (ADMIN_NAV in AdminSidebar), page]. Admin home is /admin (HOME_BY_ROLE.admin).
+const ADMIN_ROUTES = {
+  "/admin": ["dashboard", AdminDashboardP],
+  "/admin/registrations": ["students", RegistrationsP],
+  "/admin/users": ["directory", UserManagementP],
+  "/admin/sessions": ["sessions", ManagementSP],
+  "/admin/sessions/approvals": ["sessions", ApprovalSP],
+  "/admin/study": ["study", StudyWithMeAdminP],
+  "/admin/resources": ["resources", ResourcesModerationP],
+  "/admin/reports": ["reports", ReportsP],
+  "/admin/modules": ["academic", AdminModulesP],
+  "/admin/announcements": ["announcements", AnnouncementsP],
+  "/admin/analytics": ["analytics", AnalyticsP],
+  "/admin/changelog": ["changelog", ChangelogP],
+  "/admin/operators": ["operators", OperatorsP],
+  "/admin/settings": ["settings", AdminSettingP],
+};
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+function handleLogout() {
+  clearSession();
+  window.location.assign("/");
 }
 
-export default App
+const initialsOf = (name = "") =>
+  name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+
+// No router installed yet: pick the screen from the path (student home is /app, see HOME_BY_ROLE).
+// /app needs a session; otherwise the landing page is shown (sign in from there).
+export default function App() {
+  const session = getSession();
+  const path = window.location.pathname.replace(/\/+$/, "") || "/";
+  const role = session?.user?.role;
+
+  // Opened from an e-mail link, signed in or not.
+  if (path === "/verify-email") return <VerifyEmail />;
+
+  // Admin area. The role check here is UX only: the server must reject non-admins on every /admin/* endpoint.
+  if (path.startsWith("/admin") && session?.user) {
+    if (role !== "admin") {
+      window.location.replace(HOME_BY_ROLE.student);
+      return null;
+    }
+    const [active, Page] = ADMIN_ROUTES[path] ?? ["", null];
+    return (
+      <AdminLayout active={active} user={session.user} onLogout={handleLogout}>
+        {Page ? <Page /> : <NotFoundP home="/admin" />}
+      </AdminLayout>
+    );
+  }
+
+  if (path.startsWith("/app") && session?.user) {
+    // Suspended / banned accounts are signed out (the server refuses them too; this covers the dev stand-in).
+    if (enforceAccountAccess()) return null;
+    if (role === "admin") {
+      window.location.replace(HOME_BY_ROLE.admin);
+      return null;
+    }
+    // Verification gate: until an admin approves the registration, the student only sees its status.
+    if (!isVerified(session.user)) {
+      if (path !== VERIFY_PATH) {
+        window.location.replace(VERIFY_PATH);
+        return null;
+      }
+      return <VerificationStatusP onLogout={handleLogout} />;
+    }
+    if (path === VERIFY_PATH) {
+      window.location.replace("/app");
+      return null;
+    }
+
+    // Mandatory first-login step: nothing else in /app is reachable until the profile is complete.
+    const needsSetup = !session.user.profileCompleted;
+    if (needsSetup && path !== SETUP_PATH) {
+      window.location.replace(SETUP_PATH);
+      return null;
+    }
+    if (needsSetup) return <EditorProfileP mode="setup" onLogout={handleLogout} />;
+    if (path === SETUP_PATH) {
+      window.location.replace("/app");
+      return null;
+    }
+
+    const { fullName, field, level, avatarUrl } = session.user;
+    const user = {
+      fullName,
+      level,
+      name: fullName?.split(" ")[0] ?? "",
+      initials: initialsOf(fullName),
+      avatarUrl,
+      meta: [field, level].filter(Boolean).join(" · "),
+    };
+    const page =
+      path === "/app/profile" ? { key: "profile", node: <ProfileP /> }
+      : path === "/app/profile/edit" ? { key: "profile", node: <EditorProfileP mode="edit" /> }
+      : path === "/app/sessions" ? { key: "explore", node: <ExploreSP user={user} /> }
+      : path === "/app/bookings" ? { key: "bookings", node: <MySessionsP /> }
+      : path === "/app/recommendations" ? { key: "recommendations", node: <RecommendationsP /> }
+      : path === "/app/resources" ? { key: "resources", node: <ResourcesP /> }
+      : path === "/app/connections" || path === "/app/students" ? { key: "connections", node: <ConnectionsP /> }
+      : path.startsWith("/app/students/") ? { key: "connections", node: <StudentProfileP key={path} studentId={decodeURIComponent(path.slice("/app/students/".length))} /> }
+      : path === "/app/settings" ? { key: "settings", node: <SettingP /> }
+      : path === "/app/activity" ? { key: "activity", node: <ActivityP /> }
+      : path === "/app/study" ? { key: "study", node: <StudyRoomsP user={user} /> }
+      : path.startsWith("/app/study/") ? { key: "study", node: <StudyRoomP key={path} roomId={decodeURIComponent(path.slice("/app/study/".length))} /> }
+      : path === "/app/notifications" ? { key: "notifications", node: <NotfP /> }
+      : path === "/app/help" ? { key: "help", node: <HelpP /> }
+      : path === "/app/modules" ? { key: "", node: <ModulesP /> }
+      : path === "/app/classrooms" ? { key: "classrooms", node: <ClassroomsP /> }
+      : path.startsWith("/app/classroom/") ? { key: "dashboard", node: <ClassroomP key={path} sessionId={decodeURIComponent(path.slice("/app/classroom/".length))} /> }
+      : path === "/app" ? { key: "dashboard", node: <Dashboard user={user} /> }
+      : { key: "", node: <NotFoundP /> };
+    return (
+      <StudentLayout active={page.key} user={user} onLogout={handleLogout}>
+        {page.node}
+      </StudentLayout>
+    );
+  }
+  return (
+    <PublicLayout>
+      <LandingPage />
+    </PublicLayout>
+  );
+}
