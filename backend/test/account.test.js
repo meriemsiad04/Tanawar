@@ -169,4 +169,47 @@ test("account API", { skip: !url && "set TEST_DATABASE_URL to run" }, async (t) 
     assert.ok(await login(s.matricule)); // signing in again reactivates
     assert.equal(await status(), "active");
   });
+
+  await t.test("delete: permanent, upcoming sessions cancelled, files removed", async () => {
+    const { mkdir, writeFile, access } = await import("node:fs/promises");
+    const path = await import("node:path");
+    const { config } = await import("../src/config.js");
+    const s = await newStudent();
+    const token = await login(s.matricule);
+    const remove = (body) => call("/students/me", { method: "DELETE", token, body });
+
+    // A verification document on disk, and an upcoming session the student hosts.
+    const key = `verification/account-test-${s.matricule}.pdf`;
+    await mkdir(path.join(config.uploadDir, "verification"), { recursive: true });
+    await writeFile(path.join(config.uploadDir, key), "%PDF-1.4 test");
+    await pool.query(
+      `insert into verification_submissions (user_id, full_name, matricule, document_type, storage_key, original_name, mime_type, size_bytes, sha256, status, reviewed_at)
+       values ($1, 'Test Student', $2, 'student_card', $3, 'card.pdf', 'application/pdf', 13, repeat('a', 64), 'approved', now())`,
+      [s.id, s.matricule, key],
+    );
+    const session = await call("/sessions", {
+      method: "POST",
+      token,
+      body: {
+        type: "scheduled", title: "Deleted host session", description: "Should be cancelled.", module: "Bases de données",
+        level: "L3", seats: 5, duration: 60, startsAt: new Date(Date.now() + 40 * 24 * 3600_000).toISOString(),
+        mode: "online", meetingLink: "https://meet.google.com/abc-defg-hij", visibility: "public",
+      },
+    });
+    assert.equal(session.status, 201);
+
+    assert.ok((await remove({ currentPassword: "demo1234", confirm: "delete" })).data.fields.confirm);
+    assert.equal((await remove({ currentPassword: "wrong123", confirm: "DELETE" })).data.code, "WRONG_PASSWORD");
+    assert.equal((await remove({ currentPassword: "demo1234", confirm: "DELETE" })).status, 204);
+
+    assert.equal((await call("/auth/me", { token })).status, 401);
+    assert.equal(await login(s.matricule), undefined);
+    const row = (await pool.query("select deleted_at, matricule, full_name from users where id = $1", [s.id])).rows[0];
+    assert.ok(row.deleted_at);
+    assert.equal(row.matricule, null);
+    assert.equal(row.full_name, "Deleted user");
+    const status = (await pool.query("select status from study_sessions where public_id = $1", [session.data.id])).rows[0].status;
+    assert.equal(status, "cancelled");
+    await assert.rejects(access(path.join(config.uploadDir, key)));
+  });
 });
