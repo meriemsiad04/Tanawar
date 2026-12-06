@@ -1,18 +1,17 @@
-import logoMark from "../../assets/logo/Logo2.svg";
+import logoOnDark from "../../assets/logo/Logo2.svg";
+import logoOnLight from "../../assets/logo/logoV.svg";
 
 /**
- * TANAWAR logo lockup: logo.svg mark + wordmark.
- * variant "onDark" → for ink backgrounds, "default" → for light backgrounds.
- * Every usage (Navbar, Footer) updates from here.
+ * TANAWAR logo lockup (mark + wordmark).
+ * variant "onDark" → for ink backgrounds (white wordmark).
+ * variant "default" → for theme backgrounds: dark wordmark by day, white wordmark in night mode.
  */
 export default function Logo({ variant = "default", className = "", imgClassName = "h-9" }) {
-  const color = variant === "onDark" ? "text-white" : "text-ink dark:text-white";
+  const onDark = variant === "onDark";
   return (
-    <span
-      className={`inline-flex items-center gap-2.5 text-xl font-extrabold tracking-wide ${color} ${className}`}
-    >
-      <img src={logoMark} alt="" className={`${imgClassName} w-auto`} />
-      
+    <span className={`inline-flex items-center ${className}`}>
+      {!onDark && <img src={logoOnLight} alt="TANAWAR" className={`${imgClassName} w-auto dark:hidden`} />}
+      <img src={logoOnDark} alt="TANAWAR" className={`${imgClassName} w-auto ${onDark ? "" : "hidden dark:block"}`} />
     </span>
   );
 }

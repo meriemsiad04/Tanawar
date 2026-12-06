@@ -98,7 +98,7 @@ export default function OperatorsP() {
     <>
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1.5">
-          <h1 className="text-2xl font-extrabold leading-8 text-fg">Operators</h1>
+          <h1 className="text-[22px] font-extrabold leading-8 tracking-[-0.01em] text-fg">Operators</h1>
           <p className="text-sm leading-5 text-fg-2">The people who run TANAWAR: invite them, choose their role, and suspend or remove access.</p>
         </div>
         {manage && (
@@ -111,7 +111,7 @@ export default function OperatorsP() {
       {notice && (
         <div
           role={notice.tone === "error" ? "alert" : "status"}
-          className={`flex items-start gap-2 rounded-xl border px-4 py-3 text-sm font-semibold ${
+          className={`flex items-start gap-2 rounded border px-4 py-3 text-sm font-semibold ${
             notice.tone === "error" ? "border-live/25 bg-danger-soft text-live" : "border-primary/25 bg-primary-soft text-primary-text"
           }`}
         >
@@ -124,7 +124,7 @@ export default function OperatorsP() {
       )}
 
       {status === "ready" && me && !manage && (
-        <p className="flex items-start gap-2 rounded-xl border border-line bg-surface px-4 py-3 text-sm text-fg-2">
+        <p className="flex items-start gap-2 rounded border border-line bg-surface px-4 py-3 text-sm text-fg-2">
           <Icon name="lock" size="sm" className="mt-px text-fg-3" />
           You're signed in as {OPERATOR_ROLES[me.role].label.toLowerCase()}. Only super admins can invite or manage operators.
         </p>
@@ -136,7 +136,7 @@ export default function OperatorsP() {
         <Stat icon="clock" tone="bg-warn-soft text-warn" label="Suspended" value={status === "ready" ? countBy("suspended") : null} />
       </div>
 
-      <section aria-busy={status === "loading"} className="overflow-hidden rounded-[20px] border border-line bg-surface">
+      <section aria-busy={status === "loading"} className="overflow-hidden rounded-md border border-line bg-surface">
         <h2 className="border-b border-line px-5 py-4 text-base font-extrabold text-fg">Team</h2>
         {status === "loading" ? (
           <div role="status" aria-label="Loading operators" className="flex flex-col divide-y divide-line">
@@ -235,8 +235,8 @@ const roleRank = (o) => Object.keys(OPERATOR_ROLES).indexOf(o.role);
 
 function Stat({ icon, tone, label, value }) {
   return (
-    <div className="flex items-center gap-3.5 rounded-[20px] border border-line bg-surface p-5">
-      <span className={`flex size-11 items-center justify-center rounded-xl ${tone}`}>
+    <div className="flex items-center gap-3.5 rounded-md border border-line bg-surface p-5">
+      <span className={`flex size-11 items-center justify-center rounded ${tone}`}>
         <Icon name={icon} />
       </span>
       <div className="flex flex-col">
@@ -277,7 +277,7 @@ function RowAction({ icon, label, onClick, danger = false, disabled = false, spi
 function RolesMatrix() {
   const roles = Object.entries(OPERATOR_ROLES);
   return (
-    <section className="overflow-hidden rounded-[20px] border border-line bg-surface">
+    <section className="overflow-hidden rounded-md border border-line bg-surface">
       <div className="flex flex-col gap-1 border-b border-line px-5 py-4">
         <h2 className="text-base font-extrabold text-fg">Roles & permissions</h2>
         <p className="text-[13px] text-fg-2">Give each operator the smallest role that lets them do their job.</p>
@@ -338,7 +338,7 @@ function Modal({ title, description, onCancel, busy, onSubmit, children, footer,
         aria-labelledby={titleId}
         tabIndex={-1}
         onSubmit={onSubmit}
-        className="animate-dialog-in relative flex max-h-[calc(100vh-2rem)] w-full max-w-[520px] flex-col gap-5 overflow-y-auto rounded-[24px] border border-line bg-surface p-6 shadow-pop outline-none"
+        className="animate-dialog-in relative flex max-h-[calc(100vh-2rem)] w-full max-w-[520px] flex-col gap-5 overflow-y-auto rounded-md border border-line bg-surface p-6 shadow-pop outline-none"
       >
         <div className="flex flex-col gap-1.5">
           <h2 id={titleId} className="break-words text-xl font-extrabold leading-7 text-fg">{title}</h2>
@@ -360,7 +360,7 @@ function RolePicker({ value, onChange }) {
       {Object.entries(OPERATOR_ROLES).map(([key, r]) => (
         <label
           key={key}
-          className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${
+          className={`flex cursor-pointer items-start gap-3 rounded border p-3 transition-colors ${
             value === key ? "border-primary bg-primary-soft/60" : "border-line hover:bg-surface-2"
           }`}
         >
