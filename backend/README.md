@@ -1,6 +1,6 @@
 # Tanawar API
 
-Node 22 + Express + PostgreSQL. So far: **authentication**, **study sessions** and **student suggestions / friend requests**.
+Node 22 + Express + PostgreSQL. So far: **authentication**, **account & security**, **study sessions** and **student suggestions / friend requests**.
 
 ## First run
 
@@ -30,6 +30,13 @@ Delete `.env.local` to go back to the in-browser demo.
 | `POST /api/auth/resend-verification` | sends a new link (signed in) |
 | `GET /api/auth/me` | the signed-in user |
 | `POST /api/auth/logout` · `/logout-all` | revoke this token · every token |
+| `PUT /api/auth/me/password` | `{ currentPassword, newPassword }` → `204`; signs out every other device |
+| `PUT /api/auth/me/email` | `{ email, currentPassword }` → the user + `pendingEmail`; e-mails a confirmation link to the new address |
+| `GET /api/auth/sessions` | signed-in devices → `[{ id, device, browser, os, location, lastActiveAt, createdAt, current }]` |
+| `DELETE /api/auth/sessions/:id` | sign that device out → `204` |
+| `GET /api/students/me/export` | everything stored about me, as a JSON file |
+| `POST /api/students/me/deactivate` | `{ currentPassword?, confirm: true }` → `204`; signing in again reactivates |
+| `DELETE /api/students/me` | `{ currentPassword?, confirm: "DELETE" }` → `204`; permanent |
 | `POST /api/sessions` | create a session (approved students); the creator becomes its host → `201` the session |
 | `PATCH /api/sessions/:id` | host only: edit the session (only the fields sent change) → the session |
 | `DELETE /api/sessions/:id` | host only: delete (cancel) the session → `204` |
@@ -60,6 +67,22 @@ my request (`nobody`, or `sameMajor` with another department). Score, same as `r
 `POST /students/:id/friend-requests` (`id` = the student's public id) calls `send_connection_request()`: it notifies them,
 or accepts their pending request to me. Errors: `404 STUDENT_NOT_FOUND`, `400 CANNOT_CONNECT_TO_SELF`,
 `403 FRIEND_REQUESTS_NOT_ALLOWED`, `409 CONNECTION_ALREADY_EXISTS`, `429 RATE_LIMITED` (30 per 15 minutes).
+
+## Account & security
+
+Contract: header of `src/services/accountService.js` and `docs/settings.md`. Code: `src/account/`.
+
+- **Who is asking**: email, password, deactivate and delete need the current password (`401 WRONG_PASSWORD`).
+  Google accounts have none: their sign-in on this device must be less than 10 minutes old, else `403 REAUTH_REQUIRED`.
+  Each of these is limited to 10 tries per 15 minutes per user (`429 RATE_LIMITED`).
+- **Password**: same rules as sign-up (`422 { fields: { newPassword } }`). Every other device is signed out. Google → `409 GOOGLE_ACCOUNT`.
+- **Email**: nothing changes until the link sent to the new address is opened. It goes to the same `/verify-email` page as
+  sign-up (`POST /auth/verify-email` looks at the token's purpose). The old address gets a notice. `409 EMAIL_TAKEN`.
+  Without `SMTP_URL` both e-mails are printed in the terminal.
+- **Export**: 5 per hour. No password hashes, token hashes or file storage keys.
+- **Deactivate** (`deactivate_account()`): hidden, every device signed out, Study With Me sitting closed.
+- **Delete** (`delete_account()`): upcoming hosted sessions cancelled (participants notified), personal data erased,
+  the account row anonymized ("Deleted user"), then the verification documents and photo are deleted from disk.
 
 ## Sessions
 
