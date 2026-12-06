@@ -7,7 +7,8 @@ backend/db/
 ├── migrations/
 │   ├── 000_setup.sql      roles, schema, extensions, default privileges (superuser, once)
 │   ├── 001_schema.sql     29 tables, constraints, indexes, UMBB faculties  (tanawar_owner)
-│   └── 002_functions.sql  triggers + atomic functions                       (tanawar_owner)
+│   ├── 002_functions.sql  triggers + atomic functions                       (tanawar_owner)
+│   └── 003_locations.sql  rooms for on-site sessions                        (tanawar_owner)
 ├── seed.sql               development data                                  (tanawar_owner)
 └── tests/concurrency_test.sh   14 checks with parallel connections          (tanawar_app)
 ```
@@ -19,6 +20,7 @@ createdb -U postgres tanawar
 psql -U postgres -d tanawar -v owner_password='CHANGE_ME' -v app_password='CHANGE_ME' -f migrations/000_setup.sql
 psql "postgres://tanawar_owner:CHANGE_ME@localhost/tanawar" -f migrations/001_schema.sql
 psql "postgres://tanawar_owner:CHANGE_ME@localhost/tanawar" -f migrations/002_functions.sql
+psql "postgres://tanawar_owner:CHANGE_ME@localhost/tanawar" -f migrations/003_locations.sql
 psql "postgres://tanawar_owner:CHANGE_ME@localhost/tanawar" -f seed.sql        # dev only
 ```
 

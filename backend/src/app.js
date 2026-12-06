@@ -2,6 +2,8 @@
 import cors from "cors";
 import express from "express";
 import { adminOverviewRouter } from "./admin/overview.js";
+import { adminRegistrationsRouter } from "./admin/registrations.js";
+import { adminStudentsRouter } from "./admin/students.js";
 import { authRouter } from "./auth/routes.js";
 import { config } from "./config.js";
 import { HttpError, errorHandler } from "./http.js";
@@ -9,7 +11,9 @@ import { adminSessionsRouter } from "./sessions/admin.js";
 import { attendanceRouter } from "./sessions/attendance.js";
 import { joinRequestsRouter, sessionsRouter } from "./sessions/routes.js";
 import { notificationsRouter } from "./students/notifications.js";
+import { accountRouter } from "./students/account.js";
 import { profileRouter } from "./students/profile.js";
+import { verificationRouter } from "./students/verification.js";
 
 export const app = express();
 
@@ -27,9 +31,13 @@ api.use((req, res, next) => {
 api.use("/auth", authRouter);
 api.use("/sessions", sessionsRouter);
 api.use("/admin/sessions", adminSessionsRouter);
+api.use("/admin/students", adminStudentsRouter);
+api.use("/admin/registrations", adminRegistrationsRouter);
 api.use("/admin", adminOverviewRouter);
 api.use("/join-requests", joinRequestsRouter);
 api.use("/notifications", notificationsRouter);
+api.use("/students", accountRouter);
+api.use("/students", verificationRouter);
 api.use("/students", attendanceRouter);
 api.use("/students", profileRouter);
 app.use("/api", api);

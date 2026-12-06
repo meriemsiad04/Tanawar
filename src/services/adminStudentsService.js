@@ -1,6 +1,6 @@
 import { DEMO_MODE } from "../config/demo.js";
 import { ApiError, apiRequest, isApiConfigured } from "./apiClient.js";
-import { getSession } from "./authService.js";
+import { EMAIL_PATTERN, getSession } from "./authService.js";
 import { DEMO_REGISTRY } from "./demoRegistry.js";
 import { DEMO_STUDY_ROOMS } from "./demoStudyRooms.js";
 
@@ -9,16 +9,21 @@ import { DEMO_STUDY_ROOMS } from "./demoStudyRooms.js";
  * Full contract, transition rules and what the server must enforce: docs/student-management.md.
  *
  * Expected backend contract (Bearer token, admin role only: 401 without a session, 403 for everyone else):
- *   GET  /admin/students?q=&faculty=&department=&level=&verification=&status=&sort=name|registeredAt&order=asc|desc&page=&pageSize=
- *        → { items: [StudentSummary], total, page, pageSize, facets: { faculties: [], departments: [], levels: [] } }
+ *   GET  /admin/students?q=&faculty=&department=&level=&verification=pending|rejected|approved&status=&sort=name|registeredAt&order=asc|desc&page=&pageSize=
+ *        → { items: [StudentSummary], total, page, pageSize, counts: { pending, rejected, approved },
+ *            facets: { faculties: [], departments: [], levels: [] } }
+ *        counts ignore the search and the other filters
  *        StudentSummary = { id, fullName, email, matricule, avatarUrl, faculty, department, level,
  *                           verificationStatus: "pending" | "approved" | "rejected", accountStatus: "active" | "suspended" | "banned", registeredAt }
  *   GET  /admin/students/:id → StudentSummary + { authProvider, registrationId, verification: {…}, accountStatusReason,
  *        accountStatusChangedAt, accountStatusChangedBy, deactivated, stats: {…}, moderation: [{ id, action, reason, by, at }] }
+ *   POST /admin/students { fullName, matricule, email } → 201 { id, password } (verified account, one-time password)
+ *        409 MATRICULE_TAKEN | EMAIL_TAKEN · 422 VALIDATION_ERROR — both with { fields }
  *   POST /admin/students/:id/suspend   { reason }   → 204
  *   POST /admin/students/:id/reinstate { reason? }  → 204
  *   POST /admin/students/:id/ban       { reason }   → 204
  *        all three: 409 INVALID_TRANSITION when the account isn't in a state the action applies to
+ *   DELETE /admin/students/:id         → 204 · 409 ACCOUNT_BLOCKED (suspended / banned accounts can't be deleted)
  *   Verify / reject reuse the registration review endpoints (verificationService) with `registrationId`.
  *
  * Any stat the server can't compute yet is null: the UI shows "Not available yet", never 0.
@@ -27,6 +32,13 @@ import { DEMO_STUDY_ROOMS } from "./demoStudyRooms.js";
 export const PAGE_SIZE = 20;
 export const ACTION_REASON_MIN = 10;
 
+/** The verification tabs of the Students page, in order (after "All students"). `value` is the `verification` query parameter. */
+export const VERIFICATION_TABS = [
+  { value: "pending", label: "To verify" },
+  { value: "rejected", label: "Rejected" },
+  { value: "approved", label: "Verified" },
+];
+
 export const ACCOUNT_STATUS = {
   active: { label: "Active", icon: "check", className: "bg-success-soft text-success-ink" },
   suspended: { label: "Suspended", icon: "clock", className: "bg-warn-soft text-warn" },
@@ -34,7 +46,7 @@ export const ACCOUNT_STATUS = {
 };
 
 /**
- * What an admin can do from each account status. `reason`: required (min ACTION_REASON_MIN) or optional.
+ * What an admin can do from each account status. `reason`: required (min ACTION_REASON_MIN), optional or none.
  * The server enforces the same transitions; this only decides which buttons to show.
  */
 export const ACCOUNT_ACTIONS = {
@@ -71,6 +83,19 @@ export const ACCOUNT_ACTIONS = {
     message: "They can sign in and use TANAWAR again straight away.",
     confirm: "Reinstate account",
     done: (n) => `${n}'s account is active again.`,
+  },
+  // Not offered while suspended / banned: deleting would free the matricule and email for a new sign-up.
+  delete: {
+    from: ["active"],
+    label: "Delete",
+    icon: "trash",
+    tone: "danger",
+    reason: "none",
+    title: (n) => `Delete ${n}'s account?`,
+    message: "Their profile and documents are erased and their upcoming sessions are cancelled. This can't be undone. Their matricule and email become free, so they can register again. To keep them out, ban the account instead.",
+    confirm: "Delete account",
+    done: (n) => `${n}'s account was deleted.`,
+    acknowledge: "I understand this permanently deletes the account.",
   },
 };
 
@@ -118,6 +143,7 @@ export function normalizeStudentList(raw, page) {
     total: numOrNull(raw?.total) ?? 0,
     page: numOrNull(raw?.page) ?? page,
     pageSize: numOrNull(raw?.pageSize) ?? PAGE_SIZE,
+    counts: Object.fromEntries(VERIFICATION_TABS.map((t) => [t.value, numOrNull(raw?.counts?.[t.value])])),
     facets: { faculties: strings(raw?.facets?.faculties), departments: strings(raw?.facets?.departments), levels: strings(raw?.facets?.levels) },
   };
 }
@@ -130,6 +156,7 @@ function normalizeDetail(raw) {
     authProvider: raw.authProvider ?? null,
     registrationId: raw.registrationId ?? null,
     verification: raw.verification ?? null,
+    submissions: Array.isArray(raw.submissions) ? raw.submissions.map((x) => ({ ...x, id: String(x.id) })) : [],
     accountStatusReason: raw.accountStatusReason ?? null,
     accountStatusChangedAt: raw.accountStatusChangedAt ?? null,
     accountStatusChangedBy: raw.accountStatusChangedBy ?? null,
@@ -170,13 +197,39 @@ export async function getStudentDetail(id) {
   return normalizeDetail(await call(`/admin/students/${sid(id)}`));
 }
 
-/** action: "suspend" | "reinstate" | "ban". Throws REASON_REQUIRED before calling the server when the reason is too short. */
+/** Same rules as the server. Returns { field: message }, empty when the values are fine. */
+export function validateNewStudent({ fullName, matricule, email }) {
+  const errors = {};
+  const name = fullName.trim().replace(/\s+/g, " ");
+  if (name.split(" ").length < 2 || name.length > 80) errors.fullName = "Enter the first and last name (80 characters at most).";
+  if (!/^\d{8,14}$/.test(matricule.trim())) errors.matricule = "A matricule is 8 to 14 digits.";
+  if (!EMAIL_PATTERN.test(email.trim())) errors.email = "Enter a valid email address.";
+  return errors;
+}
+
+/** Creates a verified account. Returns { id, password }: the password is shown once and never again. */
+export async function addStudent(values) {
+  const body = {
+    fullName: values.fullName.trim().replace(/\s+/g, " "),
+    matricule: values.matricule.trim(),
+    email: values.email.trim().toLowerCase(),
+  };
+  if (demoActive()) return DEMO_REGISTRY.addStudent(body);
+  return call("/admin/students", { method: "POST", body });
+}
+
+/** action: "suspend" | "reinstate" | "ban" | "delete". Throws REASON_REQUIRED before calling the server when the reason is too short. */
 export async function setAccountStatus(id, action, reason = "") {
   const def = ACCOUNT_ACTIONS[action];
   if (!def) throw new ApiError("Unknown action.", { code: "BAD_ACTION" });
   const text = reason.trim();
   if (def.reason === "required" && text.length < ACTION_REASON_MIN) {
     throw new ApiError("Give a reason: it's recorded in the activity log.", { code: "REASON_REQUIRED" });
+  }
+  if (action === "delete") {
+    if (demoActive()) return DEMO_REGISTRY.deleteStudent(id);
+    await call(`/admin/students/${sid(id)}`, { method: "DELETE" });
+    return;
   }
   if (demoActive()) return DEMO_REGISTRY.setAccountStatus(id, action, text);
   await call(`/admin/students/${sid(id)}/${action}`, { method: "POST", body: text ? { reason: text } : {} });

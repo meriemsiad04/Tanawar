@@ -7,21 +7,27 @@ import { getAdminCounts } from "../services/adminDashboardService.js";
  * Admin shell: sticky top navbar + centred content column.
  * Takes `children` for now (no router yet); swap to <Outlet /> when react-router is added.
  * Navbar badges (pending work) load here; if the counts can't be loaded the badges are simply not shown.
- * They reload when the notification bell receives something new.
+ * They reload when the notification bell receives something new, or when a page fires "tanawar:admin-counts".
  */
 export default function AdminLayout({ active, user, onLogout, children }) {
   const notifications = useAdminNotifications(user.id ?? user.matricule);
   const { latestId } = notifications;
   const [data, setData] = useState(null);
+  const [changes, setChanges] = useState(0);
+  useEffect(() => {
+    const onChange = () => setChanges((n) => n + 1);
+    window.addEventListener("tanawar:admin-counts", onChange);
+    return () => window.removeEventListener("tanawar:admin-counts", onChange);
+  }, []);
   useEffect(() => {
     let active = true;
     getAdminCounts().then((d) => active && setData(d), () => {});
     return () => {
       active = false;
     };
-  }, [latestId]);
+  }, [latestId, changes]);
   const counts = {
-    students: data?.pendingVerifications,
+    directory: data?.pendingVerifications,
     sessions: data?.pendingSessionApprovals,
     reports: data?.unresolvedReports,
   };
