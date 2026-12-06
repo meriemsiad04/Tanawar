@@ -19,7 +19,6 @@ const ADMIN_NAV = [
     icon: "users",
     items: [
       { key: "directory", label: "Students", icon: "users", href: "/admin/users" },
-      { key: "students", label: "Verification Queue", icon: "userCheck", href: "/admin/registrations" },
       { key: "sessions", label: "Sessions", icon: "calendar", href: "/admin/sessions" },
       { key: "study", label: "Study With Me", icon: "lamp", href: "/admin/study" },
       { key: "resources", label: "Resources", icon: "books", href: "/admin/resources" },

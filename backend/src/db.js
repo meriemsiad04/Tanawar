@@ -6,5 +6,44 @@ export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 10 
 
 export const query = (text, params) => pool.query(text, params);
 
+/** Runs `work(client)` in one transaction: everything it does is kept, or nothing. */
+export async function transaction(work) {
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    const result = await work(client);
+    await client.query("commit");
+    return result;
+  } catch (err) {
+    await client.query("rollback");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 /** First row, or null. */
 export const queryOne = async (text, params) => (await pool.query(text, params)).rows[0] ?? null;
+
+/**
+ * Runs fn(client) in ONE transaction on ONE connection: COMMIT if it resolves, ROLLBACK if it throws.
+ * Inside it, now() is the same for every query (it is the transaction's start time), so a response built here has
+ * a single serverTime and every duration in it is exact as of that time.
+ * readOnly: true -> REPEATABLE READ READ ONLY: all queries see one consistent snapshot and none can write (GET routes).
+ */
+export async function withTransaction(fn, { readOnly = false } = {}) {
+  const client = await pool.connect();
+  let broken = false;
+  try {
+    await client.query(readOnly ? "begin isolation level repeatable read read only" : "begin");
+    const result = await fn(client);
+    await client.query("commit");
+    return result;
+  } catch (err) {
+    // If even the rollback fails, the connection is in an unknown state: destroy it instead of reusing it.
+    await client.query("rollback").catch(() => (broken = true));
+    throw err;
+  } finally {
+    client.release(broken);
+  }
+}
