@@ -61,3 +61,63 @@ Without `VITE_API_URL` (and in `DEMO_MODE`), operators, settings and their log e
 (`tanawar.demoSystem`). The demo admin is the only seeded operator. The change log also merges the student actions
 recorded by `demoRegistry` and the session actions from `sessionsService.DEMO_SESSION_ADMIN`. Saved settings are **not**
 applied to the app in demo mode; the page says so.
+
+## Backend (built)
+
+Code: `backend/src/system/` (one router, mounted first in `backend/src/app.js`) · schema: `backend/db/migrations/004_admin_system.sql`
+(run it after `003_locations.sql`, before or after `seed.sql`) · tests: `backend/test/admin-system.test.js`.
+
+| Route | Who | Notes |
+| --- | --- | --- |
+| `GET /admin/changelog?q=&category=&actor=&period=&page=&pageSize=` | every operator | Reads the view `admin_change_log`: `admin_activity_log` + registration reviews, student sanctions, session reviews already stored elsewhere. Bad filter values → 400. No write endpoint. |
+| `GET /admin/operators` · `POST` · `PATCH /:id` · `POST /:id/suspend\|reactivate\|resend-invite` · `DELETE /:id` | read: every operator · write: super admin | As above. Suspending makes the next request answer 403 `ACCOUNT_SUSPENDED`; reactivating signs every old device out. Removing keeps the row (name stays in the log) and frees the e-mail. |
+| `GET /admin/settings` · `PATCH` | read: every operator · write: super admin | 422 `INVALID_SETTING { field }`. One log entry per save listing only the fields whose value really changed. |
+| `GET /admin/logins?q=&role=student\|operator&status=active\|signed_out\|expired&period=&user=&page=&pageSize=` | `accounts` permission | Sign-ins (`refresh_tokens`). Admins who aren't super admin only see students'. |
+| `DELETE /admin/logins/:id` · `POST /admin/logins/sign-out-all { userId }` | `accounts` (+ `operators` for an operator's sign-ins) | Forced sign-out, logged as `login_revoked`. 409 `SELF_ACTION` for your own. |
+| `POST /operator-invitations/check { token }` · `/accept { token, password }` | public, rate-limited | Accepting creates the admin account with a generated 12-digit matricule (`10…`, sign-in is by matricule) → `201 { matricule, token, user }`. The e-mail links to `/operator-invite#token=…` (**frontend page not built yet**). |
+| `GET /platform/status` | public | `{ maintenanceMode, maintenanceMessage, registrationOpen, googleSignUp, acceptedDocuments, maxDocumentMb, supportEmail }` |
+
+**Roles on every `/admin/*` route.** `adminRules` (`backend/src/system/permissions.js`) runs before all admin routers,
+including `src/admin/*` and `src/sessions/admin.js`, which did not need to change. Rules by path:
+`/registrations` → `registrations`; `/students` → reading open, writes need `accounts`; `/sessions` → `sessions`;
+`/study`, `/study-rooms`, `/resources`, `/reports` → `content`; `/changelog` → `changelog`; `/logins` → `accounts`;
+`/operators`, `/settings` → reading open, writes need `operators` / `settings`. Any other `/admin` route only needs an
+operator. **Adding a new admin route?** Add its rule to `RULES` there.
+
+**Who is super admin.** The `users_sync_operator` trigger gives every `role = 'admin'` account an `operators` row; the first
+one (and every admin that existed when 004 ran) is `super_admin`, so the seeded `100000000001` is super admin.
+
+**Logging your own admin actions.** Inside your transaction: `await logChange(db, req.user, { action, category, target, reason, changes })`
+from `backend/src/system/activityLog.js`. The table is append-only for `tanawar_app`.
+
+**Which settings are applied** (`backend/src/system/enforce.js`, before the feature routers): maintenance mode (students get
+503 `MAINTENANCE`, operators keep access, sign-in stays open), closed registrations (403 `REGISTRATION_CLOSED`), instant
+sessions off (403 `INSTANT_SESSIONS_DISABLED`), seat and duration caps on create/edit (422), Study With Me off (403
+`STUDY_ROOMS_DISABLED` on writes under `/study-rooms`). Already read by their own features: `scheduledNeedApproval`
+(= `require_session_approval`), `resourcesNeedReview`, and partly `maxResourceMb` and `maxRoomsPerDay` (see below). **Not applied yet**, because
+the sign-up upload is parsed inside `src/auth/routes.js`: `googleSignUp`, `acceptedDocuments`, `maxDocumentMb` (also capped
+at 5 MB by `verification_submissions_size_ck`), `maxVerificationAttempts`. See the checked list below.
+
+## Not working yet (checked 2026-12-06)
+
+Every setting was changed on a running server and its effect tried as a student. The backend tests all pass (87/87);
+these are gaps, not failures. Left as is for now, on purpose.
+
+**Settings that are saved and logged but change nothing:**
+- `googleSignUp`, `acceptedDocuments`, `maxDocumentMb`, `maxVerificationAttempts`: sign-up (`backend/src/auth/`) never
+  reads them; the document size is fixed at 5 MB (`backend/src/auth/documents.js`).
+- `studyRoomsEnabled`, `maxRoomsPerDay`: there is no Study With Me backend yet (`/study-rooms` is a 404), so they only
+  guard routes that don't exist.
+- `maxResourceMb`: works below 10 MB only. Uploads are also capped at 10 MB in code (`MAX_BYTES` in
+  `backend/src/sessions/resources.js`), so a value above 10 has no effect.
+
+**Missing frontend:**
+- `/operator-invite#token=…` page: invitations can be sent and the API accepts them, but the link in the e-mail opens
+  nothing yet.
+- Sign-ins list and forced sign-out (`/admin/logins`): API only, no admin page.
+- No screen handles `MAINTENANCE`, `REGISTRATION_CLOSED`, `INSTANT_SESSIONS_DISABLED` specially, and nothing reads
+  `/platform/status` yet.
+
+**Suggested fix, when someone picks it up:** read the setting instead of the fixed value in `backend/src/auth/` and
+`sessions/resources.js` (owned by teammates, so tell them first), and mark the two Study With Me settings
+"not applied yet" on the settings page until that backend exists.
