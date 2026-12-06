@@ -23,7 +23,6 @@ import VerificationStatusP from "./pages/Student/VerificationStatusP.jsx";
 import VerifyEmail from "./pages/auth/VerifyEmail.jsx";
 import NotFoundP from "./pages/errors/NotFoundP.jsx";
 import AdminLayout from "./layouts/AdminLayout.jsx";
-import RegistrationsP from "./pages/admin/RegistrationsP.jsx";
 import AdminDashboardP from "./pages/admin/DashboardP.jsx";
 import ApprovalSP from "./pages/admin/ApprovalSP.jsx";
 import ManagementSP from "./pages/admin/ManagementSP.jsx";
@@ -44,7 +43,7 @@ const SETUP_PATH = "/app/profile/setup";
 // Admin area: path → [nav key (ADMIN_NAV in AdminNavbar), page]. Admin home is /admin (HOME_BY_ROLE.admin).
 const ADMIN_ROUTES = {
   "/admin": ["dashboard", AdminDashboardP],
-  "/admin/registrations": ["students", RegistrationsP],
+  "/admin/registrations": ["directory", UserManagementP], // opens on "To verify"
   "/admin/users": ["directory", UserManagementP],
   "/admin/sessions": ["sessions", ManagementSP],
   "/admin/sessions/approvals": ["sessions", ApprovalSP],

@@ -20,7 +20,8 @@ insert into departments (faculty_id, name)
 select f.id, d.name
   from (values ('INELEC', 'Informatique'), ('INELEC', 'Électronique'), ('INELEC', 'Génie électrique'),
                ('INGM', 'Génie mécanique'), ('INH', 'Chimie'), ('BOUDOUAOU', 'Économie et gestion')) as d(faculty, name)
-  join faculties f on f.code = d.faculty;
+  join faculties f on f.code = d.faculty
+on conflict (faculty_id, name) do nothing;
 
 -- Placeholder locations (the frontend's LOCATIONS list).
 insert into locations (name) values
@@ -37,7 +38,8 @@ insert into modules (code, name) values
   ('DL', 'Apprentissage profond'), ('CLOUD', 'Cloud computing'), ('METHO', 'Méthodologie de recherche'),
   ('ALGO', 'Algorithmique'), ('PHYS1', 'Physique 1'), ('PROBASTAT', 'Probabilités et statistiques'),
   ('ELECTRONIQUE', 'Électronique'), ('ARCHILOG', 'Architecture logicielle'), ('SECSYS', 'Sécurité des systèmes'),
-  ('PFE', 'Projet de fin d’études'), ('GP', 'Gestion de projet');
+  ('PFE', 'Projet de fin d’études'), ('GP', 'Gestion de projet')
+on conflict do nothing;
 
 insert into module_levels (module_id, level)
 select m.id, l.level::study_level
@@ -53,7 +55,8 @@ select m.id, l.level::study_level
     ('ING4', 'ARCHILOG'), ('ING4', 'SECSYS'), ('ING4', 'IA'), ('ING4', 'CLOUD'),
     ('ING5', 'PFE'), ('ING5', 'BIGDATA'), ('ING5', 'GP'), ('ING5', 'SYSDIST')
   ) as l(level, code)
-  join modules m on m.code = l.code;
+  join modules m on m.code = l.code
+on conflict do nothing;
 
 -- Admin (created directly: admins do not go through student verification).
 insert into users (email, full_name, matricule, password_hash, role, verification_status, email_verified_at)

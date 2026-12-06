@@ -15,14 +15,31 @@ function passwordProblem(password) {
   return null;
 }
 
+const cleanName = (value) => text(value).trim().replace(/\s+/g, " ");
+const nameProblem = (name) =>
+  name.split(" ").length < 2 || name.length > 80 ? "Enter your first and last name (80 characters at most)." : null;
+
+/** The cleaned values of a student an admin adds by hand, or throws 422 { fields }. */
+export function validateNewStudent(body) {
+  const fullName = cleanName(body.fullName);
+  const matricule = text(body.matricule).trim();
+  const email = text(body.email).trim().toLowerCase();
+  const fields = {};
+  if (nameProblem(fullName)) fields.fullName = "Enter the first and last name (80 characters at most).";
+  if (!MATRICULE_PATTERN.test(matricule)) fields.matricule = "A matricule is 8 to 14 digits.";
+  if (!EMAIL_PATTERN.test(email) || email.length > 254) fields.email = "Enter a valid email address.";
+  if (Object.keys(fields).length) throw new HttpError(422, "VALIDATION_ERROR", "Some fields need your attention.", { fields });
+  return { fullName, matricule, email };
+}
+
 /** Returns the cleaned sign-up values, or throws 422 { fields }. `email`/`password` only for method "email". */
 export function validateRegistration(body) {
   const fields = {};
   const method = body.method;
   if (method !== "email" && method !== "google") fields.method = "Choose how to sign up.";
 
-  const fullName = text(body.fullName).trim().replace(/\s+/g, " ");
-  if (fullName.split(" ").length < 2 || fullName.length > 80) fields.fullName = "Enter your first and last name (80 characters at most).";
+  const fullName = cleanName(body.fullName);
+  if (nameProblem(fullName)) fields.fullName = nameProblem(fullName);
 
   const matricule = text(body.matricule).trim();
   if (!MATRICULE_PATTERN.test(matricule)) fields.matricule = "A matricule is 8 to 14 digits.";
