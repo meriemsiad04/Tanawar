@@ -1,4 +1,5 @@
 import { DEMO_MODE } from "../../config/demo.js";
+import { isApiConfigured } from "../../services/apiClient.js";
 import { useEffect, useRef, useState } from "react";
 import googleMark from "../../assets/brand/google-g.svg";
 
@@ -7,8 +8,8 @@ import googleMark from "../../assets/brand/google-g.svg";
  *
  * - VITE_GOOGLE_CLIENT_ID set → Google Identity Services renders Google's official button; on success
  *   `onCredential(idToken)` receives the ID token, which the backend verifies (POST /auth/google).
- * - Not set, dev build → a look-alike button that simulates a Google account (`demo-google:<email>`),
- *   handled by the dev demo registry. Not set, production → disabled, with an explanation.
+ * - Not set, dev build without a backend → a look-alike button that simulates a Google account (`demo-google:<email>`),
+ *   handled by the dev demo registry. Not set otherwise → disabled, with an explanation.
  */
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "";
 const GIS_SRC = "https://accounts.google.com/gsi/client";
@@ -84,7 +85,8 @@ export default function GoogleAuthButton({ onCredential, onError, disabled = fal
     );
   }
 
-  const devDemo = Boolean(DEMO_MODE) && !CLIENT_ID;
+  // A simulated account means nothing to a real server, so only without a backend.
+  const devDemo = Boolean(DEMO_MODE) && !CLIENT_ID && !isApiConfigured();
   const simulate = () => {
     const email = window.prompt("Dev demo: which Google account? (no real Google sign-in happens)", "student.demo@gmail.com");
     if (email?.trim()) onCredential(`demo-google:${email.trim().toLowerCase()}`);

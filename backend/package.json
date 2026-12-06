@@ -9,8 +9,9 @@
   "scripts": {
     "dev": "node --env-file=.env --watch src/server.js",
     "start": "node --env-file=.env src/server.js",
-    "test": "node --test test/*.test.js",
-    "import-students": "node --env-file-if-exists=.env scripts/import-students.js"
+    "test": "node --test --test-concurrency=1 test/*.test.js",
+    "import-students": "node --env-file-if-exists=.env scripts/import-students.js",
+    "load-passwords": "node --env-file-if-exists=.env scripts/load-passwords.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

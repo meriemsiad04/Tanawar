@@ -85,9 +85,12 @@ export default function ExploreSP({ user }) {
   const [mine, setMine] = useState([]); // sessions created from this page
   const [createOpen, setCreateOpen] = useState(false);
   const [created, setCreated] = useState(null);
-  const [createError, setCreateError] = useState("");
 
-  const sessions = useMemo(() => apply([...mine, ...(data ?? [])]), [apply, mine, data]);
+  // A session created here is in `mine` until the next load returns it too.
+  const sessions = useMemo(
+    () => apply([...mine.filter((m) => !data?.some((s) => s.id === m.id)), ...(data ?? [])]),
+    [apply, mine, data]
+  );
   // A module code (INF301) from a link is matched by its name (Algorithms).
   const moduleName = useMemo(
     () => (myModules.data ?? []).find((m) => m.code === filters.module)?.name ?? filters.module,
@@ -98,15 +101,11 @@ export default function ExploreSP({ user }) {
   const filtered = Object.keys(INITIAL_FILTERS).some((k) => filters[k] !== INITIAL_FILTERS[k]);
 
   const setFilter = (key) => (value) => setFilters((f) => ({ ...f, [key]: value }));
+  // A failure is thrown back to the form, which shows it and stays open.
   const addCreated = async (session) => {
-    setCreateError("");
-    try {
-      const item = await createSession(session);
-      setMine((list) => [item, ...list]);
-      setCreated(session);
-    } catch {
-      setCreateError("Couldn’t publish the session. Please try again.");
-    }
+    const item = await createSession(session);
+    setMine((list) => [item, ...list]);
+    setCreated(item);
     setCreateOpen(false);
   };
 
@@ -129,7 +128,7 @@ export default function ExploreSP({ user }) {
         <div role="status" className="flex items-center gap-3 rounded-[14px] border border-line bg-primary-soft px-4 py-3 text-sm text-fg">
           <Icon name="check" className="text-primary" />
           <span className="flex-1">
-            {created.type === "scheduled" ? (
+            {created.status === "pending" ? (
               <>
                 <b>{created.title}</b> was submitted for review. It will be published once an admin approves it.
               </>
@@ -143,6 +142,12 @@ export default function ExploreSP({ user }) {
             <Icon name="close" size="sm" />
           </button>
         </div>
+      )}
+
+      {created?.resourceErrors?.length > 0 && (
+        <p role="alert" className="text-[13px] font-bold text-live">
+          {created.resourceErrors.join(" ")}
+        </p>
       )}
 
       {/* Filters */}
@@ -193,9 +198,9 @@ export default function ExploreSP({ user }) {
         </p>
       )}
 
-      {(actions.error || createError) && (
+      {actions.error && (
         <p role="alert" className="text-[13px] font-bold text-live">
-          {actions.error || createError}
+          {actions.error}
         </p>
       )}
 

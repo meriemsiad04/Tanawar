@@ -1,6 +1,7 @@
 import { DEMO_MODE } from "../config/demo.js";
 import { ApiError, apiRequest } from "./apiClient.js";
 import { DEMO_ACCOUNT, getSession } from "./authService.js";
+import { calculateRelevanceScore } from "../utils/search/calculateRelevanceScore.js";
 
 /**
  * Sessions list, classroom, join/leave, join requests and recommendations.
@@ -14,15 +15,18 @@ import { DEMO_ACCOUNT, getSession } from "./authService.js";
  *                               (myStatus = the signed-in student's relation to the session.
  *                                Moderation (docs/session-management.md): approved sessions are listed to everyone; pending,
  *                                rejected and removed ones only to their host; cancelled ones to the host and participants.)
- *   POST /sessions            body: the CreateSessionModal session → the created session (same shape as a list item).
+ *   POST /sessions            body: the CreateSessionModal session without its resources → the created session (same
+ *                               shape as a list item). The resources are then added one by one (below).
  *                               Instant sessions are published at once (status "approved"); scheduled ones are created
  *                               "pending" and only listed to others once an admin approves them.
  *   GET  /sessions/:id        → { id, type: "instant" | "scheduled", title, module, startsAt (ISO), durationMin, seats, joined (participants so far),
  *                                 mode: "online" | "onsite", meetingLink, location, host: { name },
  *                                 resources: [{ id, kind: "file" | "link", name, url }] }
  *                               (only returned to students who joined the session)
- *   POST /sessions/:id/resources (multipart, field "file") → { id, kind: "file", name, url }
- *                               (any student who joined the session may attach; 403 otherwise)
+ *   POST /sessions/:id/resources (multipart, field "file", or JSON { url, name }) → 201 { id, kind, name, url }
+ *                               (the host and any student who joined may attach; 403 otherwise)
+ *   GET  /sessions/:id/resources/:resourceId/file → the file. A file resource's url is this path: it needs the token,
+ *                               so it is fetched and saved (downloadResource), not used as a plain link.
  *   PATCH  /sessions/:id      body: POST /sessions fields except type and resources → the updated session (list item shape)
  *                               (host only, upcoming or running sessions. startsAt can't change once the session started,
  *                                seats can't drop below `joined`. Editing the title, description, module, level, time or
@@ -64,22 +68,46 @@ export async function listSessions() {
   return call("/sessions");
 }
 
-/** Publishes a session from CreateSessionModal. Returns it as a list item (myStatus "host"). */
+/**
+ * Publishes a session from CreateSessionModal, then adds its resources. Returns it as a list item (myStatus "host").
+ * The session exists once the first call succeeds, so a resource that fails is not thrown (retrying the form would
+ * create the session twice): it is reported in `resourceErrors` (one sentence each) for the page to show.
+ */
 export async function createSession(session) {
   if (isDemo()) return demoCreate(session);
-  // TODO: send resources as multipart once the backend defines the upload format.
-  return call("/sessions", { method: "POST", body: { ...session, resources: undefined } });
+  const { resources = [], ...fields } = session;
+  const created = await call("/sessions", { method: "POST", body: fields });
+  const resourceErrors = [];
+  for (const r of resources) {
+    try {
+      await addResource(created.id, r);
+    } catch (err) {
+      resourceErrors.push(`“${r.name}” wasn’t added: ${err?.message || "upload failed."}`);
+    }
+  }
+  return { ...created, resourceErrors };
+}
+
+/** One resource of the create form ({ kind: "file", file } or { kind: "link", name, url }) → the stored resource. */
+function addResource(id, { kind, name, url, file }) {
+  const path = `/sessions/${sid(id)}/resources`;
+  if (kind === "link") return call(path, { method: "POST", body: { url, name } });
+  const body = new FormData();
+  body.append("file", file);
+  return call(path, { method: "POST", body });
 }
 
 /**
  * Keeps the sessions matching every active filter. Empty values mean "All".
- * `query` matches the title, description, module and host name (case-insensitive).
+ * `query` finds sessions by name: partial, accent-insensitive and typo-tolerant (see calculateRelevanceScore),
+ * best match first. It also matches the description, module and host name as plain text (case-insensitive).
  */
 export function filterSessions(list, { query = "", module = "", level = "", mode = "", visibility = "", state = "", availableOnly = false } = {}, now = Date.now()) {
   const q = query.trim().toLowerCase();
-  return list.filter(
+  const nameScore = new Map(list.map((s) => [s, q ? calculateRelevanceScore(s.title, query) : 0]));
+  const matches = list.filter(
     (s) =>
-      (!q || [s.title, s.description, s.module, s.host?.name].some((t) => t?.toLowerCase().includes(q))) &&
+      (!q || nameScore.get(s) > 0 || [s.description, s.module, s.host?.name].some((t) => t?.toLowerCase().includes(q))) &&
       (!module || s.module === module) &&
       (!level || s.level === level) &&
       (!mode || s.mode === mode) &&
@@ -87,6 +115,8 @@ export function filterSessions(list, { query = "", module = "", level = "", mode
       (!state || sessionState(s, now) === state) &&
       (!availableOnly || s.seats - s.joined > 0)
   );
+  // With a query, the best name matches come first; the others keep their order (the sort is stable).
+  return q ? matches.sort((a, b) => nameScore.get(b) - nameScore.get(a)) : matches;
 }
 
 /**
@@ -187,15 +217,29 @@ export async function deleteResource(id, resourceId) {
   await call(`/sessions/${sid(id)}/resources/${sid(resourceId)}`, { method: "DELETE" });
 }
 
-export const MAX_UPLOAD_MB = 20;
+export const MAX_UPLOAD_MB = 10;
 
 /** Attach a file to a session the student joined. Returns the new resource. */
 export async function uploadResource(id, file) {
   if (file.size > MAX_UPLOAD_MB * 1024 * 1024) throw new Error(`“${file.name}” is larger than ${MAX_UPLOAD_MB} MB.`);
   if (isDemo()) return { id: `up-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, kind: "file", name: file.name, url: URL.createObjectURL(file) };
-  const body = new FormData();
-  body.append("file", file);
-  return call(`/sessions/${sid(id)}/resources`, { method: "POST", body });
+  return addResource(id, { kind: "file", file });
+}
+
+/** True for a stored file, which only downloadResource can open (links and demo files are ordinary URLs). */
+export const isProtectedFile = (r) => r.kind === "file" && Boolean(r.url?.startsWith("/"));
+
+/** Fetches a stored file with the session token and saves it under its name. */
+export async function downloadResource(r) {
+  const blob = await call(r.url, { responseType: "blob" });
+  const href = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = r.name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 10_000);
 }
 
 export async function joinSession(id) {

@@ -5,6 +5,7 @@ import Icon from "../../Components/uiC/Icon.jsx";
 import Input from "../../Components/uiC/Input.jsx";
 import GoogleAuthButton from "../../Components/sharedC/GoogleAuthButton.jsx";
 import { DEMO_ACCOUNT, DEMO_ADMIN, MATRICULE_PATTERN, demoAccountOverrides, signIn, signInWithGoogle } from "../../services/authService.js";
+import { isApiConfigured } from "../../services/apiClient.js";
 
 function validate({ matricule, password }) {
   const errors = {};
@@ -88,7 +89,7 @@ export default function Login({ open, onClose, onSuccess, onCreateAccount, onFor
     }
   };
 
-  // Demo mode only (the buttons render only when DEMO_ACCOUNT exists): one click signs in with a demo account.
+  // Demo mode without a backend only (the buttons render only then): one click signs in with a demo account.
   const demoSignIn = async ({ matricule, password }) => {
     setLoading(true);
     setFormError("");
@@ -222,7 +223,7 @@ export default function Login({ open, onClose, onSuccess, onCreateAccount, onFor
         </div>
         <GoogleAuthButton onCredential={onGoogle} onError={(err) => setFormError(err.message)} disabled={loading} />
 
-        {DEMO_ACCOUNT && (
+        {DEMO_ACCOUNT && !isApiConfigured() && (
           <div className="flex flex-col gap-2 rounded-[10px] bg-accent-soft px-3 py-2.5 text-center text-[13px] leading-[18px] text-accent-ink">
             <p>
               Demo (no backend yet): <b>{DEMO_ACCOUNT.matricule}</b> / <b>{DEMO_ACCOUNT.password}</b>

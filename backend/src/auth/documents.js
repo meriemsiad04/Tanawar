@@ -19,7 +19,8 @@ export const uploadDocument = multer({
 
 const startsWith = (buffer, bytes, offset = 0) => buffer.subarray(offset, offset + bytes.length).equals(Buffer.from(bytes));
 
-function detectType(buffer) {
+/** The real type of an uploaded file, from its first bytes. null = not one we accept. */
+export function detectType(buffer) {
   if (startsWith(buffer, [0xff, 0xd8, 0xff])) return { mimeType: "image/jpeg", ext: "jpg" };
   if (startsWith(buffer, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return { mimeType: "image/png", ext: "png" };
   if (startsWith(buffer, "RIFF") && startsWith(buffer, "WEBP", 8)) return { mimeType: "image/webp", ext: "webp" };

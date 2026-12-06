@@ -78,11 +78,11 @@ export default function StudyAnalytics({ version, onOpenRoom }) {
 
       {!a && loading ? (
         <div role="status" aria-label="Loading analytics" className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <span className="h-[300px] animate-pulse rounded-[20px] bg-surface-2 lg:col-span-2" />
-          {Array.from({ length: 4 }, (_, i) => <span key={i} className="h-[300px] animate-pulse rounded-[20px] bg-surface-2" />)}
+          <span className="h-[300px] animate-pulse rounded-md bg-surface-2 lg:col-span-2" />
+          {Array.from({ length: 4 }, (_, i) => <span key={i} className="h-[300px] animate-pulse rounded-md bg-surface-2" />)}
         </div>
       ) : result.error && !loading ? (
-        <div role="alert" className="flex flex-col items-center gap-3 rounded-[20px] border border-line bg-surface px-5 py-14 text-center text-sm text-fg-2">
+        <div role="alert" className="flex flex-col items-center gap-3 rounded-md border border-line bg-surface px-5 py-14 text-center text-sm text-fg-2">
           <Icon name="warning" size="lg" className="text-warn" />
           <p>{adminErrorText(result.error, "We couldn't load the analytics.")}</p>
           <Button size="s" variant="outline" onClick={() => setTick((t) => t + 1)}>Try again</Button>
@@ -102,7 +102,7 @@ export default function StudyAnalytics({ version, onOpenRoom }) {
 
 function Panel({ title, subtitle, action, className = "", children }) {
   return (
-    <section className={`flex min-w-0 flex-col gap-4 rounded-[20px] border border-line bg-surface p-[22px] ${className}`}>
+    <section className={`flex min-w-0 flex-col gap-4 rounded-md border border-line bg-surface p-[22px] ${className}`}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 flex-col gap-0.5">
           <h2 className="text-lg font-extrabold leading-6 text-fg">{title}</h2>
@@ -283,7 +283,7 @@ function TopRoomsPanel({ a, onOpenRoom }) {
               <button
                 type="button"
                 onClick={() => onOpenRoom(r.id)}
-                className="group flex w-full cursor-pointer flex-col gap-1.5 rounded-xl p-2 text-left transition-colors hover:bg-surface-2/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                className="group flex w-full cursor-pointer flex-col gap-1.5 rounded p-2 text-left transition-colors hover:bg-surface-2/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
                 <span className="flex items-center gap-2 text-sm">
                   <span className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-extrabold tabular-nums ${i === 0 ? "bg-highlight text-[#2a2000]" : "bg-surface-2 text-fg-2"}`}>{i + 1}</span>
