@@ -18,7 +18,8 @@ import { DEMO_REGISTRY } from "./demoRegistry.js";
  *   GET  /admin/registrations/:id          → RegistrationSummary + { reviewedAt, reviewedBy, rejectionReason, document: { name, mimeType, size } }
  *   GET  /admin/registrations/:id/document → the file bytes (Content-Type = mimeType). Never a public URL.
  *   POST /admin/registrations/:id/approve  → updated registration
- *   POST /admin/registrations/:id/reject   { reason } → updated registration
+ *   POST /admin/registrations/:id/reject   { reason } → updated registration + emailStatus
+ *        emailStatus: "sent" | "queued" | "failed" | "not_configured" (the server e-mails the student the reason)
  *        both: 409 ALREADY_REVIEWED if another admin decided first
  */
 
@@ -66,9 +67,11 @@ export const REJECTION_REASON_MIN = 10;
 /** Quick reasons in the admin review panel. The admin can edit the text before sending. */
 export const REJECTION_PRESETS = [
   "The document is blurry or unreadable. Please upload a clearer photo or scan.",
-  "The matricule you entered doesn't match the one on your document.",
+  "Part of the document is cut off or missing. Please upload the complete document.",
   "The certificate of enrollment isn't for the current academic year.",
+  "The matricule you entered doesn't match the one on your document.",
   "The name on the document doesn't match the name you entered.",
+  "This isn't a UMBB student card or certificate of enrollment.",
 ];
 
 const token = () => getSession()?.token;

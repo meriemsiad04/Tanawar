@@ -1,7 +1,9 @@
 # Student registration & verification
 
 How TANAWAR signs students up, checks that they really are UMBB students, and keeps unverified accounts out.
-The **frontend is implemented**. The **backend does not exist yet**: this document is the contract it must implement.
+The frontend and the backend (`backend/`) are implemented; this document is the contract between them. The list
+endpoint `GET /admin/registrations` and the detail `GET /admin/registrations/:id` were not built: the Students page
+uses `/admin/students` instead (docs/student-management.md).
 The frontend calls it through `src/services/apiClient.js` once `VITE_API_URL` is set.
 
 ## Flow
@@ -29,7 +31,7 @@ The frontend calls it through `src/services/apiClient.js` once `VITE_API_URL` is
 | Google button (Google Identity Services) | `src/Components/sharedC/GoogleAuthButton.jsx` |
 | Verification fields (shared by sign-up and resubmission) | `src/Components/sharedC/VerificationFields.jsx`, `DocumentDropzone.jsx` |
 | Pending / rejected status screen + resubmission | `src/pages/Student/VerificationStatusP.jsx` |
-| Admin review queue (list, document preview, approve / reject) | `src/pages/admin/RegistrationsP.jsx` |
+| Admin review (Students page tabs, document preview, verify / reject) | `src/pages/admin/UserManagementP.jsx`, `src/pages/admin/students/VerificationReviewDialog.jsx` |
 | Status badge | `src/Components/sharedC/VerificationStatusBadge.jsx` |
 | Auth calls, `isVerified`, session sync | `src/services/authService.js` |
 | Verification + admin calls, document rules, validation | `src/services/verificationService.js` |
@@ -77,7 +79,7 @@ for a student whose status isn't `approved`. Enforce this in one middleware, not
 | `GET /admin/registrations/:id` | | item + `{ reviewedAt, reviewedBy, rejectionReason, document: { name, mimeType, size } }` |
 | `GET /admin/registrations/:id/document` | | the file bytes, `Content-Type` = stored MIME type, `Content-Disposition: inline`, `Cache-Control: no-store`, `X-Content-Type-Options: nosniff` |
 | `POST /admin/registrations/:id/approve` | | updated registration |
-| `POST /admin/registrations/:id/reject` | `{ reason }` (≥ 10 chars, ≤ 500) | updated registration |
+| `POST /admin/registrations/:id/reject` | `{ reason }` (reason ≥ 10 chars, ≤ 500) | updated registration + `emailStatus` (`sent`\|`queued`\|`failed`\|`not_configured`) |
 
 Approve / reject on a registration that is no longer `pending` → `409 ALREADY_REVIEWED` (two admins at once).
 `q` matches full name, matricule or email. Add pagination (`page`, `pageSize`) when the queue grows; the UI reads `total`.
@@ -129,8 +131,9 @@ verification_submissions (                                          -- one row p
 - Admin endpoints: role check in middleware; record `reviewed_by` on every decision.
 
 **Notifying the student**
-- On reject: email the student with the reason and a link to sign in and resubmit. The status screen also shows the reason.
-- On approve: email "your account is active". (No email service exists yet.)
+- On reject: email the student with the reason and a link to sign in and resubmit (`backend/src/admin/rejectionEmail.js`).
+  The status screen also shows the reason. Real delivery needs `SMTP_URL` in `backend/.env`.
+- On approve: email "your account is active". (Not implemented yet.)
 
 ## Dev demo (no backend)
 
@@ -149,7 +152,7 @@ Reset the demo: delete the `tanawar.demoRegistry` key in localStorage.
 
 - **AdminSidebar / AdminLayout**: `src/layouts/AdminLayout.jsx` is a temporary minimal shell. Add a "Registrations" entry
   (with a pending-count badge, e.g. from `listRegistrations({ status: "pending" }).total`) pointing to `/admin/registrations`.
-- **Routing**: `App.jsx` sends every `/admin*` path to the queue for now. When react-router lands, mount `RegistrationsP`
+- **Routing**: when react-router lands, mount `UserManagementP`
   under `AdminRoute` (`src/routes/AdminRoute.jsx`) and `VerificationStatusP` under `ProtectedRoute`.
 - **User management** (`UserManagementP.jsx`): revoke access (set back to `pending` / suspend) uses the same status field.
   The student's next request gets the 403 and the UI follows automatically.

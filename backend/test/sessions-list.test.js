@@ -153,8 +153,16 @@ test("sessions API: list", { skip: !url && "set TEST_DATABASE_URL to run" }, asy
     assert.equal((await call("/sessions/join-requests", { token: host })).status, 200); // still the requests list, not a session id
   });
 
-  await t.test("soonest first", async () => {
-    const starts = (await list(sara)).map((s) => new Date(s.startsAt).getTime());
-    assert.deepEqual(starts, [...starts].sort((a, b) => a - b));
+  await t.test("upcoming soonest first, then ended ones latest first", async () => {
+    const now = Date.now();
+    const rows = (await list(sara)).map((s) => {
+      const start = new Date(s.startsAt).getTime();
+      return { start, ended: start + s.durationMin * 60_000 <= now };
+    });
+    const upcoming = rows.filter((r) => !r.ended).map((r) => r.start);
+    const ended = rows.filter((r) => r.ended).map((r) => r.start);
+    assert.deepEqual(rows.map((r) => r.start), [...upcoming, ...ended]);
+    assert.deepEqual(upcoming, [...upcoming].sort((a, b) => a - b));
+    assert.deepEqual(ended, [...ended].sort((a, b) => b - a));
   });
 });

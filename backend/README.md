@@ -45,6 +45,14 @@ Delete `.env.local` to go back to the in-browser demo.
 | `GET /api/students/me/attendance?from=YYYY-MM-DD` | sessions you attended per day (profile heatmap) → `[{ date, count, minutes, sessions: [{ id, title }] }]` |
 | `GET /api/admin/overview?days=7\|30\|90` | admin only: the dashboard statistics, charts, pending work and recent activity (`docs/admin-dashboard.md`) |
 | `GET /api/admin/counts` | admin only: pending registrations and session approvals (navbar badges) |
+| `GET /api/students/me/verification` · `POST` | your verification status · resubmit after a rejection (multipart, as sign-up) |
+| `DELETE /api/students/me` | delete your account (`{ currentPassword, confirm: "DELETE" }`); the matricule and email become free |
+| `POST /api/admin/students/:id/suspend` · `ban` · `reinstate` | admins: block or unblock a student (`{ reason }`) |
+| `POST /api/admin/students` | admins: add a verified student (`{ fullName, matricule, email }`) → `{ id, password }`, shown once |
+| `DELETE /api/admin/students/:id` | admins: delete a student's account (not while suspended or banned) |
+| `GET /api/admin/students` · `/:id` | admin only: student directory with the verification tabs, and one profile (`docs/student-management.md`) |
+| `GET /api/admin/registrations/:id/document` | admin only: the submitted file (every access is logged) |
+| `POST /api/admin/registrations/:id/approve` · `/reject` | admin only: `{ reason }`; a rejection e-mails the student |
 | `GET /api/admin/notifications` | admin only: newest verification submissions and new sessions (the admin bell) |
 
 ## Sessions
@@ -139,8 +147,8 @@ TEST_DATABASE_URL=postgres://tanawar_app:PASSWORD@localhost:5432/tanawar_test np
 
 ## Not done yet
 
-Password and email change, password reset, device list, verification resubmission,
-admin registration review, re-encoding uploaded images (to strip EXIF/GPS data).
+Password and email change, password reset, device list, account deactivation,
+re-encoding uploaded images (to strip EXIF/GPS data).
 Before deploying behind a proxy, set Express `trust proxy` so rate limits see real client IPs.
 
 ### Completed sessions and attendance (profile heatmap)
