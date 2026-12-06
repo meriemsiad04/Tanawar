@@ -213,13 +213,13 @@ function Room({ s: loaded }) {
   const when = new Date(s.startsAt).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
   return (
-    <>
-      <a href="/app" className="text-sm font-bold text-primary-text hover:underline">‹ Back to dashboard</a>
+    <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5">
+      <a href="/app" className="w-fit text-sm font-bold text-primary-text hover:underline">‹ Back to dashboard</a>
       {actions.notice && <p role="status" className="text-[13px] font-bold text-fg">{actions.notice}</p>}
       {actions.error && <p role="alert" className="text-[13px] font-bold text-live">{actions.error}</p>}
       <section className="flex flex-col gap-5 rounded-[22px] border border-line bg-surface p-6">
-        <div className="flex items-center justify-between gap-3">
-         <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
           <Avatar initials={initialsOf(s.host?.name)} src={s.host?.avatarUrl} size={44} className="bg-accent" />
           <div className="flex flex-col">
             <span className="text-xs font-extrabold uppercase leading-4 tracking-[0.14em] text-fg-3">Hosted by</span>
@@ -228,7 +228,7 @@ function Room({ s: loaded }) {
               {s.host?.verified && <Icon name="verified" size="sm" label="Verified" className="!size-4 text-primary" />}
             </span>
           </div>
-         </div>
+          </div>
           {s.seats > 0 && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1.5 text-[13px] font-bold text-fg">
               <Icon name="users" size="sm" className="text-primary-text" />
@@ -244,7 +244,7 @@ function Room({ s: loaded }) {
         <div className="flex flex-col gap-1.5">
           <h1 className="font-serif text-[28px] font-bold leading-9 text-fg">{s.title}</h1>
           <p className="text-[15px] leading-[23px] text-fg-2">
-            {when} · {s.durationMin} min · {online ? "Online" : s.location}
+            {when} · {s.durationMin} min{online ? " · Online" : ""}
           </p>
         </div>
 
@@ -275,7 +275,7 @@ function Room({ s: loaded }) {
         )}
         {canManage(s) && (
           <div className="border-t border-line pt-4">
-            <OwnerActions session={s} busy={actions.busyId === s.id} onEdit={actions.askEdit} onDelete={actions.askDelete} />
+            <OwnerActions inline session={s} busy={actions.busyId === s.id} onEdit={actions.askEdit} onDelete={actions.askDelete} />
           </div>
         )}
       </section>
@@ -292,7 +292,7 @@ function Room({ s: loaded }) {
       )}
       <Resources sessionId={s.id} items={s.resources} isHost={s.myStatus === "host"} />
       <OwnerSessionDialogs {...actions.owner} />
-    </>
+    </div>
   );
 }
 
