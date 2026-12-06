@@ -1,0 +1,39 @@
+NOTES FROM SOHEIB - Task C (admin: operators, change log, platform settings, sign-ins)
+Checked on 2026-12-06 against a running server. All backend tests pass (87/87).
+These are things that are NOT working yet. They were left on purpose for now.
+
+1. Settings that save but do nothing (Admin > Settings)
+   - Allow Google sign-up, Accepted proof of enrollment, Maximum document size,
+     Verification attempts: sign-up never reads them (document size is fixed at 5 MB
+     in backend/src/auth/documents.js).
+   - Enable Study With Me, Rooms a student can open per day: there is no Study With Me
+     backend yet, so they have nothing to control.
+   - Maximum file size (resources): only works below 10 MB. Uploads are also capped at
+     10 MB in backend/src/sessions/resources.js, so anything above 10 does nothing.
+
+2. Missing frontend pages
+   - Operator invitation page (/operator-invite): invites can be sent and the API accepts
+     them, but the link in the e-mail opens nothing yet.
+   - Sign-ins list + force sign-out (/admin/logins): the API works, there is no page.
+   - Maintenance mode and closed registrations have no special screen; the frontend
+     doesn't read /platform/status yet.
+
+3. Still to do for Task C
+   - My side (small): build the invitation-accept page and the admin sign-ins page.
+   - Team side: the student profile/settings/account backend is done but NOT merged:
+       * branch "profile": GET /students/me/profile, viewing other profiles, ratings,
+         student settings (/students/me/settings)
+       * branch "Backend/account": change e-mail/password, devices list + sign-out,
+         export data, deactivate account
+     The frontend already calls these, so the student Settings page, change password,
+     devices and parts of the Profile page don't work on integration until they're merged.
+     When merging: both branches (and integration) define DELETE /students/me, and both add
+     friends/modules/suggestions routes - pick one. Then rerun the backend tests.
+   - Branch "study-with-me" has the study rooms backend; merging it gives the two
+     Study With Me settings something to control.
+
+Fix idea: make backend/src/auth/ and backend/src/sessions/resources.js read the setting
+instead of the fixed value (those files belong to other people, ask them first), and mark
+the two Study With Me settings as "not applied yet" on the settings page.
+
+More detail: docs/system-admin.md, section "Not working yet".

@@ -12,6 +12,7 @@ import { attendanceRouter } from "./sessions/attendance.js";
 import { joinRequestsRouter, sessionsRouter } from "./sessions/routes.js";
 import { accountRouter } from "./students/account.js";
 import { profileRouter } from "./students/profile.js";
+import { systemRouter } from "./system/index.js";
 import { verificationRouter } from "./students/verification.js";
 
 export const app = express();
@@ -27,6 +28,8 @@ api.use((req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
 });
+// Platform settings, operator roles on every /admin route, change log, operators (src/system/index.js). Keep it first.
+api.use(systemRouter);
 api.use("/auth", authRouter);
 api.use("/sessions", sessionsRouter);
 api.use("/admin/sessions", adminSessionsRouter);
