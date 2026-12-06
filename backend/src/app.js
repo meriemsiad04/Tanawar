@@ -8,6 +8,7 @@ import { HttpError, errorHandler } from "./http.js";
 import { adminSessionsRouter } from "./sessions/admin.js";
 import { attendanceRouter } from "./sessions/attendance.js";
 import { joinRequestsRouter, sessionsRouter } from "./sessions/routes.js";
+import { notificationsRouter } from "./students/notifications.js";
 import { profileRouter } from "./students/profile.js";
 
 export const app = express();
@@ -28,6 +29,7 @@ api.use("/sessions", sessionsRouter);
 api.use("/admin/sessions", adminSessionsRouter);
 api.use("/admin", adminOverviewRouter);
 api.use("/join-requests", joinRequestsRouter);
+api.use("/notifications", notificationsRouter);
 api.use("/students", attendanceRouter);
 api.use("/students", profileRouter);
 app.use("/api", api);
