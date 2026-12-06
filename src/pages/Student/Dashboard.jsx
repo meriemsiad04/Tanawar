@@ -1,68 +1,33 @@
 import { useState } from "react";
 import Button from "../../Components/uiC/Button.jsx";
 import Icon from "../../Components/uiC/Icon.jsx";
-import KpiCard from "../../Components/sharedC/KpiCard.jsx";
 import UpcomingRow from "../../Components/sharedC/UpcomingRow.jsx";
 import JoinRequestCard from "../../Components/sharedC/JoinRequestCard.jsx";
 import RecommendedSessionCard from "../../Components/sharedC/RecommendedSessionCard.jsx";
 import SessionStatusBadge from "../../Components/sharedC/SessionStatusBadge.jsx";
 import CreateSessionModal from "../../Components/sharedC/CreateSessionModal.jsx";
+import LeaveSessionDialog from "../../Components/sharedC/LeaveSessionDialog.jsx";
 import OwnerActions from "../../Components/sharedC/OwnerActions.jsx";
 import OwnerSessionDialogs from "../../Components/sharedC/OwnerSessionDialogs.jsx";
 import ModuleCard from "../../Components/sharedC/ModuleCard.jsx";
 import SuggestedStudentCard from "../../Components/sharedC/SuggestedStudentCard.jsx";
 import StudyWithMePanel from "../../Components/sharedC/StudyWithMePanel.jsx";
-import { classroomPath, joinSession, leaveSession } from "../../services/sessionsService.js";
+import {
+  answerJoinRequest,
+  canManage,
+  classroomPath,
+  createSession,
+  listJoinRequests,
+  listSessions,
+  publicationOf,
+  recommendSessions,
+  sessionPlace,
+  sessionState,
+} from "../../services/sessionsService.js";
 import { useAsync } from "../../hooks/useAsync.js";
+import { useLiveQuery } from "../../hooks/useLiveQuery.js";
+import { useSessionActions } from "../../hooks/useSessionActions.js";
 import { getModules, getSuggestedStudents, sendFriendRequest } from "../../services/studentsService.js";
-
-// Placeholder data (Figma v1.1) until the sessions/bookings API is wired.
-
-
-const INITIAL_UPCOMING = [
-  { id: "live-sql", day: "TODAY", time: "12:30", today: true, title: "Jointures SQL et normalisation", meta: "Bases de données · Online", status: "Live now", statusTone: "live", actionLabel: "Enter classroom", actionVariant: "primary", onAction: () => window.location.assign(classroomPath("live-sql")) },
-  { id: 2, day: "THU", time: "10:00", title: "Analyse 2 – Séries entières", meta: "Analyse · Bloc 5, Salle 12", status: "Joined", statusTone: "joined", actionLabel: "Leave" },
-  { id: 3, day: "SAT", time: "14:00", title: "Réseaux – Modèle OSI en 1 heure", meta: "Réseaux · Online", status: "Request pending", statusTone: "warn", actionLabel: "Cancel request" },
-];
-
-// Placeholder join requests, seeded when a private session is opened until the bookings API exists.
-const DEMO_REQUESTERS = [
-  { initials: "SB", name: "Sara Benali", level: "L2", avatarClassName: "bg-primary" },
-  { initials: "AK", name: "Amine Kaci", level: "L3", avatarClassName: "bg-accent" },
-];
-
-const RECOMMENDED = [
-  { id: 1, module: "Systèmes d’exploitation · L3", status: "Scheduled", statusTone: "clay", reason: "Matches your module", title: "Ordonnancement des processus : exercices type examen", host: { initials: "LO", name: "Lina Ouali", rating: "4.8", className: "bg-accent" }, when: "Tomorrow · 16:00 · 90 min", where: "Bloc 2, Salle 7", booked: 6, capacity: 15, access: "Public" },
-  { id: 2, module: "Génie logiciel · L3", status: "Scheduled", statusTone: "clay", reason: "Same field and level", title: "Diagrammes UML : cas d’utilisation et séquence", host: { initials: "RS", name: "Rania Saadi", rating: "4.9", className: "bg-primary" }, when: "Thu · 18:00 · 60 min", where: "Online classroom", whereIcon: "video", booked: 8, capacity: 10, access: "Private" },
-  { id: 3, module: "Analyse 2 · L2", status: "Full", statusTone: "neutral", reason: "Module you need help with", title: "Intégrales généralisées : méthode et exercices types", host: { initials: "AK", name: "Amina Khelifi", rating: "4.8", className: "bg-warn" }, when: "Tomorrow · 10:00 · 120 min", where: "Amphi B", booked: 20, capacity: 20, access: "Public" },
-];
-
-// Placeholder: two sessions "created by" the user, to preview the "Your sessions" column until the sessions API exists.
-// Remove (start from []) once real data is wired.
-const inDays = (days, hour, minute = 0) => {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  d.setHours(hour, minute, 0, 0);
-  return d.toISOString();
-};
-const initialMine = () => [
-  {
-    id: "mine-1", type: "scheduled", title: "Révision SQL : jointures et sous-requêtes", module: "Bases de données", level: "L3",
-    startsAt: inDays(1, 14), mode: "online", meetingLink: "https://meet.google.com/", location: null, seats: 12, visibility: "public",
-    createdAt: Date.now() - 3600_000, description: "Jointures et sous-requêtes avant l’examen.",
-  },
-  {
-    id: "mine-2", type: "scheduled", title: "Exercices UML : diagrammes de séquence", module: "Génie logiciel", level: "L3",
-    startsAt: inDays(3, 10, 30), mode: "onsite", meetingLink: null, location: "Bloc 5, Salle 12", seats: 20, visibility: "private",
-    createdAt: Date.now() - 2 * 3600_000, description: "Exercices corrigés sur les diagrammes de séquence.",
-  },
-];
-
-// Placeholder: pending join requests for the private test session above. Remove (start from []) once real data is wired.
-const INITIAL_REQUESTS = [
-  { id: "req-1", sessionId: "mine-2", session: "Exercices UML : diagrammes de séquence", initials: "SB", name: "Sara Benali", level: "L2", avatarClassName: "bg-primary" },
-  { id: "req-2", sessionId: "mine-2", session: "Exercices UML : diagrammes de séquence", initials: "AK", name: "Amine Kaci", level: "L3", avatarClassName: "bg-accent" },
-];
 
 function greeting(date = new Date()) {
   const h = date.getHours();
@@ -183,22 +148,50 @@ function ModulesAndStudents() {
 }
 
 const MY_SESSIONS_SHOWN = 4;
+const UPCOMING_SHOWN = 5;
+const RECOMMENDED_SHOWN = 3;
+const REFRESH_MS = 60_000;
+
 const hhmm = (d) => d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+const isToday = (iso) => new Date(iso).toDateString() === new Date().toDateString();
 const whenLabel = (iso) => {
   const d = new Date(iso);
-  const today = d.toDateString() === new Date().toDateString();
-  return `${today ? "Today" : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })} · ${hhmm(d)}`;
+  return `${isToday(iso) ? "Today" : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })} · ${hhmm(d)}`;
 };
+const endOf = (s) => new Date(new Date(s.startsAt).getTime() + (s.durationMin || 60) * 60000);
+const placeOf = (s) => (s.mode === "online" ? "Online" : s.location);
+const initialsOf = (n = "") => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+const enterClassroom = ({ id }) => window.location.assign(classroomPath(id));
+
+// Join requests and modules are extras: the page still works if one of them can't be loaded.
+async function loadDashboardSessions() {
+  const [sessions, requests, modules] = await Promise.all([
+    listSessions(),
+    listJoinRequests().catch(() => null),
+    getModules().catch(() => []),
+  ]);
+  return { sessions, requests, modules };
+}
+
+/** Where a hosted session stands, for its badge. */
+function hostedBadge(s) {
+  const publication = publicationOf(s);
+  if (publication === "pending") return ["warn", "Awaiting approval"];
+  if (publication === "rejected") return ["neutral", "Not approved"];
+  if (publication !== "published") return ["neutral", "Cancelled"];
+  const state = sessionState(s);
+  if (state === "live") return ["live", "Live now"];
+  return state === "scheduled" ? ["clay", "Scheduled"] : ["neutral", "Ended"];
+}
 
 /**
- * Right column, under "Create session": the sessions this user created.
- * Order: the one running now, then scheduled ones (soonest first), then ended ones (latest first).
+ * Right column, under "Create session": the sessions this user hosts.
+ * Order: running now, then upcoming (soonest first), then ended ones (latest first).
  */
-function MySessionsPanel({ sessions, running, onEnd, onEdit, onDelete }) {
-  const runningId = running?.id;
-  const rank = (s) => (s.id === runningId ? 0 : s.type === "scheduled" ? 1 : 2);
-  const sorted = [...sessions].sort((a, b) =>
-    rank(a) - rank(b) || (rank(a) === 1 ? new Date(a.startsAt) - new Date(b.startsAt) : b.createdAt - a.createdAt)
+function MySessionsPanel({ sessions, onEdit, onDelete }) {
+  const rank = (s) => ({ live: 0, scheduled: 1, ended: 2 })[sessionState(s)];
+  const sorted = [...sessions].sort(
+    (a, b) => rank(a) - rank(b) || (rank(a) === 2 ? new Date(b.startsAt) - new Date(a.startsAt) : new Date(a.startsAt) - new Date(b.startsAt))
   );
 
   return (
@@ -206,18 +199,14 @@ function MySessionsPanel({ sessions, running, onEnd, onEdit, onDelete }) {
       {sorted.length ? (
         <ul className="flex flex-col">
           {sorted.slice(0, MY_SESSIONS_SHOWN).map((s) => {
-            const live = s.id === runningId;
+            const [tone, label] = hostedBadge(s);
+            const published = publicationOf(s) === "published";
+            const live = published && sessionState(s) === "live";
             const online = s.mode === "online";
             return (
               <li key={s.id} className="flex flex-col gap-2 border-b border-line py-3 last:border-b-0 last:pb-0">
                 <div className="flex items-center justify-between gap-2">
-                  {live ? (
-                    <SessionStatusBadge tone="live">Live now</SessionStatusBadge>
-                  ) : s.type === "scheduled" ? (
-                    <SessionStatusBadge tone="clay">Scheduled</SessionStatusBadge>
-                  ) : (
-                    <SessionStatusBadge tone="neutral">Ended</SessionStatusBadge>
-                  )}
+                  <SessionStatusBadge tone={tone}>{label}</SessionStatusBadge>
                   <span className="inline-flex items-center gap-1 text-xs font-bold text-fg-3">
                     <Icon name={s.visibility === "private" ? "lock" : "globe"} size="sm" className="!size-3.5" />
                     {s.visibility === "private" ? "Private" : "Public"}
@@ -226,40 +215,24 @@ function MySessionsPanel({ sessions, running, onEnd, onEdit, onDelete }) {
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <p className="line-clamp-2 text-sm font-bold leading-5 text-fg">{s.title}</p>
                   <p className="text-[13px] leading-[19px] text-fg-2">
-                    {whenLabel(s.startsAt)} · {online ? "Online" : s.location}
+                    {whenLabel(s.startsAt)} · {placeOf(s)}
                   </p>
                   {live && (
                     <p className="text-[13px] leading-[19px] text-fg-2">
                       {s.joined} / {s.seats} joined
                     </p>
                   )}
+                  {s.statusReason && publicationOf(s) === "rejected" && (
+                    <p className="text-[13px] leading-[19px] text-fg-2">Reason: {s.statusReason}</p>
+                  )}
                 </div>
                 {live && (
-                  <div className="flex flex-wrap gap-2">
-                    {online && (
-                      <a
-                        href={s.meetingLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex h-[38px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[10px] bg-primary px-3 text-sm font-bold text-white hover:opacity-90 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30"
-                      >
-                        <Icon name="video" size="sm" className="!size-4" /> Open
-                      </a>
-                    )}
-                    <Button size="s" variant="outline" onClick={onEnd} className={online ? "" : "flex-1"}>
-                      End
-                    </Button>
-                  </div>
+                  <Button size="s" onClick={() => enterClassroom(s)}>
+                    Enter classroom
+                  </Button>
                 )}
-                {(live || s.type === "scheduled") && (
-                  <OwnerActions
-                    // The owner's view of this session, in the shape the session dialogs use.
-                    session={{ ...s, durationMin: s.duration, myStatus: "host", joined: live ? running.joined : 0 }}
-                    onEdit={onEdit}
-                    onDelete={onDelete}
-                  />
-                )}
-                {!live && s.type === "scheduled" && online && s.meetingLink && (
+                {canManage(s) && <OwnerActions session={s} onEdit={onEdit} onDelete={onDelete} />}
+                {!live && published && online && s.meetingLink && sessionState(s) === "scheduled" && (
                   <a href={s.meetingLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[13px] font-bold text-primary-text hover:underline">
                     Meeting link <Icon name="external" size="sm" className="!size-3.5" />
                   </a>
@@ -275,147 +248,176 @@ function MySessionsPanel({ sessions, running, onEnd, onEdit, onDelete }) {
   );
 }
 
+/** The dark card: a published session running right now (the student's own or joined ones first). */
+function HappeningNow({ session: s, busy, onJoin }) {
+  const mine = s && (s.myStatus === "host" || s.myStatus === "joined");
+  const left = s ? Math.max(0, s.seats - s.joined) : 0;
+  return (
+    <section className="flex flex-col gap-3.5 rounded-[22px] bg-ink p-6 short:gap-3 short:p-5">
+      <div className="flex items-center justify-between">
+        <p className="flex items-center gap-2 text-xs font-extrabold uppercase leading-4 tracking-[0.14em] text-on-dark-2">
+          <Icon name="clock" size="sm" className="size-4" /> Happening now
+        </p>
+        {s && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-highlight/[.18] px-2.5 py-[5px] text-xs font-bold leading-4 text-highlight">
+            <Icon name={s.mode === "online" ? "video" : "pin"} size="sm" className="size-3.5" /> {s.mode === "online" ? "Online" : "On-site"}
+          </span>
+        )}
+      </div>
+      {s ? (
+        <>
+          <p className="text-[clamp(34px,2.92vw,42px)] font-extrabold leading-[1.1] tracking-[-0.01em] text-white">
+            {hhmm(new Date(s.startsAt))} – {hhmm(endOf(s))}
+          </p>
+          <div className="flex flex-col gap-0.5">
+            <p className="text-[17px] font-bold leading-6 text-white">{s.title}</p>
+            <p className="text-[13px] leading-[19px] text-on-dark-2">
+              {s.myStatus === "host" ? "Hosted by you" : `with ${s.host.name}`} · {s.module}
+              {s.mode === "onsite" ? ` · ${s.location}` : ""}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3.5">
+            {mine ? (
+              <Button variant="amber" size="m" onClick={() => enterClassroom(s)}>
+                Enter classroom <span aria-hidden="true">→</span>
+              </Button>
+            ) : s.myStatus === "pending" ? (
+              <Button variant="amber" size="m" disabled>
+                Request pending
+              </Button>
+            ) : (
+              <Button variant="amber" size="m" disabled={busy || left === 0} onClick={() => onJoin(s)}>
+                {left === 0 ? "Full" : s.visibility === "private" ? "Request to join" : "Join session"}
+              </Button>
+            )}
+            <span className="text-[13px] leading-[19px] text-on-dark-2">
+              {left} seat{left === 1 ? "" : "s"} left
+            </span>
+          </div>
+        </>
+      ) : (
+        <p className="text-[15px] leading-[23px] text-on-dark-2">No session is running right now.</p>
+      )}
+    </section>
+  );
+}
+
+/** One row of "Your upcoming sessions": a session the student hosts, joined or asked to join. */
+function upcomingRow(s, { enter, leave, cancelRequest, edit }) {
+  const live = publicationOf(s) === "published" && sessionState(s) === "live";
+  const [status, statusTone] =
+    publicationOf(s) === "pending"
+      ? ["Pending approval", "warn"]
+      : s.myStatus === "pending"
+        ? ["Request pending", "warn"]
+        : live
+          ? ["Live now", "live"]
+          : [s.myStatus === "host" ? "Hosting" : "Joined", "joined"];
+  const [actionLabel, onAction] =
+    s.myStatus === "pending"
+      ? ["Cancel request", () => cancelRequest(s)]
+      : live
+        ? ["Enter classroom", () => enter(s)]
+        : s.myStatus === "host"
+          ? ["Manage", () => edit(s)]
+          : ["Leave", () => leave(s)];
+  return {
+    day: isToday(s.startsAt) ? "TODAY" : new Date(s.startsAt).toLocaleDateString("en-GB", { weekday: "short" }).toUpperCase(),
+    time: hhmm(new Date(s.startsAt)),
+    today: isToday(s.startsAt),
+    title: s.title,
+    meta: `${s.module} · ${placeOf(s)}`,
+    status,
+    statusTone,
+    actionLabel,
+    actionVariant: live && s.myStatus !== "pending" ? "primary" : "outline",
+    onAction,
+  };
+}
+
+/** A recommended session in the shape RecommendedSessionCard expects. */
+function recommendationCard(s) {
+  const full = s.seats - s.joined <= 0;
+  const live = sessionState(s) === "live";
+  return {
+    id: s.id,
+    module: `${s.module} · ${s.level}`,
+    status: full ? "Full" : live ? "Live now" : "Scheduled",
+    statusTone: full ? "neutral" : live ? "live" : "clay",
+    reason: s.reasons[0] ?? "Open to join",
+    title: s.title,
+    host: { initials: initialsOf(s.host.name), name: s.host.name, rating: s.host.rating, className: "bg-primary" },
+    when: `${whenLabel(s.startsAt)} · ${s.durationMin} min`,
+    where: sessionPlace(s),
+    whereIcon: s.mode === "online" ? "video" : "pin",
+    booked: s.joined,
+    capacity: s.seats,
+    access: s.visibility === "private" ? "Private" : "Public",
+  };
+}
+
 export default function Dashboard({ user = { name: "Meriem" } }) {
-  const [requests, setRequests] = useState(INITIAL_REQUESTS);
-  const [running, setRunning] = useState(null); // the session this user is hosting right now
+  // Sessions, join requests and modules, kept fresh while the page is open.
+  const { status, data, refresh } = useLiveQuery(loadDashboardSessions, REFRESH_MS);
+  const actions = useSessionActions();
+  const { apply } = actions;
   const [createOpen, setCreateOpen] = useState(false);
   const [created, setCreated] = useState(null);
-  const [joined, setJoined] = useState({}); // recommended session id → true once joined (public sessions)
-  const [requested, setRequested] = useState({}); // recommended session id → true once a join request is sent (private sessions)
-  const [joinError, setJoinError] = useState("");
-  const [upcoming, setUpcoming] = useState(INITIAL_UPCOMING);
-  const [mine, setMine] = useState(initialMine); // sessions this user created (right column), until the sessions API exists
-  const join = async ({ id }) => {
-    setJoinError("");
+  const [answered, setAnswered] = useState([]); // join request ids answered on this page
+  const [requestError, setRequestError] = useState("");
+
+  const loaded = data?.sessions ?? [];
+  const sessions = apply(loaded);
+  const byStart = (a, b) => new Date(a.startsAt) - new Date(b.startsAt);
+  const current = sessions.filter((s) => sessionState(s) !== "ended" && ["published", "pending"].includes(publicationOf(s)));
+  const hosted = sessions.filter((s) => s.myStatus === "host");
+  const upcoming = current.filter((s) => s.myStatus !== "none").sort(byStart);
+  const live = current.filter((s) => publicationOf(s) === "published" && sessionState(s) === "live").sort(byStart);
+  const happening = live.find((s) => s.myStatus === "host" || s.myStatus === "joined") ?? live[0];
+  // Picked from what was loaded (so a card doesn't vanish when joined from here), shown with this page's changes.
+  const recommended = apply(
+    recommendSessions(
+      loaded.filter((s) => (s.myStatus === "none" || s.myStatus === "pending") && sessionState(s) !== "ended"),
+      { modules: (data?.modules ?? []).map((m) => m.name), level: user.level }
+    ).slice(0, RECOMMENDED_SHOWN)
+  );
+  const requests = (data?.requests ?? []).filter((r) => !answered.includes(r.id));
+  const todayCount = upcoming.filter((s) => isToday(s.startsAt)).length;
+  const find = ({ id }) => sessions.find((s) => s.id === id);
+
+  const answer = async (card, decision) => {
+    setRequestError("");
     try {
-      await joinSession(id);
-      setJoined((j) => ({ ...j, [id]: true }));
-    } catch {
-      setJoinError("Couldn’t join the session. Please try again.");
+      await answerJoinRequest(card, decision);
+      setAnswered((ids) => [...ids, card.id]);
+      refresh();
+    } catch (err) {
+      setRequestError(err?.message || `Couldn’t ${decision} the request. Please try again.`);
     }
   };
-  // TODO: call the join-request API once it exists; the host then approves or declines.
-  const requestJoin = ({ id }) => setRequested((r) => ({ ...r, [id]: true }));
-  const leave = async ({ id }) => {
-    setJoinError("");
-    try {
-      await leaveSession(id);
-      setJoined(({ ...j }) => (delete j[id], j));
-    } catch {
-      setJoinError("Couldn’t leave the session. Please try again.");
-    }
-  };
-  const dismiss = (req) => setRequests((rs) => rs.filter((r) => r.id !== req.id));
-  const approve = (req) => {
-    // TODO: call approve API
-    dismiss(req);
-    setRunning((s) => (s && s.id === req.sessionId ? { ...s, joined: Math.min(s.joined + 1, s.seats) } : s));
-  };
-  const deny = (req) => dismiss(req); // TODO: call deny API
-  const endSession = () => {
-    // TODO: call end-session API
-    setRunning(null);
-    setRequests([]);
-  };
-  // Sessions go live on the platform as soon as they are created (no admin approval for now).
-  const upcomingRow = (session) => {
-    const d = new Date(session.startsAt);
-    const isToday = d.toDateString() === new Date().toDateString();
-    return {
-      id: session.id,
-      startsAt: d.getTime(),
-      day: isToday ? "TODAY" : d.toLocaleDateString("en-GB", { weekday: "short" }).toUpperCase(),
-      time: d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
-      today: isToday,
-      title: session.title,
-      meta: `${session.module} · ${session.mode === "online" ? "Online" : session.location}`,
-      status: "Hosting",
-      statusTone: "joined",
-      actionLabel: "Manage",
-    };
-  };
-  const addUpcoming = (session) => setUpcoming((list) => [...list, upcomingRow(session)]);
 
-  // Edit / delete from "Your sessions". Like the rest of this placeholder data, only the page state changes.
-  // TODO: use updateSession / deleteSession once the dashboard reads the sessions API.
-  const [editing, setEditing] = useState(null);
-  const [deleting, setDeleting] = useState(null);
-  const saveEdit = (changes) => {
-    const next = { ...mine.find((s) => s.id === editing.id), ...changes };
-    setMine((list) => list.map((s) => (s.id === next.id ? next : s)));
-    setUpcoming((list) => list.map((row) => (row.id === next.id ? upcomingRow(next) : row)));
-    setRunning((s) => (s?.id === next.id ? { ...s, ...changes } : s));
-    setRequests((rs) => rs.map((r) => (r.sessionId === next.id ? { ...r, session: next.title } : r)));
-    setCreated(null);
-    setEditing(null);
-  };
-  const confirmDelete = () => {
-    const { id } = deleting;
-    setMine((list) => list.filter((s) => s.id !== id));
-    setUpcoming((list) => list.filter((row) => row.id !== id));
-    setRunning((s) => (s?.id === id ? null : s));
-    setRequests((rs) => rs.filter((r) => r.sessionId !== id));
-    setCreated(null);
-    setDeleting(null);
-  };
-  const openSession = (session) => {
-    const id = session.id ?? crypto.randomUUID();
-    setRunning({ ...session, id, joined: 0 });
-    // Only private sessions need host approval; public ones are joined instantly.
-    setRequests(
-      session.visibility === "private"
-        ? DEMO_REQUESTERS.map((r, i) => ({ ...r, id: `${id}-${i}`, sessionId: id, session: session.title }))
-        : []
-    );
+  // POST /sessions. A failure is thrown back to the form, which shows it and stays open.
+  const addCreated = async (session) => {
+    const item = await createSession(session);
+    setCreated(item);
+    setCreateOpen(false);
+    refresh();
   };
 
-  // The session being hosted right now is also one of the user's upcoming sessions.
-  const upcomingRows = running
-    ? [
-        {
-          id: running.id,
-          day: "TODAY",
-          time: new Date(running.startsAt).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }),
-          today: true,
-          title: running.title,
-          meta: `${running.module} · ${running.mode === "online" ? "Online" : running.location}`,
-          status: "Live now",
-          statusTone: "live",
-          actionLabel: running.mode === "online" ? "Enter classroom" : "End session",
-          actionVariant: "primary",
-          onAction: running.mode === "online" ? () => window.open(running.meetingLink, "_blank", "noopener") : endSession,
-        },
-        ...upcoming,
-      ]
-    : upcoming;
-  const todayCount = upcomingRows.filter((s) => s.today).length;
+  const rowActions = { enter: enterClassroom, leave: actions.askLeave, cancelRequest: actions.cancelRequest, edit: actions.askEdit };
+  const loadingText = status === "error" ? "Sessions aren’t available right now." : status === "loading" ? "Loading your sessions…" : "";
 
   return (
     <>
-      {createOpen && (
-        <CreateSessionModal
-          user={user}
-          onClose={() => setCreateOpen(false)}
-          onCreate={(session) => {
-            // TODO: POST the session to the API (resources as multipart) once the backend exists.
-            const mineSession = { ...session, id: crypto.randomUUID(), createdAt: Date.now() };
-            setMine((list) => [mineSession, ...list]);
-            setCreated(session);
-            if (session.type === "instant") openSession(mineSession);
-            else addUpcoming(mineSession);
-            setCreateOpen(false);
-          }}
-        />
-      )}
+      {createOpen && <CreateSessionModal user={user} onClose={() => setCreateOpen(false)} onCreate={addCreated} />}
 
-      <OwnerSessionDialogs
-        user={user}
-        editing={editing}
-        onSave={saveEdit}
-        onCloseEdit={() => setEditing(null)}
-        deleting={deleting}
-        onConfirmDelete={confirmDelete}
-        onCancelDelete={() => setDeleting(null)}
+      <OwnerSessionDialogs user={user} {...actions.owner} />
+
+      <LeaveSessionDialog
+        session={actions.leaving}
+        busy={actions.busyId === actions.leaving?.id}
+        onConfirm={actions.confirmLeave}
+        onCancel={actions.cancelLeave}
       />
 
       {/* Two columns from lg (≥1024px). Row 1: greeting | "Create session" (bottom-aligned with the greeting).
@@ -427,8 +429,8 @@ export default function Dashboard({ user = { name: "Meriem" } }) {
             {greeting()}, {user.name}
           </h1>
           <p className="text-[15px] leading-[23px] text-fg-2">
-            You have {todayCount} session{todayCount === 1 ? "" : "s"} today and {requests.length} join request
-            {requests.length === 1 ? "" : "s"} to review.
+            {loadingText ||
+              `You have ${todayCount} session${todayCount === 1 ? "" : "s"} today and ${requests.length} join request${requests.length === 1 ? "" : "s"} to review.`}
           </p>
         </div>
 
@@ -438,18 +440,31 @@ export default function Dashboard({ user = { name: "Meriem" } }) {
 
         {/* Right column */}
         <aside aria-label="Your sessions" className="flex min-w-0 flex-col gap-6 lg:col-start-2 lg:row-start-2">
-          <MySessionsPanel sessions={mine} running={running} onEnd={endSession} onEdit={setEditing} onDelete={setDeleting} />
+          <MySessionsPanel sessions={hosted} onEdit={actions.askEdit} onDelete={actions.askDelete} />
           <Panel title="Needs your attention" className="flex flex-col gap-2.5">
             <div className="flex flex-col gap-2.5">
-              <Eyebrow>Join requests{running ? ` · ${running.title}` : ""}</Eyebrow>
-              {requests.length ? (
-                requests.map((r) => <JoinRequestCard key={r.id} request={r} onApprove={approve} onDeny={deny} />)
+              <Eyebrow>Join requests</Eyebrow>
+              {requestError && <p role="alert" className="text-[13px] font-bold text-live">{requestError}</p>}
+              {data && !data.requests ? (
+                <p className="text-[13px] leading-[19px] text-fg-2">Join requests aren’t available right now.</p>
+              ) : requests.length ? (
+                requests.map((r) => (
+                  <JoinRequestCard
+                    key={r.id}
+                    request={{
+                      ...r,
+                      name: r.student.fullName,
+                      initials: initialsOf(r.student.fullName),
+                      level: r.student.level,
+                      session: r.sessionTitle,
+                      avatarClassName: "bg-primary",
+                    }}
+                    onApprove={(card) => answer(card, "approve")}
+                    onDeny={(card) => answer(card, "decline")}
+                  />
+                ))
               ) : (
-                <p className="text-[13px] leading-[19px] text-fg-2">
-                  {running && running.visibility === "public"
-                    ? "Your session is public: students join instantly, no approval needed."
-                    : "No pending requests. You’re all caught up."}
-                </p>
+                <p className="text-[13px] leading-[19px] text-fg-2">No pending requests. You’re all caught up.</p>
               )}
             </div>
           </Panel>
@@ -457,50 +472,42 @@ export default function Dashboard({ user = { name: "Meriem" } }) {
 
         {/* Main column */}
         <div className="flex min-w-0 flex-col gap-6 lg:col-start-1 lg:row-start-2">
+          {actions.error && <p role="alert" className="text-[13px] font-bold text-live">{actions.error}</p>}
+          {actions.notice && <p role="status" className="text-[13px] font-bold text-fg">{actions.notice}</p>}
           {created && (
             <div role="status" className="flex items-center gap-3 rounded-[14px] border border-line bg-primary-soft px-4 py-3 text-sm text-fg">
               <Icon name="check" className="text-primary" />
               <span className="flex-1">
                 <b>{created.title}</b> was created
-                {created.type === "scheduled" ? " and is now live on the platform." : " and is now running."}
+                {created.status === "pending"
+                  ? " and will be published once an admin approves it."
+                  : created.type === "scheduled"
+                    ? " and is now live on the platform."
+                    : " and is now running."}
               </span>
               <button type="button" onClick={() => setCreated(null)} aria-label="Dismiss" className="cursor-pointer text-fg-3 hover:text-fg">
                 <Icon name="close" size="sm" />
               </button>
             </div>
           )}
+          {created?.resourceErrors?.length > 0 && (
+            <p role="alert" className="text-[13px] font-bold text-live">
+              {created.resourceErrors.join(" ")}
+            </p>
+          )}
 
-          {/* Happening now */}
-          <section className="flex flex-col gap-3.5 rounded-[22px] bg-ink p-6 short:gap-3 short:p-5">
-            <div className="flex items-center justify-between">
-              <p className="flex items-center gap-2 text-xs font-extrabold uppercase leading-4 tracking-[0.14em] text-on-dark-2">
-                <Icon name="clock" size="sm" className="size-4" /> Happening now
-              </p>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-highlight/[.18] px-2.5 py-[5px] text-xs font-bold leading-4 text-highlight">
-                <Icon name="video" size="sm" className="size-3.5" /> Online
-              </span>
-            </div>
-            <p className="text-[clamp(34px,2.92vw,42px)] font-extrabold leading-[1.1] tracking-[-0.01em] text-white">12:30 – 13:30</p>
-            <div className="flex flex-col gap-0.5">
-              <p className="text-[17px] font-bold leading-6 text-white">Jointures SQL et normalisation</p>
-              <p className="text-[13px] leading-[19px] text-on-dark-2">with Yacine Haddad · Bases de données</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-3.5">
-              <Button variant="amber" size="m" onClick={() => window.location.assign(classroomPath("live-sql"))}>
-                Enter classroom <span aria-hidden="true">→</span>
-              </Button>
-              <span className="text-[13px] leading-[19px] text-on-dark-2">3 seats left</span>
-            </div>
-          </section>
-
-
+          <HappeningNow session={happening} busy={actions.busyId === happening?.id} onJoin={actions.onAction} />
 
           <Panel title="Your upcoming sessions" action={<ViewAll />} className="flex flex-col gap-1.5">
-            <div>
-              {upcomingRows.map(({ id, ...row }) => (
-                <UpcomingRow key={id} {...row} />
-              ))}
-            </div>
+            {upcoming.length ? (
+              <div>
+                {upcoming.slice(0, UPCOMING_SHOWN).map((s) => (
+                  <UpcomingRow key={s.id} {...upcomingRow(s, rowActions)} />
+                ))}
+              </div>
+            ) : (
+              <p className="text-[13px] leading-[19px] text-fg-2">{loadingText || "Nothing planned yet. Join or create a session."}</p>
+            )}
           </Panel>
 
           <StudyWithMePanel />
@@ -512,26 +519,27 @@ export default function Dashboard({ user = { name: "Meriem" } }) {
         <div className="flex items-center justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-0.5">
             <h2 className="text-lg font-extrabold leading-6 text-fg">Recommended for you</h2>
-            <p className="text-[13px] leading-[19px] text-fg-2">
-              Based on your modules, field and level, connections, host ratings and timing.
-            </p>
+            <p className="text-[13px] leading-[19px] text-fg-2">Based on your modules, your level and the seats left.</p>
           </div>
           <ViewAll />
         </div>
-        {joinError && <p role="alert" className="text-[13px] font-bold text-live">{joinError}</p>}
-        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {RECOMMENDED.map((session) => (
-            <RecommendedSessionCard
-              key={session.id}
-              session={session}
-              joined={Boolean(joined[session.id])}
-              requested={Boolean(requested[session.id])}
-              onAction={session.access === "Public" ? join : requestJoin}
-              onEnter={({ id }) => window.location.assign(classroomPath(id))}
-              onLeave={leave}
-            />
-          ))}
-        </div>
+        {recommended.length ? (
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {recommended.map((s) => (
+              <RecommendedSessionCard
+                key={s.id}
+                session={recommendationCard(s)}
+                joined={s.myStatus === "joined"}
+                requested={s.myStatus === "pending"}
+                onAction={(card) => actions.onAction(find(card))}
+                onEnter={enterClassroom}
+                onLeave={(card) => actions.askLeave(find(card))}
+              />
+            ))}
+          </div>
+        ) : (
+          <Note>{loadingText || "No sessions to recommend yet."}</Note>
+        )}
       </section>
 
       <ModulesAndStudents />

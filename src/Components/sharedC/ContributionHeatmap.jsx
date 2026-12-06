@@ -5,13 +5,18 @@ const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDa
 
 const LEVEL_CLASS = ["border border-line bg-surface-2", "bg-primary/25", "bg-primary/50", "bg-primary/75", "bg-primary"];
 const levelOf = (n) => (n <= 0 ? 0 : n === 1 ? 1 : n === 2 ? 2 : n <= 4 ? 3 : 4);
+/** When the data has minutes (time spent in sessions), more time that day = a darker square. */
+const levelOfMinutes = (m) => (m <= 0 ? 0 : m <= 45 ? 1 : m <= 90 ? 2 : m <= 180 ? 3 : 4);
+const levelOfCell = (cell) => (cell.minutes == null ? levelOf(cell.count) : cell.count > 0 ? Math.max(1, levelOfMinutes(cell.minutes)) : 0);
+const formatMinutes = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ""}`);
 const DAY_LABELS = ["", "Mon", "", "Wed", "", "Fri", ""];
 const CELL = 13;
 const GAP = 3;
 
 /**
  * GitHub-style contribution heatmap: one cell per day, columns are weeks (Sun→Sat), ending this week.
- * `data`: [{ date: "YYYY-MM-DD", count }] — sessions attended that day (or any activity count, see the wording props).
+ * `data`: [{ date: "YYYY-MM-DD", count, minutes? }] — sessions attended that day (or any activity count, see the wording props).
+ * When the items have `minutes` (GET /students/me/attendance), the shade follows the time spent that day, not the count.
  * Wording (defaults keep the profile pages unchanged): `unit` / `unitPlural` name what is counted,
  * `summary` ends the caption, `describe(cell)` optionally replaces a cell's tooltip text ({ key, date, count }).
  */
@@ -27,7 +32,11 @@ export default function ContributionHeatmap({
   const [today] = useState(() => new Date());
   const { columns, months, total } = useMemo(() => {
     const counts = new Map();
-    for (const { date, count } of data) counts.set(date, (counts.get(date) ?? 0) + count);
+    const minutes = new Map();
+    for (const { date, count, minutes: m } of data) {
+      counts.set(date, (counts.get(date) ?? 0) + count);
+      if (Number.isFinite(m)) minutes.set(date, (minutes.get(date) ?? 0) + m);
+    }
 
     const start = new Date(today.getFullYear(), today.getMonth(), today.getDate() - today.getDay() - (weeks - 1) * 7);
     const cols = [];
@@ -44,7 +53,7 @@ export default function ContributionHeatmap({
         const key = dayKey(date);
         const count = counts.get(key) ?? 0;
         sum += count;
-        col.push({ key, date, count });
+        col.push({ key, date, count, minutes: minutes.get(key) ?? (minutes.size ? 0 : null) });
       }
       // Month label above the first full week of each month.
       const first = col[0];
@@ -88,9 +97,9 @@ export default function ContributionHeatmap({
                         key={cell.key}
                         title={
                           describe?.(cell) ??
-                          `${cell.count} ${cell.count === 1 ? unit : unitPlural} · ${cell.date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}`
+                          `${cell.count} ${cell.count === 1 ? unit : unitPlural}${cell.minutes ? ` · ${formatMinutes(cell.minutes)}` : ""} · ${cell.date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}`
                         }
-                        className={`rounded-[3px] ${LEVEL_CLASS[levelOf(cell.count)]}`}
+                        className={`rounded-[3px] ${LEVEL_CLASS[levelOfCell(cell)]}`}
                         style={{ width: CELL, height: CELL }}
                       />
                     ) : (

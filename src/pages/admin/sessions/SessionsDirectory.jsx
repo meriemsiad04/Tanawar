@@ -157,10 +157,10 @@ export default function SessionsDirectory({ mode = "all" }) {
     <>
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1.5">
-          <h1 className="text-2xl font-extrabold leading-8 text-fg">{cfg.title}</h1>
+          <h1 className="text-[22px] font-extrabold leading-8 tracking-[-0.01em] text-fg">{cfg.title}</h1>
           <p className="max-w-[720px] text-sm leading-5 text-fg-2">{cfg.intro}</p>
         </div>
-        <nav aria-label="Session views" className="inline-flex shrink-0 gap-1 self-start rounded-[14px] bg-surface-2 p-1 sm:self-auto">
+        <nav aria-label="Session views" className="inline-flex shrink-0 gap-1 self-start rounded-md bg-surface-2 p-1 sm:self-auto">
           {[
             { href: "/admin/sessions", label: "All sessions", on: !approvals },
             { href: "/admin/sessions/approvals", label: "Approval queue", on: approvals },
@@ -169,7 +169,7 @@ export default function SessionsDirectory({ mode = "all" }) {
               key={t.href}
               href={t.href}
               aria-current={t.on ? "page" : undefined}
-              className={`flex h-9 items-center rounded-[10px] px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30 ${
+              className={`flex h-9 items-center rounded px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30 ${
                 t.on ? "bg-surface text-fg shadow-sm" : "text-fg-2 hover:text-fg"
               }`}
             >
@@ -182,7 +182,7 @@ export default function SessionsDirectory({ mode = "all" }) {
       {notice.text && (
         <div
           role={notice.tone === "error" ? "alert" : "status"}
-          className={`flex items-start gap-2 rounded-xl border px-4 py-3 text-sm font-semibold ${
+          className={`flex items-start gap-2 rounded border px-4 py-3 text-sm font-semibold ${
             notice.tone === "error" ? "border-live/25 bg-danger-soft text-live" : "border-primary/25 bg-primary-soft text-primary-text"
           }`}
         >
@@ -248,7 +248,7 @@ export default function SessionsDirectory({ mode = "all" }) {
         )}
 
         {showFilters && (
-          <div id="session-filters" className="grid grid-cols-1 gap-3 rounded-[20px] border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div id="session-filters" className="grid grid-cols-1 gap-3 rounded-md border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
             {!approvals && <FilterField label="Type" value={filters.type} onChange={setFilter("type")} options={TYPE_OPTIONS} all="Any type" />}
             <FilterField label="Module" value={filters.module} onChange={setFilter("module")} options={facets.modules} all="All modules" none="No modules yet" />
             <FilterField label="Level" value={filters.level} onChange={setFilter("level")} options={facets.levels} all="All levels" none="No levels yet" />
@@ -258,7 +258,7 @@ export default function SessionsDirectory({ mode = "all" }) {
             <Input label="To" icon="calendar" type="date" value={filters.to} min={filters.from || undefined} onChange={(e) => setFilter("to")(e.target.value)} />
             {!approvals && (
               <label
-                className={`flex items-center gap-2.5 self-end rounded-[10px] border border-line-strong px-3 text-sm font-semibold text-fg h-11 ${data && !data.reportsAvailable ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
+                className={`flex items-center gap-2.5 self-end rounded border border-line-strong px-3 text-sm font-semibold text-fg h-11 ${data && !data.reportsAvailable ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
                 title={data && !data.reportsAvailable ? "Reports aren't available yet" : undefined}
               >
                 <input
@@ -276,7 +276,7 @@ export default function SessionsDirectory({ mode = "all" }) {
       </div>
 
       {/* Table */}
-      <section aria-busy={loading} className="overflow-hidden rounded-[20px] border border-line bg-surface">
+      <section aria-busy={loading} className="overflow-hidden rounded-md border border-line bg-surface">
         {!data && loading ? (
           <TableSkeleton />
         ) : result.error && !loading ? (

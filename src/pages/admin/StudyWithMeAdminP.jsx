@@ -93,7 +93,7 @@ export default function StudyWithMeAdminP() {
     <>
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1.5">
-          <h1 className="flex items-center gap-2.5 text-2xl font-extrabold leading-8 text-fg">
+          <h1 className="flex items-center gap-2.5 text-[22px] font-extrabold leading-8 tracking-[-0.01em] text-fg">
             Study With Me
             {o?.activeRooms ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-1 text-xs font-bold text-success-ink">
@@ -129,7 +129,7 @@ export default function StudyWithMeAdminP() {
       {notice.text && (
         <div
           role={notice.tone === "error" ? "alert" : "status"}
-          className={`animate-dialog-in flex items-start gap-2 rounded-xl border px-4 py-3 text-sm font-semibold ${
+          className={`animate-dialog-in flex items-start gap-2 rounded border px-4 py-3 text-sm font-semibold ${
             notice.tone === "error" ? "border-live/25 bg-danger-soft text-live" : "border-primary/25 bg-primary-soft text-primary-text"
           }`}
         >
@@ -144,7 +144,7 @@ export default function StudyWithMeAdminP() {
       <OverviewCards overview={overview} onReported={() => selectTab("reports")} />
 
       <div className="flex flex-col gap-4">
-        <div role="tablist" aria-label="Study With Me sections" className="inline-flex w-fit max-w-full gap-1 overflow-x-auto rounded-[14px] bg-surface-2 p-1">
+        <div role="tablist" aria-label="Study With Me sections" className="inline-flex w-fit max-w-full gap-1 overflow-x-auto rounded-md bg-surface-2 p-1">
           {TABS.map((t) => (
             <button
               key={t.key}
@@ -154,7 +154,7 @@ export default function StudyWithMeAdminP() {
               aria-selected={tab === t.key}
               aria-controls={`study-panel-${t.key}`}
               onClick={() => selectTab(t.key)}
-              className={`flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30 ${
+              className={`flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30 ${
                 tab === t.key ? "bg-surface text-fg shadow-sm" : "text-fg-2 hover:text-fg"
               }`}
             >
@@ -221,13 +221,13 @@ function OverviewCards({ overview, onReported }) {
   if (!o && overview.loading) {
     return (
       <div role="status" aria-label="Loading statistics" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        {CARDS.map((c) => <span key={c.key} className="h-[126px] animate-pulse rounded-[18px] bg-surface-2" />)}
+        {CARDS.map((c) => <span key={c.key} className="h-[126px] animate-pulse rounded-md bg-surface-2" />)}
       </div>
     );
   }
   if (!o && overview.error) {
     return (
-      <div role="alert" className="flex items-start gap-3 rounded-[18px] border border-line bg-surface p-4 text-sm text-fg-2">
+      <div role="alert" className="flex items-start gap-3 rounded-md border border-line bg-surface p-4 text-sm text-fg-2">
         <Icon name="warning" className="text-warn" />
         <span>{adminErrorText(overview.error, "We couldn't load the Study With Me statistics.")}</span>
       </div>
@@ -241,7 +241,7 @@ function OverviewCards({ overview, onReported }) {
         const body = (
           <>
             <div className="mb-1.5 flex items-center justify-between">
-              <span className={`flex size-10 items-center justify-center rounded-xl ${c.tint}`}>
+              <span className={`flex size-10 items-center justify-center rounded ${c.tint}`}>
                 <Icon name={c.icon} />
               </span>
               {c.live && v > 0 && <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-success motion-reduce:animate-none" />}
@@ -254,7 +254,7 @@ function OverviewCards({ overview, onReported }) {
             {hint && <p className="text-xs leading-4 text-fg-3">{hint}</p>}
           </>
         );
-        const cls = "group flex min-w-0 flex-col gap-1 rounded-[18px] border border-line bg-surface p-[18px] text-left transition-[border-color,box-shadow] hover:shadow-md";
+        const cls = "group flex min-w-0 flex-col gap-1 rounded-md border border-line bg-surface p-[18px] text-left transition-[border-color,box-shadow] hover:shadow-md";
         return c.link ? (
           <button key={c.key} type="button" onClick={onReported} className={`${cls} cursor-pointer hover:border-warn/50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30`}>
             {body}

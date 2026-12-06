@@ -32,7 +32,8 @@ export default function RecommendedSessionCard({ session, joined = false, reques
       <div className="flex items-center gap-2.5">
         <Avatar initials={host.initials} size={30} className={host.className} />
         <span className="text-sm font-bold leading-5 text-fg">
-          {host.name} · ★ {host.rating}
+          {host.name}
+          {host.rating != null && ` · ★ ${host.rating}`}
         </span>
       </div>
 

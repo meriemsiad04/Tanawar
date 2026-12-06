@@ -2,6 +2,7 @@ import { DEMO_MODE } from "../config/demo.js";
 import { ApiError, apiRequest, isApiConfigured } from "./apiClient.js";
 import { getSession } from "./authService.js";
 import { DEMO_SESSION_ADMIN, sessionState } from "./sessionsService.js";
+import { calculateRelevanceScore } from "../utils/search/calculateRelevanceScore.js";
 
 /**
  * Admin: sessions directory, session details, approvals and moderation (/admin/sessions, /admin/sessions/approvals).
@@ -287,7 +288,7 @@ function demoList(q) {
   const all = demoRows();
   const rows = all.filter(
     (s) =>
-      (!text || [s.title, s.description, s.module].some((v) => v?.toLowerCase().includes(text))) &&
+      (!text || calculateRelevanceScore(s.title, q.q) > 0 || [s.description, s.module].some((v) => v?.toLowerCase().includes(text))) &&
       (!host || [s.host.fullName, s.host.matricule].some((v) => v?.toLowerCase().includes(host))) &&
       (!q.type || s.type === q.type) &&
       (!q.module || s.module === q.module) &&

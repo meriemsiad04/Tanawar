@@ -1,8 +1,8 @@
 # Admin dashboard: Overview
 
 The admin home (`/admin`): platform statistics, charts, pending work, recent activity and shortcuts.
-The **frontend is implemented**. The **backend does not exist yet**: this document is the contract it must implement.
-The frontend calls it through `src/services/adminDashboardService.js` once `VITE_API_URL` is set.
+The frontend calls the API through `src/services/adminDashboardService.js` once `VITE_API_URL` is set. The server side is
+`backend/src/admin/overview.js`. This document is the contract between them.
 
 ## Frontend map
 
@@ -10,9 +10,9 @@ The frontend calls it through `src/services/adminDashboardService.js` once `VITE
 | --- | --- |
 | Page | `src/pages/admin/DashboardP.jsx` |
 | Data + contract + normaliser | `src/services/adminDashboardService.js` |
-| Shell, sidebar badges | `src/layouts/AdminLayout.jsx`, `src/Components/layoutC/AdminSidebar.jsx` |
+| Shell, navbar badges | `src/layouts/AdminLayout.jsx`, `src/Components/layoutC/AdminNavbar.jsx` |
 | Routes, admin-only gate (UX) | `src/App.jsx` (`ADMIN_ROUTES`) |
-| Bar charts | `src/Components/sharedC/ActivityBarChart.jsx` |
+| Bar and area charts | `src/Components/sharedC/ActivityBarChart.jsx` |
 
 The page refreshes every 60 s while the tab is visible (`useLiveQuery`). A failed refresh keeps the last data and says
 "Couldn't refresh". The first load shows skeletons; a failure with no data shows an error card (401 / 403 / not configured
@@ -94,9 +94,40 @@ registrations from `demoRegistry` (sign up a few students, review them as admin 
 sittings from `demoStudyRooms` (which includes its simulated students), and active sessions / session approvals from the demo student's sessions (`sessionsService`). Reports, resources and
 popular modules have no platform-wide stand-in, so they show **"Not available yet"**. The header shows a "Demo data" badge.
 
+## What the server provides today
+
+| Data | State |
+| --- | --- |
+| Student totals, pending registrations, registrations chart | real (`users`, `verification_submissions`) |
+| Active sessions, pending approvals, sessions chart, popular modules | real (`study_sessions`) |
+| Activity | registrations, resubmissions, reviews, sessions, session approvals, resources |
+| `unresolvedReports`, `tasks.reports` | `null`: students have no way to report yet |
+| `studyParticipants`, `series.studyHours` | `null`: no Study With Me API yet |
+
+"Sessions held" and popular modules count published sessions (not pending, rejected or cancelled) whose start time has
+passed. Accounts created without a verification document (bulk import) count in the totals and the chart, but have no
+`registration` activity entry.
+
 ## Missing backend work
 
-- All of the above endpoints, plus the admin role check on each.
-- Session approval endpoints (docs/session-management.md), reports, and announcements: the dashboard's numbers for
-  these depend on those features existing.
-- An activity/event log table (or a view over registrations, sessions, resources, reports, study rooms) to feed `activity`.
+- Registration review (`/admin/registrations`): the overview lists pending students, but they can't be reviewed through the API yet.
+- Reports, Study With Me and announcements; then fill the `null` fields above and add the `report` / `studyRoom` activity.
+
+## Notification bell
+
+The navbar bell (every admin page) lists new verification submissions and new sessions, and plays a chime when one
+arrives. It polls every 15 s. Files: `services/adminNotificationsService.js` (contract), `hooks/useAdminNotifications.js`,
+`services/notificationSound.js`, `Components/layoutC/AdminNotificationBell.jsx`.
+
+### `GET /admin/notifications`
+
+Admin only. Newest first, max 30: `[{ id, type, actor, subject, at }]`.
+
+| type | actor | subject |
+| --- | --- | --- |
+| `registration` / `resubmission` | student | – |
+| `sessionRequest` (waiting for approval) / `session` (published) | host | session title |
+
+`id` must be stable between calls. Read state and the sound switch are stored per admin in the browser, so they don't
+follow the admin to another device. Browsers only allow sound after a click or key press on the page; since each admin
+page is a full load, a chime due before that plays on the first interaction.
