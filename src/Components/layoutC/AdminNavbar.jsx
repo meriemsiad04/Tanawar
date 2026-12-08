@@ -21,6 +21,7 @@ const ADMIN_NAV = [
       { key: "directory", label: "Students", icon: "users", href: "/admin/users" },
       { key: "sessions", label: "Sessions", icon: "calendar", href: "/admin/sessions" },
       { key: "study", label: "Study With Me", icon: "lamp", href: "/admin/study" },
+      { key: "academic", label: "Academic Management", icon: "cap", href: "/admin/modules" },
       { key: "resources", label: "Resources", icon: "books", href: "/admin/resources" },
       { key: "reports", label: "Reports & Moderation", icon: "flag", href: "/admin/reports" },
     ],
@@ -29,7 +30,6 @@ const ADMIN_NAV = [
     label: "Platform",
     icon: "layers",
     items: [
-      { key: "academic", label: "Academic Management", icon: "cap", href: "/admin/modules" },
       { key: "announcements", label: "Announcements & Feedback", icon: "megaphone", href: "/admin/announcements" },
       { key: "analytics", label: "Analytics", icon: "chartLine", href: "/admin/analytics" },
     ],

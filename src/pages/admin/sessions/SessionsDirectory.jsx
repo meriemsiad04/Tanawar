@@ -6,15 +6,18 @@ import Dropdown from "../../../Components/uiC/Dropdown.jsx";
 import Chips from "../../../Components/uiC/Chips.jsx";
 import Avatar from "../../../Components/uiC/Avatar.jsx";
 import AdminSessionStatusBadge from "../../../Components/sharedC/AdminSessionStatusBadge.jsx";
+import CreateSessionModal from "../../../Components/sharedC/CreateSessionModal.jsx";
 import {
   SESSION_ACTIONS,
   SESSION_STATUS,
   SESSION_TYPES,
+  createAdminSession,
   listAdminSessions,
   moderateSession,
   moderationErrorText,
   reviewExpired,
 } from "../../../services/adminSessionsService.js";
+import { getSession } from "../../../services/authService.js";
 import { adminErrorText, fmtDateTime, initialsOf } from "../students/format.js";
 import SessionDetailDialog from "./SessionDetailDialog.jsx";
 import SessionActionDialog from "./SessionActionDialog.jsx";
@@ -31,7 +34,7 @@ const VISIBILITY_OPTIONS = [
 const MODES = {
   all: {
     title: "Sessions",
-    intro: "Every study session on TANAWAR: search, inspect, and cancel or remove sessions that break the rules.",
+    intro: "Every study session on TANAWAR. Create sessions, edit them, take students out or delete them. No approval is needed for you to manage a session.",
     defaultSort: { by: "startsAt", order: "desc" },
     fixed: {},
   },
@@ -73,6 +76,7 @@ export default function SessionsDirectory({ mode = "all" }) {
   const [notice, setNotice] = useState({ text: "", tone: "ok" });
   const [rowAction, setRowAction] = useState(null); // { session, action } for reject from the queue
   const [approvingId, setApprovingId] = useState(null);
+  const [creating, setCreating] = useState(false);
 
   // Text fields are debounced so typing doesn't fire a request per key.
   useEffect(() => {
@@ -160,6 +164,10 @@ export default function SessionsDirectory({ mode = "all" }) {
           <h1 className="text-[22px] font-extrabold leading-8 tracking-[-0.01em] text-fg">{cfg.title}</h1>
           <p className="max-w-[720px] text-sm leading-5 text-fg-2">{cfg.intro}</p>
         </div>
+        <div className="flex flex-wrap items-center gap-3 self-start sm:self-auto">
+        <Button size="s" onClick={() => setCreating(true)}>
+          <Icon name="calendarPlus" size="sm" /> Create session
+        </Button>
         <nav aria-label="Session views" className="inline-flex shrink-0 gap-1 self-start rounded-md bg-surface-2 p-1 sm:self-auto">
           {[
             { href: "/admin/sessions", label: "All sessions", on: !approvals },
@@ -177,7 +185,26 @@ export default function SessionsDirectory({ mode = "all" }) {
             </a>
           ))}
         </nav>
+        </div>
       </header>
+
+      {creating && (
+        <CreateSessionModal
+          admin
+          user={{ fullName: getSession()?.user?.fullName, initials: initialsOf(getSession()?.user?.fullName) }}
+          onClose={() => setCreating(false)}
+          onCreate={async (payload) => {
+            const created = await createAdminSession(payload);
+            setCreating(false);
+            const failed = created.resourceErrors?.length;
+            setNotice({
+              text: failed ? `“${created.title}” was created, but ${created.resourceErrors.join(" ")}` : `“${created.title}” was created and published.`,
+              tone: failed ? "error" : "ok",
+            });
+            reload();
+          }}
+        />
+      )}
 
       {notice.text && (
         <div

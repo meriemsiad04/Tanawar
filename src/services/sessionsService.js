@@ -104,7 +104,7 @@ export async function createSession(session) {
 }
 
 /** One resource of the create form ({ kind: "file", file } or { kind: "link", name, url }) → the stored resource. */
-function addResource(id, { kind, name, url, file }) {
+export function addResource(id, { kind, name, url, file }) {
   const path = `/sessions/${sid(id)}/resources`;
   if (kind === "link") return call(path, { method: "POST", body: { url, name } });
   const body = new FormData();

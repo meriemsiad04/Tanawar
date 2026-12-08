@@ -15,7 +15,9 @@ export default function SuggestedStudentCard({ student, status = "idle", onAdd }
   const sent = status === "sent";
   return (
     <article className="flex h-full flex-col items-center gap-2 rounded-[20px] border border-line bg-surface p-5 text-center transition duration-200 ease-out hover:-translate-y-1 hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0">
-      <Avatar initials={initialsOf(fullName)} src={avatarUrl} size={64} className="bg-accent" />
+      <a href={`/app/students/${encodeURIComponent(id)}`} aria-label={`Open ${fullName}'s profile`} className="rounded-full focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30">
+        <Avatar initials={initialsOf(fullName)} src={avatarUrl} size={64} className="bg-accent" />
+      </a>
       <a
         href={`/app/students/${encodeURIComponent(id)}`}
         className="mt-1 inline-flex max-w-full items-center gap-1 text-[15px] font-bold leading-5 text-fg hover:underline"

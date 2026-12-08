@@ -14,7 +14,9 @@ export default function StudentCard({ student }) {
   const { id, fullName, major, level, rating, verified, avatarUrl } = student;
   return (
     <article className="flex flex-col items-center gap-2 rounded-[20px] border border-line bg-surface p-5 text-center transition duration-200 ease-out hover:-translate-y-1 hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0">
-      <Avatar initials={initialsOf(fullName)} src={avatarUrl} size={64} />
+      <a href={studentPath(id)} aria-label={`Open ${fullName}'s profile`} className="rounded-full focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30">
+        <Avatar initials={initialsOf(fullName)} src={avatarUrl} size={64} />
+      </a>
       <a href={studentPath(id)} className="mt-1 inline-flex max-w-full items-center gap-1 text-[15px] font-bold leading-5 text-fg hover:underline">
         <span className="truncate">{fullName}</span>
         {verified && <Icon name="verified" size="sm" label="Verified" className="!size-4 text-primary" />}

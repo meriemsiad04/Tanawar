@@ -11,6 +11,7 @@
     "start": "node --env-file=.env src/server.js",
     "test": "node --test --test-concurrency=1 test/*.test.js",
     "import-students": "node --env-file-if-exists=.env scripts/import-students.js",
+    "make-super-admin": "node --env-file-if-exists=.env scripts/make-super-admin.js",
     "load-passwords": "node --env-file-if-exists=.env scripts/load-passwords.js"
   },
   "dependencies": {

@@ -5,6 +5,8 @@ import Icon from "../../../Components/uiC/Icon.jsx";
 import Avatar from "../../../Components/uiC/Avatar.jsx";
 import AdminSessionStatusBadge from "../../../Components/sharedC/AdminSessionStatusBadge.jsx";
 import AccountStatusBadge from "../../../Components/sharedC/AccountStatusBadge.jsx";
+import ConfirmDialog from "../../../Components/sharedC/ConfirmDialog.jsx";
+import CreateSessionModal from "../../../Components/sharedC/CreateSessionModal.jsx";
 import { useDialog } from "../../../hooks/useDialog.js";
 import {
   HISTORY_ACTIONS,
@@ -13,12 +15,16 @@ import {
   SESSION_TYPES,
   actionsFor,
   addSessionNote,
+  canEditSession,
   answerSessionReport,
   getAdminSession,
   moderateSession,
   moderationErrorText,
+  removeSessionParticipant,
   reviewExpired,
+  updateAdminSession,
 } from "../../../services/adminSessionsService.js";
+import { getSession } from "../../../services/authService.js";
 import { downloadResource, isProtectedFile, sessionPlace } from "../../../services/sessionsService.js";
 import { adminErrorText, fmtDateTime, initialsOf } from "../students/format.js";
 import SessionActionDialog, { ErrorLine } from "./SessionActionDialog.jsx";
@@ -32,7 +38,7 @@ const TONES = {
 };
 const ACTION_BUTTON = {
   reject: "!border-live/40 !bg-surface !text-live hover:!bg-danger-soft",
-  cancel: "!border-warn/50 !bg-surface !text-warn hover:!bg-warn-soft",
+  cancel: "!border-live/40 !bg-surface !text-live hover:!bg-danger-soft",
   remove: "!border-live/40 !bg-surface !text-live hover:!bg-danger-soft",
 };
 const REASON_TITLE = { rejected: "Rejection reason", cancelled: "Cancellation reason" };
@@ -51,7 +57,9 @@ export default function SessionDetailDialog({ id, position, onPrev, onNext, onCl
   const [busy, setBusy] = useState(false);
   const [action, setAction] = useState(null); // reject | cancel | remove while its confirmation is open
   const [error, setError] = useState("");
-  const onKeyDown = useDialog(panelRef, () => !busy && !action && onClose());
+  const [editing, setEditing] = useState(false);
+  const [removing, setRemoving] = useState(null); // the participant whose removal is being confirmed
+  const onKeyDown = useDialog(panelRef, () => !busy && !action && !editing && !removing && onClose());
 
   useEffect(() => {
     let active = true;
@@ -93,9 +101,31 @@ export default function SessionDetailDialog({ id, position, onPrev, onNext, onCl
     }
   };
 
+  const saveEdit = async (changes) => {
+    await updateAdminSession(s.id, changes);
+    setEditing(false);
+    refresh(`“${changes.title}” was updated.`);
+  };
+
+  const removeParticipant = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      await removeSessionParticipant(s.id, removing.id);
+      refresh(`${removing.fullName} was removed from “${s.title}”.`);
+    } catch (err) {
+      if (err?.status === 404 || err?.status === 409) setError("This session changed in the meantime. It has been reloaded.");
+      else setError(adminErrorText(err, "That didn't work. Please try again."));
+      reload();
+    } finally {
+      setRemoving(null);
+      setBusy(false);
+    }
+  };
+
   const onKey = (e) => {
     onKeyDown(e);
-    if (busy || action || e.target.closest("textarea, input")) return;
+    if (busy || action || editing || removing || e.target.closest("textarea, input")) return;
     if (e.key === "ArrowLeft" && onPrev) onPrev();
     if (e.key === "ArrowRight" && onNext) onNext();
   };
@@ -154,13 +184,13 @@ export default function SessionDetailDialog({ id, position, onPrev, onNext, onCl
             <div className="grid grid-cols-1 gap-5 p-5 sm:p-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
               <div className="flex min-w-0 flex-col gap-5">
                 <OverviewSection session={s} />
-                <ParticipantsSection session={s} />
+                <ParticipantsSection session={s} onRemove={canEditSession(s) && s.participants ? setRemoving : null} />
                 {s.visibility === "private" && <JoinRequestsSection requests={s.joinRequests} />}
                 <ResourcesSection resources={s.resources} />
                 <ReportsSection session={s} onAnswered={refresh} />
               </div>
               <div className="flex min-w-0 flex-col gap-5">
-                <ActionsCard session={s} busy={busy} error={error} onApprove={approve} onAction={setAction} />
+                <ActionsCard session={s} busy={busy} error={error} onApprove={approve} onAction={setAction} onEdit={() => setEditing(true)} />
                 <HostCard host={s.host} />
                 <NotesCard key={s.id} session={s} onAdded={() => refresh("")} />
                 <HistoryCard entries={s.history} />
@@ -182,6 +212,26 @@ export default function SessionDetailDialog({ id, position, onPrev, onNext, onCl
         )}
       </div>
 
+      {editing && s && (
+        <CreateSessionModal
+          admin
+          session={{ ...s, host: { name: s.host.fullName }, joined: s.participantCount ?? 0 }}
+          user={{ fullName: getSession()?.user?.fullName, initials: initialsOf(getSession()?.user?.fullName) }}
+          onSave={saveEdit}
+          onClose={() => setEditing(false)}
+        />
+      )}
+      {removing && s && (
+        <ConfirmDialog
+          title="Remove this student?"
+          message={`${removing.fullName} will lose their place in “${s.title}”. They can join again if there is a seat (private sessions need a new request).`}
+          confirmLabel="Remove student"
+          cancelLabel="Keep student"
+          busy={busy}
+          onConfirm={removeParticipant}
+          onCancel={() => setRemoving(null)}
+        />
+      )}
       {action && s && (
         <SessionActionDialog
           action={action}
@@ -230,7 +280,7 @@ function OverviewSection({ session: s }) {
   );
 }
 
-function ParticipantsSection({ session: s }) {
+function ParticipantsSection({ session: s, onRemove }) {
   const list = s.participants;
   return (
     <section className="flex flex-col gap-3">
@@ -249,6 +299,16 @@ function ParticipantsSection({ session: s }) {
                   <span className="truncate text-[13px] font-bold text-fg">{p.fullName}</span>
                   <span className="truncate text-xs text-fg-3">{[p.level, p.joinedAt && `joined ${fmtDateTime(p.joinedAt)}`].filter(Boolean).join(" · ") || "—"}</span>
                 </span>
+                {onRemove && (
+                  <button
+                    type="button"
+                    onClick={() => onRemove(p)}
+                    aria-label={`Remove ${p.fullName} from this session`}
+                    className="ml-auto inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-fg-3 hover:bg-danger-soft hover:text-live focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  >
+                    <Icon name="close" size="sm" />
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -392,7 +452,7 @@ function ReportsSection({ session: s, onAnswered }) {
             })}
           </ul>
         )}
-        {open > 0 && <p className="text-xs text-fg-3">If the report is founded, cancel or remove the session above, then mark the report resolved.</p>}
+        {open > 0 && <p className="text-xs text-fg-3">If the report is founded, delete the session above, then mark the report resolved.</p>}
       </div>
     </section>
   );
@@ -400,7 +460,7 @@ function ReportsSection({ session: s, onAnswered }) {
 
 /* ───────────── Right column ───────────── */
 
-function ActionsCard({ session: s, busy, error, onApprove, onAction }) {
+function ActionsCard({ session: s, busy, error, onApprove, onAction, onEdit }) {
   const actions = actionsFor(s);
   const expired = reviewExpired(s);
   return (
@@ -424,8 +484,13 @@ function ActionsCard({ session: s, busy, error, onApprove, onAction }) {
 
       {error && <ErrorLine>{error}</ErrorLine>}
 
-      {actions.length > 0 && (
+      {(actions.length > 0 || canEditSession(s)) && (
         <div className="flex flex-wrap gap-2">
+          {canEditSession(s) && (
+            <Button size="s" variant="outline" className="flex-1" disabled={busy} onClick={onEdit}>
+              <Icon name="pencil" size="sm" /> Edit session
+            </Button>
+          )}
           {actions.map((key) => {
             const a = SESSION_ACTIONS[key];
             return key === "approve" ? (
@@ -454,7 +519,7 @@ function statusExplanation(s, expired) {
     case "approved":
       return s.type === "instant" ? "Instant session: published at once, no approval needed." : "Approved and published. Students can find and join it.";
     case "active":
-      return "Happening now. Cancel or remove it only if something is wrong: participants are notified.";
+      return "Happening now. Delete it only if something is wrong: participants are notified.";
     case "completed":
       return "This session has ended. It can still be removed if its content was inappropriate.";
     case "cancelled":

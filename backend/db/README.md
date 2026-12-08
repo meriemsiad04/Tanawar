@@ -8,8 +8,10 @@ backend/db/
 │   ├── 000_setup.sql      roles, schema, extensions, default privileges (superuser, once)
 │   ├── 001_schema.sql     29 tables, constraints, indexes, UMBB faculties  (tanawar_owner)
 │   ├── 002_functions.sql  triggers + atomic functions                       (tanawar_owner)
-│   ├── 003_locations.sql  rooms for on-site sessions                        (tanawar_owner)
-│   └── 004_majors_modules.sql  every major + module the profile form offers  (tanawar_owner)
+│   ├── 003_catalog.sql    session rooms, majors, modules, curriculum (+ small demo data), unique names  (tanawar_owner)
+│   ├── 004_study_rooms_admin.sql  Study With Me admin: close/reopen, events, notes, reports  (tanawar_owner)
+│   ├── 005_operators.sql  operators (role, status, permissions), audit log, super-admin protection  (tanawar_owner)
+│   └── 006_announcements_feedback.sql  announcements, feedback + replies, audit categories  (tanawar_owner)
 ├── seed.sql               development data                                  (tanawar_owner)
 └── tests/concurrency_test.sh   14 checks with parallel connections          (tanawar_app)
 ```
@@ -21,10 +23,14 @@ createdb -U postgres tanawar
 psql -U postgres -d tanawar -v owner_password='CHANGE_ME' -v app_password='CHANGE_ME' -f migrations/000_setup.sql
 psql "postgres://tanawar_owner:CHANGE_ME@localhost/tanawar" -f migrations/001_schema.sql
 psql "postgres://tanawar_owner:CHANGE_ME@localhost/tanawar" -f migrations/002_functions.sql
-psql "postgres://tanawar_owner:CHANGE_ME@localhost/tanawar" -f migrations/003_locations.sql
-psql "postgres://tanawar_owner:CHANGE_ME@localhost/tanawar" -f migrations/004_majors_modules.sql
+psql "postgres://tanawar_owner:CHANGE_ME@localhost/tanawar" -f migrations/003_catalog.sql
+psql "postgres://tanawar_owner:CHANGE_ME@localhost/tanawar" -f migrations/004_study_rooms_admin.sql
+psql "postgres://tanawar_owner:CHANGE_ME@localhost/tanawar" -f migrations/005_operators.sql
+psql "postgres://tanawar_owner:CHANGE_ME@localhost/tanawar" -f migrations/006_announcements_feedback.sql
 psql "postgres://tanawar_owner:CHANGE_ME@localhost/tanawar" -f seed.sql        # dev only
 ```
+
+Already have the database from `setup-local.sh`? Apply the catalog migration (safe to re-run) with `bash db/apply-migrations.sh` (run from `backend/`).
 
 The API's `.env` uses the **app** role, never the owner or `postgres`:
 

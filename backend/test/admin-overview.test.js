@@ -39,15 +39,15 @@ test("admin API: overview", { skip: !url && "set TEST_DATABASE_URL to run" }, as
     }
   });
 
-  await t.test("counts what students did; null (not 0) where there is no API yet", async () => {
+  await t.test("counts what students did; null (not 0) where there is no reports API yet", async () => {
     const { status, data } = await call("/admin/overview?days=7", { token: admin });
     assert.equal(status, 200);
     assert.ok(data.stats.totalStudents >= data.stats.verifiedStudents + data.stats.pendingVerifications);
     assert.equal(data.stats.pendingVerifications, data.tasks.verifications.total);
     assert.ok(data.tasks.verifications.items.some((i) => i.meta.includes("202131012348"))); // Omar, pending in seed.sql
     assert.equal(data.stats.unresolvedReports, null);
-    assert.equal(data.stats.studyParticipants, null);
-    assert.equal(data.series.studyHours, null);
+    assert.ok(Number.isInteger(data.stats.studyParticipants) && data.stats.studyParticipants >= 0);
+    assert.ok(data.series.studyHours.every((p) => /^\d{4}-\d{2}-\d{2}$/.test(p.date) && p.value >= 0));
     assert.equal(data.tasks.reports, null);
     assert.ok(data.activity.length <= 12);
 

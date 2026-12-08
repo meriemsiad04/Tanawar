@@ -7,13 +7,14 @@ import bcrypt from "bcryptjs";
 import { Router } from "express";
 import { query, queryOne, transaction } from "../db.js";
 import { HttpError } from "../http.js";
-import { requireAdmin, requireAuth } from "../auth/middleware.js";
+import { requireAuth, requirePermission } from "../auth/middleware.js";
 import { newPassword } from "../auth/password.js";
 import { text, validateNewStudent } from "../auth/validate.js";
 import { deleteStudent } from "../students/account.js";
 
 export const adminStudentsRouter = Router();
-const canView = [requireAuth, requireAdmin];
+const canView = [requireAuth, requirePermission("students.view", "registrations.review")];
+const canManage = [requireAuth, requirePermission("students.manage")];
 
 const PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 100;
@@ -191,7 +192,7 @@ const TAKEN = {
  * first password is only in this answer: the database keeps its hash. A banned account still holds its
  * matricule and e-mail, so it can't be added again.
  */
-adminStudentsRouter.post("/", requireAuth, requireAdmin, async (req, res) => {
+adminStudentsRouter.post("/", canManage, async (req, res) => {
   const { fullName, matricule, email } = validateNewStudent(req.body ?? {});
   const password = newPassword();
   const hash = await bcrypt.hash(password, 12); // same cost as sign-up; outside the transaction, it is slow
@@ -237,7 +238,7 @@ async function studentId(publicId) {
 for (const [name, action] of Object.entries(ACTIONS)) {
   // A blocked student's requests are refused from now on (assertNotBlocked), and their account keeps
   // its matricule and e-mail, so they can't register again.
-  adminStudentsRouter.post(`/:id/${name}`, requireAuth, requireAdmin, async (req, res) => {
+  adminStudentsRouter.post(`/:id/${name}`, canManage, async (req, res) => {
     let reason = text(req.body?.reason).trim().slice(0, 500);
     if (name !== "reinstate" && reason.length < REASON_MIN) {
       throw new HttpError(422, "REASON_REQUIRED", `Give a reason of at least ${REASON_MIN} characters.`);
@@ -260,7 +261,7 @@ for (const [name, action] of Object.entries(ACTIONS)) {
   });
 }
 
-adminStudentsRouter.delete("/:id", requireAuth, requireAdmin, async (req, res) => {
+adminStudentsRouter.delete("/:id", canManage, async (req, res) => {
   await deleteStudent(await studentId(req.params.id));
   res.status(204).end();
 });

@@ -147,3 +147,43 @@ studyRoomsRouter.post("/:id/heartbeat", async (req, res) => {
   });
   res.json(result);
 });
+
+/**
+ * POST /study-rooms/:id/report { reason, details?, studentId? } -> 204. Reports the room, or one student who studied in it
+ * (studentId = their public id). It lands in the admin queue (docs/study-with-me-admin.md). Reporting the same target
+ * twice while the first report is open changes nothing: 409 ALREADY_REPORTED.
+ */
+studyRoomsRouter.post("/:id/report", async (req, res) => {
+  const id = roomIdParam(req);
+  const { reason, details = "", studentId } = req.body ?? {};
+  const fields = {};
+  if (typeof reason !== "string" || reason.trim().length < 3 || reason.trim().length > 100) fields.reason = "Choose or write a reason (3 to 100 characters).";
+  if (typeof details !== "string" || details.trim().length > 1000) fields.details = "Keep the details under 1000 characters.";
+  if (studentId != null && (typeof studentId !== "string" || !UUID.test(studentId))) fields.studentId = "Unknown student.";
+  if (Object.keys(fields).length) throw new HttpError(422, "VALIDATION_ERROR", "Some fields need your attention.", { fields });
+
+  await withTransaction(async (db) => {
+    const room = await findListedRoom(db, id);
+    let reportedId = null;
+    if (studentId != null) {
+      const { rows } = await db.query(
+        `select u.id from users u where u.public_id = $2
+            and exists (select 1 from study_sittings s where s.room_id = $1 and s.student_id = u.id)`,
+        [room.id, studentId],
+      );
+      if (!rows[0] || rows[0].id === req.user.id)
+        throw new HttpError(422, "VALIDATION_ERROR", "Unknown student.", { fields: { studentId: "Unknown student." } });
+      reportedId = rows[0].id;
+    }
+    try {
+      await db.query(
+        `insert into study_room_reports (room_id, reporter_id, reported_student_id, reason, details) values ($1, $2, $3, $4, $5)`,
+        [room.id, req.user.id, reportedId, reason.trim(), details.trim()],
+      );
+    } catch (err) {
+      if (err.code === "23505") throw new HttpError(409, "ALREADY_REPORTED", "You already reported this. An admin will look at it.");
+      throw err;
+    }
+  });
+  res.status(204).end();
+});

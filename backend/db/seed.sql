@@ -26,7 +26,7 @@ on conflict (faculty_id, name) do nothing;
 -- Placeholder locations (the frontend's LOCATIONS list).
 insert into locations (name) values
   ('Amphi A'), ('Amphi B'), ('Bloc 2, Salle 7'), ('Bloc 5, Salle 12'), ('Bibliothèque Centrale')
-on conflict (name) do nothing; -- already there after 003_locations.sql
+on conflict (name) do nothing; -- already there after 003_catalog.sql
 
 -- Modules and their levels (the frontend's MODULES_BY_LEVEL).
 insert into modules (code, name) values
@@ -63,6 +63,8 @@ insert into users (email, full_name, matricule, password_hash, role, verificatio
 values ('admin@tanawar.dev', 'Admin Tanawar', '100000000001',
         '$2a$10$iwtZ20JSiySVP8M41zKE6uTabGHhtp7.LABbkYwWDNwBl9Us5mLMS', 'admin', 'approved', now());
 insert into user_settings (user_id) select id from users where matricule = '100000000001';
+-- The one super admin (migration 005).
+insert into operators (user_id, role, status, activated_at) select id, 'super_admin', 'active', now() from users where matricule = '100000000001';
 
 -- Students: register (pending) ...
 select register_user('email', s.email, '$2a$10$FzT62LjPryLw/ACppYqnS.GVRI7kk7eOUEt5KKpzehS2NwE9gHorS', null,

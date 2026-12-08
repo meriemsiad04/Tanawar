@@ -3,7 +3,8 @@ import Button from "../../../Components/uiC/Button.jsx";
 import Dropdown from "../../../Components/uiC/Dropdown.jsx";
 import Icon from "../../../Components/uiC/Icon.jsx";
 import Input from "../../../Components/uiC/Input.jsx";
-import { ALL_MODULES } from "../../../data/profileOptions.js";
+import { useCatalog } from "../../../hooks/useCatalog.js";
+import { getSession } from "../../../services/authService.js";
 import {
   FONT_SIZE_OPTIONS,
   LANGUAGES,
@@ -20,6 +21,10 @@ const DAILY_GOALS = [30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480].map((m) 
 /* ───────────── Learning ───────────── */
 
 function ModulePicker({ value, onChange, changed, error }) {
+  const { allModules, modulesOfMajor } = useCatalog();
+  // The student's own major first, then everything else.
+  const mine = modulesOfMajor(getSession()?.user?.field);
+  const ALL_MODULES = [...mine, ...allModules.filter((m) => !mine.includes(m))];
   const [query, setQuery] = useState("");
   const atLimit = value.length >= LIMITS.favoriteModules;
   const needle = query.trim().toLowerCase();

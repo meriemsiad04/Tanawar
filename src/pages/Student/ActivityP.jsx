@@ -32,7 +32,7 @@ function Panel({ title, subtitle, action, children, className = "" }) {
 }
 
 const Note = ({ children }) => (
-  <div className="flex flex-col items-start gap-3 rounded-[18px] border border-line bg-surface p-5 text-[13px] leading-[19px] text-fg-2">{children}</div>
+  <div role="status" className="flex flex-col items-start gap-3 rounded-[18px] border border-line bg-surface p-5 text-[13px] leading-[19px] text-fg-2">{children}</div>
 );
 
 /* ───────────── Streak ───────────── */
@@ -107,7 +107,12 @@ function EventText({ e }) {
       return (
         <span className="flex flex-col gap-1">
           <span>
-            <b className="text-fg">{e.author}</b> reviewed you
+            {e.authorId ? (
+              <a href={`/app/students/${encodeURIComponent(e.authorId)}`} className="font-bold text-fg hover:underline">{e.author}</a>
+            ) : (
+              <b className="text-fg">{e.author}</b>
+            )}{" "}
+            reviewed you
           </span>
           <RatingStars value={e.rating} />
           {e.comment && <span className="text-fg-2">“{e.comment}”</span>}
@@ -188,7 +193,7 @@ function Achievements({ items }) {
       }
     >
       <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-label="Achievements unlocked" aria-valuenow={unlocked} aria-valuemin={0} aria-valuemax={items.length}>
-        <span className="block h-full rounded-full bg-highlight" style={{ width: `${(unlocked / items.length) * 100}%` }} />
+        <span className="block h-full rounded-full bg-highlight" style={{ width: `${items.length ? (unlocked / items.length) * 100 : 0}%` }} />
       </div>
       {groups.map((g) => (
         <div key={g} className="flex flex-col gap-2">
