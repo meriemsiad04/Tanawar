@@ -7,7 +7,7 @@ import { getSession } from "./authService.js";
  *
  * Expected backend contract (Bearer token; adjust here when the API is built):
  *   GET  /students/me/modules      → [{ code, name, publishedSessions }]
- *   GET  /students/me/suggestions  → [{ id, fullName, major, level, rating, verified, avatarUrl, modules: [code], friendStatus }]
+ *   GET  /students/me/suggestions  → [{ id, fullName, major, level, rating, verified, avatarUrl, modules: [code], mutualFriends, friendStatus }]
  *   GET  /students/me/friends      → [{ id, fullName, major, level, rating, verified, avatarUrl }]
  *   POST /students/:id/friend-requests → 204
  *   GET  /students/:id             → { id, fullName, major, level, faculty, bio, avatarUrl, verified, rating, ratingCount,
@@ -29,13 +29,13 @@ export const moduleAbbr = ({ code = "", name = "" }) =>
 
 /**
  * Orders candidates by relevance: shared modules first (strongest signal),
- * then same major, same level, and finally rating. Drops people already friends with / requested by the user.
+ * then mutual friends, same major, same level, and finally rating (same score as the server). Drops people already friends with / requested by the user.
  */
 export function rankSuggestions(students, { modules = [], major = "", level = "" } = {}) {
   const mine = new Set(modules.map((m) => m.code));
   const same = (a, b) => Boolean(a) && a?.toLowerCase() === b?.toLowerCase();
   const score = (s) =>
-    (s.modules ?? []).filter((c) => mine.has(c)).length * 10 + (same(s.major, major) ? 4 : 0) + (same(s.level, level) ? 2 : 0) + (Number(s.rating) || 0) / 5;
+    (s.modules ?? []).filter((c) => mine.has(c)).length * 10 + (Number(s.mutualFriends) || 0) * 3 + (same(s.major, major) ? 4 : 0) + (same(s.level, level) ? 2 : 0) + (Number(s.rating) || 0) / 5;
   return students
     .filter((s) => !s.friendStatus || s.friendStatus === "none")
     .map((s) => ({ ...s, sharedModules: (s.modules ?? []).filter((c) => mine.has(c)).length }))
