@@ -24,10 +24,11 @@ import {
   studyRoomPath,
 } from "../../../services/studyRoomsService.js";
 
-const filtersFor = (level) => [
+/** "My modules" is offered when the catalog has modules for the student's level (and major). */
+const filtersFor = (level, myModules) => [
   { value: "", label: "All rooms" },
   { value: "live", label: "Studying now" },
-  ...(MODULES_BY_LEVEL[level] ? [{ value: "mine", label: `${level} modules` }] : []),
+  ...(level && myModules.length ? [{ value: "mine", label: `${level} modules` }] : []),
 ];
 
 const Note = ({ children }) => (
@@ -310,7 +311,7 @@ export default function StudyRoomsP({ user }) {
             onChange={(e) => setQuery(e.target.value)}
             className="md:w-[340px]"
           />
-          <Chips label="Filter rooms" value={filter} options={filtersFor(user?.level)} onChange={setFilter} />
+          <Chips label="Filter rooms" value={filter} options={filtersFor(user?.level, catalog.modulesFor(user?.level, user?.major))} onChange={setFilter} />
         </div>
 
         {joinError && <p role="alert" className="text-[13px] font-bold text-live">{joinError}</p>}

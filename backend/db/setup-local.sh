@@ -18,7 +18,7 @@ OWNER_PW=$(openssl rand -hex 16); APP_PW=$(openssl rand -hex 16)
 "${SU[@]}" -d postgres -c "create database $DB"
 "${SU[@]}" -d "$DB" -v owner_password="$OWNER_PW" -v app_password="$APP_PW" -f db/migrations/000_setup.sql
 export PGPASSWORD="$OWNER_PW"
-for f in 001_schema 002_functions 003_catalog 004_study_rooms_admin 005_operators 006_announcements_feedback 007_platform_settings 008_spoken_languages; do
+for f in 001_schema 002_functions 003_catalog 004_study_rooms_admin 005_operators 006_announcements_feedback 007_platform_settings 008_spoken_languages 009_moderation; do
   "$BIN/psql" -h "$HOST" -p "$PORT" -U tanawar_owner -d "$DB" -v ON_ERROR_STOP=1 -q -f "db/migrations/$f.sql"
 done
 

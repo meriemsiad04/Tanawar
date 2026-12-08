@@ -311,6 +311,28 @@ export async function verifyEmail(token) {
   await refreshSessionUser().catch(() => {});
 }
 
+/**
+ * Forgot password: asks for a reset link (matricule or e-mail). The server answers the same way whether or not the
+ * account exists, so this resolves either way; the link arrives by e-mail.
+ */
+export async function requestPasswordReset(identifier) {
+  await apiRequest("/auth/forgot-password", { method: "POST", body: { identifier: identifier.trim() } });
+}
+
+/** Sets a new password from the e-mailed link. Every device is signed out, this one included. */
+export async function resetPassword(token, password) {
+  await apiRequest("/auth/reset-password", { method: "POST", body: { token, password } });
+  clearSession();
+}
+
+/** Operator invitation (/accept-invite#token=…): who it is for → { fullName, email, role, matricule }. 404 INVITATION_INVALID. */
+export const lookupOperatorInvitation = (token) => apiRequest("/operator-invitations/lookup", { method: "POST", body: { token } });
+
+/** Sets the invited operator's password, activates the account and signs them in. Returns the user. */
+export async function acceptOperatorInvitation(token, password) {
+  return acceptSession(await apiRequest("/operator-invitations/accept", { method: "POST", body: { token, password } }));
+}
+
 export async function resendVerificationEmail() {
   await apiRequest("/auth/resend-verification", { method: "POST", token: getSession()?.token });
 }

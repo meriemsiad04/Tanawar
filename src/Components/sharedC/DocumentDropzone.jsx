@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Icon from "../uiC/Icon.jsx";
-import { DOCUMENT_RULES } from "../../services/verificationService.js";
+import { DOCUMENT_RULES, documentRulesLabel } from "../../services/verificationService.js";
 
 const formatBytes = (n) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
@@ -97,7 +97,7 @@ export default function DocumentDropzone({ label, file, onChange, onBlur, error,
           <Icon name="upload" size="lg" className="text-primary-text" />
           <span className="flex flex-col">
             <span className="text-sm font-semibold text-fg">Drag and drop, or click to upload</span>
-            <span className="text-xs text-fg-3">{DOCUMENT_RULES.label}</span>
+            <span className="text-xs text-fg-3">{documentRulesLabel()}</span>
           </span>
         </button>
       )}

@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import ReportDialog from "../../../Components/sharedC/ReportDialog.jsx";
 import Avatar from "../../../Components/uiC/Avatar.jsx";
 import Button from "../../../Components/uiC/Button.jsx";
 import Icon from "../../../Components/uiC/Icon.jsx";
@@ -78,6 +79,7 @@ export default function StudentProfileP({ studentId }) {
   const [draft, setDraft] = useState(null); // { value, comment } while the student edits their review
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
+  const [reporting, setReporting] = useState(false);
 
   const hosted = useMemo(() => apply((sessions.data ?? []).filter((s) => s.host?.id === studentId)), [apply, sessions.data, studentId]);
 
@@ -153,6 +155,11 @@ export default function StudentProfileP({ studentId }) {
                 </Label>
               )}
             </div>
+            {status !== "self" && (
+              <Button size="s" variant="outline" onClick={() => setReporting(true)} aria-label={`Report ${p.fullName}`} title="Report">
+                <Icon name="flag" size="sm" />
+              </Button>
+            )}
             {status === "self" ? null : status === "friends" ? (
               <Button size="s" variant="outline" disabled className="disabled:opacity-100">
                 <Icon name="userCheck" size="sm" /> Friends
@@ -176,6 +183,14 @@ export default function StudentProfileP({ studentId }) {
           </div>
 
           {p.bio && <p className="whitespace-pre-line text-sm leading-6 text-fg">{p.bio}</p>}
+
+          {p.spokenLanguages?.length > 0 && (
+            <p className="flex flex-wrap items-center gap-2 text-[13px] text-fg-2">
+              <Icon name="lang" size="sm" className="text-fg-3" />
+              <span className="font-semibold">Speaks</span>
+              {p.spokenLanguages.join(" · ")}
+            </p>
+          )}
 
           {(p.strongModules?.length > 0 || p.interests?.length > 0) && (
             <ul className="flex flex-wrap gap-2">
@@ -296,6 +311,8 @@ export default function StudentProfileP({ studentId }) {
           </Note>
         )}
       </section>
+
+      {reporting && <ReportDialog target={{ type: "student", id: p.id, label: p.fullName }} onClose={() => setReporting(false)} />}
 
       <LeaveSessionDialog
         session={actions.leaving}

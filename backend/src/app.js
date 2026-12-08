@@ -12,6 +12,9 @@ import { adminOverviewRouter } from "./admin/overview.js";
 import { adminRegistrationsRouter } from "./admin/registrations.js";
 import { adminStudentsRouter } from "./admin/students.js";
 import { authRouter } from "./auth/routes.js";
+import { passwordResetRouter } from "./auth/passwordReset.js";
+import { adminReportsRouter, studentReportsRouter } from "./moderation/reports.js";
+import { adminResourcesRouter } from "./moderation/resources.js";
 import { config } from "./config.js";
 import { HttpError, errorHandler } from "./http.js";
 import { adminStudyRoomsRouter } from "./studyRooms/admin.js";
@@ -45,6 +48,7 @@ api.use((req, res, next) => {
 // Platform settings and the rules they switch on, sign-ins, /platform/status (src/system/index.js). Keep it first.
 api.use(systemRouter);
 api.use("/auth", authRouter);
+api.use("/auth", passwordResetRouter);
 api.use("/study-rooms", studyRoomsRouter);
 api.use("/sessions", sessionsRouter);
 api.use("/admin/sessions", adminSessionsRouter);
@@ -61,6 +65,9 @@ api.use("/admin/analytics", adminAnalyticsRouter);
 api.use("/announcements", studentAnnouncementsRouter);
 api.use("/feedback", studentFeedbackRouter);
 api.use("/operator-invitations", operatorInvitationsRouter);
+api.use("/admin/reports", adminReportsRouter);
+api.use("/admin/resources", adminResourcesRouter);
+api.use("/reports", studentReportsRouter);
 api.use("/admin", adminOverviewRouter);
 api.use("/join-requests", joinRequestsRouter);
 api.use("/notifications", notificationsRouter);

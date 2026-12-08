@@ -29,6 +29,15 @@ Delete `.env.local` to go back to the in-browser demo.
 | `POST /api/auth/login` | `{ matricule, password }` → `{ token, user }` |
 | `POST /api/auth/google` | `{ idToken }` (needs `GOOGLE_CLIENT_ID` and `APP_SECRET`) |
 | `POST /api/auth/verify-email` | `{ token }` from the e-mail link |
+| `POST /api/auth/forgot-password` | `{ identifier }` (matricule or e-mail) → `204` always; e-mails a `/reset-password#token=…` link (30 min, once) |
+| `POST /api/auth/reset-password` | `{ token, password }` → `204`; every device is signed out. `400 INVALID_TOKEN` |
+| `GET /api/platform/status` | public: maintenance, open registrations, accepted documents, limits, support e-mail (Admin > Settings) |
+| `POST /api/reports` | approved students: `{ targetType: student\|session\|resource, targetId, reason, details? }` → `201`. `409 ALREADY_REPORTED` |
+| `GET /api/announcements` · `POST /api/feedback` · `GET /api/feedback/mine` | students: published announcements for them · send feedback (Help page) · their messages with the team's replies |
+| `GET /api/admin/reports` · `POST /api/admin/reports/:id/resolve\|dismiss` | the moderation queue (`reports.handle`), see `src/moderation/reports.js` |
+| `GET /api/admin/resources` · `POST …/:id/approve\|reject` · `DELETE …/:id` | resource moderation (`sessions.view` / `sessions.moderate`), see `src/moderation/resources.js` |
+| `POST /api/admin/sessions/:id/notes` · `POST …/reports/:reportId/resolve\|dismiss` | internal notes on a session (migration 009) and its reports |
+| `GET /api/admin/logins` · `DELETE …/:id` · `POST …/sign-out-all` | sign-ins and forced sign-out (`students.manage`), see `src/system/logins.js` |
 | `POST /api/auth/resend-verification` | sends a new link (signed in) |
 | `GET /api/auth/me` | the signed-in user |
 | `POST /api/auth/logout` · `/logout-all` | revoke this token · every token |
@@ -244,7 +253,7 @@ TEST_DATABASE_URL=postgres://tanawar_app:PASSWORD@localhost:5432/tanawar_test np
 
 ## Not done yet
 
-Password reset (forgot password), re-encoding uploaded images (to strip EXIF/GPS data).
+Re-encoding uploaded images (to strip EXIF/GPS data). Translations (the UI is English only).
 Before deploying behind a proxy, set Express `trust proxy` so rate limits see real client IPs.
 
 ## Study With Me (student side)
@@ -297,6 +306,7 @@ psql -h localhost -U tanawar_owner -d tanawar_test -f migrations/005_operators.s
 psql -h localhost -U tanawar_owner -d tanawar_test -f migrations/006_announcements_feedback.sql
 psql -h localhost -U tanawar_owner -d tanawar_test -f migrations/007_platform_settings.sql
 psql -h localhost -U tanawar_owner -d tanawar_test -f migrations/008_spoken_languages.sql
+psql -h localhost -U tanawar_owner -d tanawar_test -f migrations/009_moderation.sql
 psql -h localhost -U tanawar_owner -d tanawar_test -f seed.sql
 ~~~
 

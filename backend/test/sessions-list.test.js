@@ -16,9 +16,12 @@ test("sessions API: list", { skip: !url && "set TEST_DATABASE_URL to run" }, asy
   await new Promise((resolve) => (server = app.listen(0, resolve)));
   const base = `http://localhost:${server.address().port}/api`;
   const created = [];
+  let linaMajor; // restored in after()
+  const LINA = "(select id from users where matricule = '202131012347')";
   after(async () => {
     server.close();
     await pool.query("delete from study_sessions where public_id = any($1::uuid[])", [created]);
+    if (linaMajor) await pool.query(`update user_profiles set department_id = $1 where user_id = ${LINA}`, [linaMajor]);
     await pool.end();
   });
 
@@ -34,6 +37,10 @@ test("sessions API: list", { skip: !url && "set TEST_DATABASE_URL to run" }, asy
   };
   const login = async (matricule) => (await call("/auth/login", { method: "POST", body: { matricule, password: "demo1234" } })).data.token;
 
+  // GET /sessions only lists sessions whose host is in the viewer's major (listVisibleSessions): for this test, Lina
+  // (Électronique in seed.sql) hosts for Sara and Yacine (Informatique), so she is moved to Informatique until the end.
+  linaMajor = (await pool.query(`select department_id from user_profiles where user_id = ${LINA}`)).rows[0].department_id;
+  await pool.query(`update user_profiles set department_id = (select id from departments where name = 'Informatique') where user_id = ${LINA}`);
   // Host: Lina. Students: Sara and Yacine. Days 120+ so they never overlap with the other test files.
   const host = await login("202131012347");
   const sara = await login("202131012345");

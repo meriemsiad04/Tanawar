@@ -41,4 +41,9 @@ alter table platform_settings
   add constraint platform_settings_maintenance_ck check (not maintenance_mode or length(btrim(maintenance_message)) > 0),
   add constraint platform_settings_support_ck     check (support_email = '' or support_email ~ '^[^\s@]+@[^\s@]+\.[^\s@]{2,}$');
 
+-- Verification documents can be as large as the biggest "Maximum document size" (20 MB); the API applies the setting.
+alter table verification_submissions
+  drop constraint if exists verification_submissions_size_ck,
+  add constraint verification_submissions_size_ck check (size_bytes between 1 and 20 * 1024 * 1024);
+
 commit;

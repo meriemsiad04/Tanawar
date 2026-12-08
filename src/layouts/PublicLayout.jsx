@@ -3,6 +3,7 @@ import Navbar from "../Components/layoutC/Navbar.jsx";
 import Footer from "../Components/layoutC/Footer.jsx";
 import Login from "../pages/auth/Login.jsx";
 import Register from "../pages/auth/Register.jsx";
+import ForgetPsw from "../pages/auth/ForgetPsw.jsx";
 import Icon from "../Components/uiC/Icon.jsx";
 import { HOME_BY_ROLE, clearAccountNotice, readAccountNotice } from "../services/authService.js";
 import { SignInContext, SignUpContext } from "../hooks/useSignIn.js";
@@ -13,7 +14,7 @@ import { SignInContext, SignUpContext } from "../hooks/useSignIn.js";
  */
 export default function PublicLayout({ children }) {
   // Only one auth pop-up at a time. `registerKey` gives each sign-up a fresh form.
-  const [modal, setModal] = useState(null); // null | "signIn" | "signUp"
+  const [modal, setModal] = useState(null); // null | "signIn" | "signUp" | "forgot"
   const [registerKey, setRegisterKey] = useState(0);
   const [googleSignUp, setGoogleSignUp] = useState(null);
   // Set when an admin suspended / banned the account and the session was ended (authService).
@@ -59,8 +60,10 @@ export default function PublicLayout({ children }) {
         onClose={close}
         onSuccess={handleSignedIn}
         onCreateAccount={() => openSignUp()}
+        onForgotPassword={() => setModal("forgot")}
         onGoogleRegistration={(google) => openSignUp(google)}
       />
+      <ForgetPsw open={modal === "forgot"} onClose={close} onBackToSignIn={openSignIn} />
       <Register
         key={registerKey}
         open={modal === "signUp"}

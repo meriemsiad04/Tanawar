@@ -5,7 +5,8 @@
  *   PATCH /admin/settings { ...changed }  → same shape                             super admin only
  *         422 INVALID_SETTING { field } for an unknown key or a value out of range.
  *         One change-log entry per save, listing every changed field with display values.
- *   GET   /platform/status                → what a signed-out visitor needs (maintenance, registration open…)
+ *   GET   /platform/status                → what the public and student screens need (maintenance, registration open,
+ *                                           accepted documents, support e-mail, session and file limits)
  *
  * Keys, types and ranges are SETTINGS_SECTIONS in src/services/adminSystemService.js: keep both in step.
  */
@@ -158,5 +159,11 @@ platformRouter.get("/status", async (req, res) => {
     acceptedDocuments: s.acceptedDocuments,
     maxDocumentMb: s.maxDocumentMb,
     supportEmail: s.supportEmail || null,
+    // What the student forms check before sending (the server checks them again).
+    instantSessions: s.instantSessions,
+    maxSeats: s.maxSeats,
+    maxDurationMin: s.maxDurationMin,
+    maxResourceMb: s.maxResourceMb,
+    studyRoomsEnabled: s.studyRoomsEnabled,
   });
 });

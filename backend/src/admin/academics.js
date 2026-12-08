@@ -26,6 +26,9 @@ const idOf = (req) => {
 };
 
 /** Cleaned values of the fields present in `body`; throws 422 { fields } for the ones that are wrong. */
+/** An id as the API sends it back (bigint as text, e.g. "8") or as a number → a positive integer, or null. */
+const toId = (v) => (Number.isInteger(v) && v > 0 ? v : typeof v === "string" && /^[1-9]\d{0,15}$/.test(v) ? Number(v) : null);
+
 function readFields(body, { partial, fields: wanted }) {
   const out = {};
   const bad = {};
@@ -41,11 +44,11 @@ function readFields(body, { partial, fields: wanted }) {
     if (out.name.length < 2 || out.name.length > max) bad.name = `Between 2 and ${max} characters.`;
   }
   if (need("facultyId")) {
-    out.facultyId = Number.isInteger(body.facultyId) ? body.facultyId : null;
+    out.facultyId = toId(body.facultyId);
     if (!out.facultyId) bad.facultyId = "Choose a faculty.";
   }
   if (need("departmentId")) {
-    out.departmentId = Number.isInteger(body.departmentId) ? body.departmentId : null;
+    out.departmentId = toId(body.departmentId);
     if (!out.departmentId) bad.departmentId = "Choose the field (major) this module belongs to.";
   }
   if (wanted.includes("isActive") && has("isActive")) {
@@ -264,12 +267,13 @@ adminAcademicsRouter.delete("/modules/:id", canManage, async (req, res) => {
 // Curriculum: the modules one major teaches at one level (replaces the whole set)
 // -----------------------------------------------------------------------------
 adminAcademicsRouter.put("/curriculum", canManage, async (req, res) => {
-  const { departmentId, level, moduleIds } = req.body ?? {};
+  const { level, moduleIds } = req.body ?? {};
+  const departmentId = toId(req.body?.departmentId);
   const fields = {};
-  if (!Number.isInteger(departmentId)) fields.departmentId = "Choose a major.";
+  if (!departmentId) fields.departmentId = "Choose a major.";
   if (!LEVELS.includes(level)) fields.level = "Choose a level.";
-  const ids = Array.isArray(moduleIds) ? [...new Set(moduleIds)] : null;
-  if (!ids || ids.length > 200 || ids.some((n) => !Number.isInteger(n))) fields.moduleIds = "Invalid module list.";
+  const ids = Array.isArray(moduleIds) ? [...new Set(moduleIds.map(toId))] : null;
+  if (!ids || ids.length > 200 || ids.some((n) => !n)) fields.moduleIds = "Invalid module list.";
   if (Object.keys(fields).length) throw invalid(fields);
 
   await transaction(async (c) => {
@@ -295,8 +299,8 @@ adminAcademicsRouter.put("/curriculum", canManage, async (req, res) => {
 adminAcademicsRouter.post("/locations", canManage, async (req, res) => {
   const body = req.body ?? {};
   const v = readFields(body, { fields: ["name"] });
-  const facultyId = body.facultyId == null ? null : body.facultyId;
-  if (facultyId !== null && !(Number.isInteger(facultyId) && (await queryOne("select 1 from faculties where id = $1", [facultyId])))) {
+  const facultyId = body.facultyId == null ? null : toId(body.facultyId);
+  if (body.facultyId != null && !(facultyId && (await queryOne("select 1 from faculties where id = $1", [facultyId])))) {
     throw invalid({ facultyId: "Choose a faculty." });
   }
   if (v.name.length > 120) throw invalid({ name: "Between 2 and 120 characters." });
@@ -313,8 +317,8 @@ adminAcademicsRouter.patch("/locations/:id", canManage, async (req, res) => {
   const v = readFields(body, { partial: true, fields: ["name", "isActive"] });
   if (v.name && v.name.length > 120) throw invalid({ name: "Between 2 and 120 characters." });
   if (body.facultyId !== undefined) {
-    const f = body.facultyId;
-    if (f !== null && !(Number.isInteger(f) && (await queryOne("select 1 from faculties where id = $1", [f])))) throw invalid({ facultyId: "Choose a faculty." });
+    const f = body.facultyId === null ? null : toId(body.facultyId);
+    if (body.facultyId !== null && !(f && (await queryOne("select 1 from faculties where id = $1", [f])))) throw invalid({ facultyId: "Choose a faculty." });
     v.facultyId = f;
   }
   try {

@@ -40,6 +40,7 @@ const ADMIN_NAV = [
     items: [
       { key: "changelog", label: "Change log", icon: "history", href: "/admin/changelog" },
       { key: "operators", label: "Operators", icon: "userCog", href: "/admin/operators" },
+      { key: "logins", label: "Sign-ins", icon: "key", href: "/admin/logins" },
       { key: "settings", label: "Settings", icon: "gear", href: "/admin/settings" },
     ],
   },

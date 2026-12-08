@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import ReportDialog from "../../Components/sharedC/ReportDialog.jsx";
 import Avatar from "../../Components/uiC/Avatar.jsx";
 import Icon from "../../Components/uiC/Icon.jsx";
 import SessionStatusBadge from "../../Components/sharedC/SessionStatusBadge.jsx";
@@ -200,6 +201,7 @@ const isEmbeddable = (url) => {
 function Room({ s: loaded }) {
   const actions = useSessionActions({ onDeleted: () => window.location.assign("/app/sessions") });
   const [removedCount, setRemovedCount] = useState(0); // participants the host removed on this page
+  const [reporting, setReporting] = useState(false);
   const edited = actions.apply([loaded])[0] ?? loaded; // with the host's edits
   const s = { ...edited, joined: Math.max(0, (edited.joined ?? 0) - removedCount) };
   const startsAt = useMemo(() => new Date(s.startsAt).getTime(), [s.startsAt]);
@@ -215,7 +217,19 @@ function Room({ s: loaded }) {
 
   return (
     <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5">
-      <a href="/app" className="w-fit text-sm font-bold text-primary-text hover:underline">‹ Back to dashboard</a>
+      <div className="flex items-center justify-between gap-3">
+        <a href="/app" className="w-fit text-sm font-bold text-primary-text hover:underline">‹ Back to dashboard</a>
+        {s.myStatus !== "host" && (
+          <button
+            type="button"
+            onClick={() => setReporting(true)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-[13px] font-bold text-fg-3 hover:text-live focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          >
+            <Icon name="flag" size="sm" /> Report this session
+          </button>
+        )}
+      </div>
+      {reporting && <ReportDialog target={{ type: "session", id: s.id, label: s.title }} onClose={() => setReporting(false)} />}
       {actions.notice && <p role="status" className="text-[13px] font-bold text-fg">{actions.notice}</p>}
       {actions.error && <p role="alert" className="text-[13px] font-bold text-live">{actions.error}</p>}
       <section className="flex flex-col gap-5 rounded-[22px] border border-line bg-surface p-6">

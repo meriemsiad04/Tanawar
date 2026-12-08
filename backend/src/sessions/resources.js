@@ -21,7 +21,9 @@ import { hasPermission } from "../auth/middleware.js";
 import { HttpError } from "../http.js";
 import { findSession } from "./sessions.js";
 
-const MAX_BYTES = 10 * 1024 * 1024; // same as the Create Session form
+// The largest "Maximum file size" an admin can choose (Admin > Settings); the setting itself is checked by the
+// database (resources_before_insert: FILE_TOO_LARGE above platform_settings.max_upload_size_mb).
+const MAX_BYTES = 50 * 1024 * 1024;
 const ALLOWED = ["application/pdf", "image/png", "image/jpeg"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

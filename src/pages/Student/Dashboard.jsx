@@ -12,6 +12,7 @@ import OwnerSessionDialogs from "../../Components/sharedC/OwnerSessionDialogs.js
 import ModuleCard from "../../Components/sharedC/ModuleCard.jsx";
 import SuggestedStudentCard from "../../Components/sharedC/SuggestedStudentCard.jsx";
 import StudyWithMePanel from "../../Components/sharedC/StudyWithMePanel.jsx";
+import AnnouncementsFeed from "../../Components/sharedC/AnnouncementsFeed.jsx";
 import {
   answerJoinRequest,
   canManage,
@@ -419,6 +420,8 @@ export default function Dashboard({ user = { name: "Meriem" } }) {
         onConfirm={actions.confirmLeave}
         onCancel={actions.cancelLeave}
       />
+
+      <AnnouncementsFeed />
 
       {/* Two columns from lg (≥1024px). Row 1: greeting | "Create session" (bottom-aligned with the greeting).
           Row 2: main column | the user's sessions, so both columns start at the same height.

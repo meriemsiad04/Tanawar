@@ -34,7 +34,10 @@ test("admin API: system (platform settings, logins)", { skip: !url && "set TEST_
   assert.ok(admin && student, "the seed accounts sign in");
 
   // Whatever a test changes, the database goes back to the platform defaults.
-  const DEFAULTS = { registrationOpen: true, instantSessions: true, maxSeats: 200, maintenanceMode: false, maintenanceMessage: "" };
+  const DEFAULTS = {
+    registrationOpen: true, instantSessions: true, maxSeats: 200, maintenanceMode: false, maintenanceMessage: "",
+    acceptedDocuments: ["student_card", "enrollment_certificate"], maxDocumentMb: 5,
+  };
   after(async () => {
     await call("/admin/settings", { token: admin, method: "PATCH", body: DEFAULTS });
     server.close();
@@ -66,6 +69,8 @@ test("admin API: system (platform settings, logins)", { skip: !url && "set TEST_
     await bad({ nope: true }, "nope");
     await bad({ acceptedDocuments: [] }, "acceptedDocuments");
     await bad({ supportEmail: "not an email" }, "supportEmail");
+    // Maintenance needs a message: start from an empty one, whatever an earlier run left.
+    await call("/admin/settings", { token: admin, method: "PATCH", body: { maintenanceMessage: "" } });
     await bad({ maintenanceMode: true }, "maintenanceMessage");
 
     const saved = await call("/admin/settings", { token: admin, method: "PATCH", body: { maxSeats: 30, instantSessions: false, registrationOpen: true } });
@@ -90,6 +95,33 @@ test("admin API: system (platform settings, logins)", { skip: !url && "set TEST_
     assert.equal(seats.status, 422);
     assert.ok(seats.data.fields.seats);
     await call("/admin/settings", { token: admin, method: "PATCH", body: { maxSeats: 200, instantSessions: true } });
+  });
+
+  await t.test("settings are applied: accepted documents and document size at sign-up", async () => {
+    const matricule = String(Date.now()).slice(-12);
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    const register = async (documentType, file = png) => {
+      const body = new FormData();
+      const values = { method: "email", email: `docs${matricule}@tanawar.dev`, password: "secret123", fullName: "Docs Student", matricule, documentType };
+      for (const [key, value] of Object.entries(values)) body.append(key, value);
+      body.append("document", new Blob([file]), "card.png");
+      const res = await fetch(`${base}/auth/register`, { method: "POST", body });
+      return { status: res.status, data: await res.json() };
+    };
+    await call("/admin/settings", { token: admin, method: "PATCH", body: { acceptedDocuments: ["student_card"], maxDocumentMb: 1 } });
+    const status = (await call("/platform/status")).data;
+    assert.deepEqual([status.acceptedDocuments, status.maxDocumentMb], [["student_card"], 1]);
+    assert.equal(typeof status.maxResourceMb, "number");
+
+    const wrongType = await register("enrollment_certificate");
+    assert.equal(wrongType.status, 422);
+    assert.ok(wrongType.data.fields.documentType);
+    const big = Buffer.concat([png, Buffer.alloc(1024 * 1024 + 10)]);
+    const tooBig = await register("student_card", big);
+    assert.equal(tooBig.status, 413);
+    assert.ok(tooBig.data.fields.document);
+    assert.equal((await pool.query("select count(*)::int as n from users where matricule = $1", [matricule])).rows[0].n, 0, "nothing was created");
+    await call("/admin/settings", { token: admin, method: "PATCH", body: { acceptedDocuments: DEFAULTS.acceptedDocuments, maxDocumentMb: 5 } });
   });
 
   await t.test("settings are applied: closed registrations and maintenance mode", async () => {

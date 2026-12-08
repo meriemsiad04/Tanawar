@@ -186,7 +186,12 @@ adminOperatorsRouter.post("/", manage, async (req, res) => {
         )
       ).rows[0];
       await db.query("insert into user_settings (user_id) values ($1)", [user.id]);
-      await db.query("insert into operators (user_id, role, status, permissions) values ($1, $2, 'invited', $3)", [user.id, role, permissions]);
+      // operators_invite_ck wants an invited row to carry a token hash from the start: a random one here, replaced by
+      // the real link's hash just below (same transaction).
+      await db.query(
+        "insert into operators (user_id, role, status, permissions, invite_token_hash) values ($1, $2, 'invited', $3, $4)",
+        [user.id, role, permissions, hashToken(randomBytes(32).toString("base64url"))],
+      );
       const op = { uid: user.id, id: user.public_id, fullName, email, role, matricule: user.matricule };
       const token = await issueInvitation(db, op, req.user.id);
       await audit(db, req.user, {

@@ -23,6 +23,17 @@ export const peopleRouter = Router();
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const LIVE = "u.role = 'student' and u.deleted_at is null and u.status = 'active' and u.verification_status = 'approved'";
 
+/** The languages a student speaks (profile form). [] until migration 008 (user_spoken_languages) is applied. */
+async function spokenLanguagesOf(userId) {
+  try {
+    const { rows } = await query("select language from user_spoken_languages where user_id = $1 order by position", [userId]);
+    return rows.map((r) => r.language);
+  } catch (err) {
+    if (err.code === "42P01") return []; // undefined_table
+    throw err;
+  }
+}
+
 const notFound = () => new HttpError(404, "STUDENT_NOT_FOUND", "Student not found.");
 
 async function target(publicId) {
@@ -131,6 +142,7 @@ peopleRouter.get("/:id", requireAuth, requireVerified, async (req, res) => {
       ratingCount: r.rating_count,
       sessionsGiven: r.sessions_given,
       strongModules: r.strong_modules,
+      spokenLanguages: await spokenLanguagesOf(otherId),
       interests: [],
       friendStatus: otherId === req.user.id ? "self" : await friendStatusOf(req.user.id, otherId),
       myRating: r.my_rating ?? null,

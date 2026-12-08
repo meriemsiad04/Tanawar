@@ -9,6 +9,7 @@ import { removeDocument, storeDocument, uploadDocument } from "./documents.js";
 import { createRegistrationToken, readRegistrationToken, verifyGoogleToken } from "./google.js";
 import { requireAuth } from "./middleware.js";
 import { createSession, hashToken } from "./sessions.js";
+import { platformSettings } from "../system/settings.js";
 import { assertNotBlocked, findUser, publicUser } from "./users.js";
 import { MATRICULE_PATTERN, text, validateRegistration } from "./validate.js";
 
@@ -58,8 +59,9 @@ authRouter.post("/register", limit(20), uploadDocument, async (req, res) => {
   const input = validateRegistration(body);
   // For Google, the identity comes from the token we signed, never from the form.
   const google = input.method === "google" ? readRegistrationToken(body.registrationToken) : null;
+  if (google) await assertGoogleSignUpAllowed();
   const passwordHash = google ? null : await bcrypt.hash(input.password, BCRYPT_ROUNDS);
-  const document = await storeDocument(req.file);
+  const document = await storeDocument(req.file, input.documentType);
 
   let userId;
   try {
@@ -87,10 +89,19 @@ authRouter.post("/register", limit(20), uploadDocument, async (req, res) => {
   res.status(201).json(await signedIn(user, req));
 });
 
+/** Admin > Settings > "Allow Google sign-up" (on if the settings can't be read). */
+async function assertGoogleSignUpAllowed() {
+  const allowed = await platformSettings().then((s) => s.googleSignUp, () => true);
+  if (!allowed) {
+    throw new HttpError(403, "GOOGLE_SIGN_UP_DISABLED", "Creating an account with Google is turned off for now. Sign up with your email instead.");
+  }
+}
+
 authRouter.post("/google", limit(100), async (req, res) => {
   const google = await verifyGoogleToken(text(req.body?.idToken));
   const user = await findUser("u.google_sub = $1", [google.sub]);
   if (user) return res.json(await signedIn(user, req));
+  await assertGoogleSignUpAllowed(); // signing in with an existing Google account still works
   res.json({
     registrationRequired: true,
     registrationToken: createRegistrationToken(google),

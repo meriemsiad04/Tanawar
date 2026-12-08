@@ -25,10 +25,13 @@ test("sessions API: list, read, resources, approval", { skip: !url && "set TEST_
   const base = `http://localhost:${server.address().port}/api`;
   const created = [];
   const requireApproval = (on) => pool.query("update platform_settings set require_session_approval = $1", [on]);
+  let linaMajor; // restored in after()
+  const LINA = "(select id from users where matricule = '202131012347')";
   after(async () => {
     server.close();
     await requireApproval(false);
     await pool.query("delete from study_sessions where public_id = any($1::uuid[])", [created]);
+    if (linaMajor) await pool.query(`update user_profiles set department_id = $1 where user_id = ${LINA}`, [linaMajor]);
     await pool.end();
     await rm(uploads, { recursive: true, force: true });
   });
@@ -49,6 +52,10 @@ test("sessions API: list, read, resources, approval", { skip: !url && "set TEST_
     (await call("/auth/login", { method: "POST", body: { matricule, password } })).data.token;
 
   const admin = await login("100000000001", "admin1234");
+  // GET /sessions only lists sessions whose host is in the viewer's major (listVisibleSessions): for this test, Lina
+  // (Électronique in seed.sql) hosts for Sara and Yacine (Informatique), so she is moved to Informatique until the end.
+  linaMajor = (await pool.query(`select department_id from user_profiles where user_id = ${LINA}`)).rows[0].department_id;
+  await pool.query(`update user_profiles set department_id = (select id from departments where name = 'Informatique') where user_id = ${LINA}`);
   const sara = await login("202131012345");
   const yacine = await login("202131012346");
   const lina = await login("202131012347");
@@ -205,7 +212,8 @@ test("sessions API: list, read, resources, approval", { skip: !url && "set TEST_
     const mine = await listed(lina, refused.id);
     assert.deepEqual([mine.status, mine.statusReason], ["rejected", "Room is closed that day"]);
     const detail = (await call(`/admin/sessions/${refused.id}`, { token: admin })).data;
-    assert.deepEqual([detail.status, detail.location, detail.participants, detail.notes], ["rejected", "Amphi B", [], null]);
+    // notes: [] once migration 009 (session_admin_notes) is applied, null ("not available yet") before it.
+    assert.deepEqual([detail.status, detail.location, detail.participants, detail.notes ?? []], ["rejected", "Amphi B", [], []]);
     assert.deepEqual(detail.history.map((h) => h.action), ["submitted", "rejected"]);
 
     // The reason is optional in the form, required by the table.

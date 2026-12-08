@@ -4,6 +4,11 @@ import { config } from "./config.js";
 
 export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 10 });
 
+// An idle connection can be closed by the server (PostgreSQL restarted, database recreated, admin command). Without a
+// listener, pg turns that into an uncaught error and the whole API stops. The pool drops that connection and opens a new
+// one on the next query, so logging is enough.
+pool.on("error", (err) => console.error("Database connection lost (the pool will reconnect):", err.message));
+
 export const query = (text, params) => pool.query(text, params);
 
 /** Runs `work(client)` in one transaction: everything it does is kept, or nothing. */

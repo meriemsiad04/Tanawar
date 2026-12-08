@@ -5,6 +5,8 @@ import Dropdown from "../../Components/uiC/Dropdown.jsx";
 import Icon from "../../Components/uiC/Icon.jsx";
 import { fieldShell } from "../../Components/uiC/fieldShell.js";
 import ResourceCard from "../../Components/sharedC/ResourceCard.jsx";
+import ReportDialog from "../../Components/sharedC/ReportDialog.jsx";
+import { getSession } from "../../services/authService.js";
 import { useAsync } from "../../hooks/useAsync.js";
 import { RESOURCE_KINDS, listResources } from "../../services/resourcesService.js";
 
@@ -26,6 +28,8 @@ const byLabel = (a, b) => a.label.localeCompare(b.label);
 export default function ResourcesP() {
   const { status, data, reload } = useAsync(listResources);
   const [kind, setKind] = useState("");
+  const [reporting, setReporting] = useState(null); // the resource being reported
+  const myId = getSession()?.user?.id;
   const [query, setQuery] = useState("");
   const [module, setModule] = useState(() => fromUrl().module);
   const [session, setSession] = useState(() => fromUrl().session);
@@ -143,7 +147,12 @@ export default function ResourcesP() {
       ) : shown.length ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((r) => (
-            <ResourceCard key={r.id} resource={r} onSession={(id) => pickSession(id)} />
+            <ResourceCard
+              key={r.id}
+              resource={r}
+              onSession={(id) => pickSession(id)}
+              onReport={r.author?.id && r.author.id === myId ? undefined : () => setReporting(r)}
+            />
           ))}
         </div>
       ) : (
@@ -156,6 +165,7 @@ export default function ResourcesP() {
           )}
         </Note>
       )}
+      {reporting && <ReportDialog target={{ type: "resource", id: reporting.id, label: reporting.title }} onClose={() => setReporting(null)} />}
     </>
   );
 }
