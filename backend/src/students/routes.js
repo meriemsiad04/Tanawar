@@ -10,6 +10,7 @@ import { rateLimit } from "express-rate-limit";
 import { query, queryOne } from "../db.js";
 import { HttpError } from "../http.js";
 import { requireAuth, requireVerified } from "../auth/middleware.js";
+import { MODULES_OF } from "./fragments.js";
 
 export const studentsRouter = Router();
 
@@ -21,17 +22,6 @@ studentsRouter.use(requireAuth, requireVerified, (req, res, next) => {
   if (req.user.role !== "student") throw new HttpError(403, "STUDENTS_ONLY", "This is for students only.");
   next();
 });
-
-/**
- * A student's modules (strong first, then favorites), one row per module, as a subquery.
- * `userId` is SQL ("$1" or "u.id"), always one of the fixed strings in this file, never user input.
- */
-const MODULES_OF = (userId) => `
-  select module_id, min(rank) as rank from (
-    select module_id, position as rank from user_strong_modules where user_id = ${userId}
-    union all
-    select module_id, 100 + position from user_favorite_modules where user_id = ${userId}
-  ) x group by module_id`;
 
 /** Average rating (1 decimal) and count, for the student `u`. */
 const RATING = `
