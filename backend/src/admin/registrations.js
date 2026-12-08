@@ -9,12 +9,12 @@ import { Router } from "express";
 import { config } from "../config.js";
 import { pool, queryOne } from "../db.js";
 import { HttpError } from "../http.js";
-import { requireAdmin, requireAuth } from "../auth/middleware.js";
+import { requireAuth, requirePermission } from "../auth/middleware.js";
 import { text } from "../auth/validate.js";
 import { sendRejectionEmail } from "./rejectionEmail.js";
 
 export const adminRegistrationsRouter = Router();
-const reviewers = [requireAuth, requireAdmin];
+const reviewers = [requireAuth, requirePermission("registrations.review")];
 
 const notFound = () => new HttpError(404, "REGISTRATION_NOT_FOUND", "Registration not found.");
 const submissionId = (value) => {

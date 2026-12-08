@@ -137,6 +137,7 @@ export default function UserManagementP() {
   const first = (page - 1) * pageSize + 1;
   const dialog = {
     id: openId,
+    preview: items.find((s) => s.id === openId) ?? null,
     position: index >= 0 ? { index: first + index, total } : null,
     // open(), not show(): in "All students" the neighbour may need the other dialog.
     onPrev: index > 0 ? () => open(items[index - 1]) : null,

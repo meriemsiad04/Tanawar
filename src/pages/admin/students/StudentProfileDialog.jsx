@@ -22,6 +22,7 @@ import {
   getRegistrationDocument,
   rejectRegistration,
 } from "../../../services/verificationService.js";
+import PreviewSummary from "./PreviewSummary.jsx";
 import { adminErrorText, fmtDateTime, fmtDay, fmtDuration, initialsOf } from "./format.js";
 
 const SAFE_PREVIEW_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
@@ -39,7 +40,7 @@ const textareaCls =
  * aggregate activity, account status and the moderation history, and runs verify / reject / suspend / ban / reinstate / delete.
  * Previous / Next walk through the directory's current page.
  */
-export default function StudentProfileDialog({ id, position, onPrev, onNext, onClose, onChanged }) {
+export default function StudentProfileDialog({ id, preview, position, onPrev, onNext, onClose, onChanged }) {
   const panelRef = useRef(null);
   const titleId = useId();
   const [tick, setTick] = useState(0);
@@ -63,6 +64,7 @@ export default function StudentProfileDialog({ id, position, onPrev, onNext, onC
   // Only this student's data: while Previous / Next loads, the old profile isn't shown under the new id.
   const s = state.id === id ? state.student : null;
   const loadError = state.id === id ? state.error : null;
+  const quick = s ?? (preview?.id === id ? preview : null);
   const refresh = (message) => {
     setTick((t) => t + 1);
     onChanged?.(message);
@@ -89,9 +91,9 @@ export default function StudentProfileDialog({ id, position, onPrev, onNext, onC
       >
         {/* Header */}
         <header className="flex items-center gap-3 border-b border-line px-5 py-4 sm:px-6">
-          <Avatar initials={initialsOf(s?.fullName)} src={s?.avatarUrl} size={44} className="bg-accent-soft !text-accent-ink" />
+          <Avatar initials={initialsOf(quick?.fullName)} src={quick?.avatarUrl} size={44} className="bg-accent-soft !text-accent-ink" />
           <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="truncate text-lg font-extrabold leading-6 text-fg">{s?.fullName ?? "Student"}</h2>
+            <h2 id={titleId} className="truncate text-lg font-extrabold leading-6 text-fg">{quick?.fullName ?? "Student"}</h2>
             {s && (
               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                 <VerificationStatusBadge status={s.verificationStatus} />
@@ -124,7 +126,7 @@ export default function StudentProfileDialog({ id, position, onPrev, onNext, onC
               <Button size="s" variant="outline" onClick={() => setTick((t) => t + 1)}>Try again</Button>
             </div>
           ) : !s ? (
-            <p role="status" className="px-6 py-16 text-center text-sm text-fg-2">Loading profile…</p>
+            quick ? <PreviewSummary student={quick} label="Loading the full profile…" /> : <p role="status" className="px-6 py-16 text-center text-sm text-fg-2">Loading profile…</p>
           ) : (
             <div className="grid grid-cols-1 gap-5 p-5 sm:p-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
               <div className="flex min-w-0 flex-col gap-5">

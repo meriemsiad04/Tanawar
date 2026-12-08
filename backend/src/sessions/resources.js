@@ -17,6 +17,7 @@ import multer from "multer";
 import { detectType } from "../auth/documents.js";
 import { config } from "../config.js";
 import { query, queryOne } from "../db.js";
+import { hasPermission } from "../auth/middleware.js";
 import { HttpError } from "../http.js";
 import { findSession } from "./sessions.js";
 
@@ -135,6 +136,7 @@ const findResource = async (req) => {
 
 resourcesRouter.get("/:resourceId/file", loadSession, async (req, res, next) => {
   const admin = req.user.role === "admin";
+  if (admin && !hasPermission(req.user, "resources.download")) throw new HttpError(403, "FORBIDDEN", "You don't have permission to do this.");
   if (!admin) {
     if (!req.isHost && !req.studySession.is_member)
       throw new HttpError(403, "NOT_A_PARTICIPANT", "Join this session to open its resources.");

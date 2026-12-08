@@ -357,10 +357,20 @@ export default function ProfileP() {
                   <ul className="flex flex-col gap-3">
                     {(r.reviews ?? []).map((rv) => (
                       <li key={rv.id} className="flex gap-3 rounded-[14px] border border-line p-3.5">
-                        <Avatar initials={initialsOf(rv.author)} size={36} className="bg-accent" />
+                        {rv.authorId ? (
+                          <a href={`/app/students/${encodeURIComponent(rv.authorId)}`} aria-label={`Open ${rv.author}'s profile`} className="h-fit rounded-full">
+                            <Avatar initials={initialsOf(rv.author)} size={36} className="bg-accent" />
+                          </a>
+                        ) : (
+                          <Avatar initials={initialsOf(rv.author)} size={36} className="bg-accent" />
+                        )}
                         <div className="flex min-w-0 flex-1 flex-col gap-1">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-sm font-bold text-fg">{rv.author}</span>
+                            {rv.authorId ? (
+                              <a href={`/app/students/${encodeURIComponent(rv.authorId)}`} className="text-sm font-bold text-fg hover:underline">{rv.author}</a>
+                            ) : (
+                              <span className="text-sm font-bold text-fg">{rv.author}</span>
+                            )}
                             <span className="text-xs text-fg-3">{fmtDate(rv.createdAt, { day: "numeric", month: "short", year: "numeric" })}</span>
                           </div>
                           <RatingStars value={rv.rating} />

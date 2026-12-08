@@ -30,7 +30,11 @@ The frontend calls it through `src/services/adminSessionsService.js` once `VITE_
   requests on the session but have no endpoint to decide them.
 - The **host** edits and deletes their own upcoming or running sessions (`PATCH` / `DELETE /sessions/:id`, see the
   contract in `sessionsService.js`). Delete is a soft cancel (`cancelled_by_host`).
-- Admins don't edit sessions. Moderation is limited to approve / reject (scheduled only), cancel, remove, notes and reports.
+- **Admins manage sessions directly and never have to approve one** (approval only exists while
+  `platform_settings.require_session_approval` is on). An admin can **create** a session (they are its host; it is published
+  at once, never queued), **edit** any pending or approved session that hasn't ended (same fields and rules as the host),
+  **delete** it (= cancel with a reason; nothing is erased) and **take students out** of it.
+  Approve / reject (scheduled only), notes and reports remain moderation tools.
 
 ## Status model
 
@@ -55,7 +59,7 @@ derived at request time:
 | --- | --- | --- | --- | --- |
 | Approve | `POST /admin/sessions/:id/approve` | `{}` | `pending`, **scheduled**, start time not passed | `approved` (published, host notified) |
 | Reject | `POST /admin/sessions/:id/reject` | `{ reason? }` | `pending`, **scheduled** | `rejected` (host notified, reason shown) |
-| Cancel | `POST /admin/sessions/:id/cancel` | `{ reason }` (≥ 10 chars) | `approved`, `active` | `cancelled` (host + participants notified) |
+| Delete (cancel) | `POST /admin/sessions/:id/cancel` | `{ reason }` (10–500 chars) | `pending`, `approved`, `active` | `cancelled` (host + participants notified; the reason is stored in `rejection_reason`) |
 | Remove | `POST /admin/sessions/:id/remove` | `{ reason }` (≥ 10 chars) | any, not removed | `removed`; also `pending → rejected`, `approved/active → cancelled` |
 
 → `204`. Errors: `409 INVALID_TRANSITION` (wrong state, e.g. another admin acted first, or approve/reject on an instant
@@ -117,6 +121,17 @@ The summary plus (any list the server can't provide yet is `null`, shown as "Not
 `history[].action`: `submitted`, `published`, `approved`, `rejected`, `cancelled`, `cancelled_by_host`, `removed`,
 `note_added`, `report_resolved`, `report_dismissed` (unknown values are shown generically). Resource `url`s must be
 `http(s)` (others aren't rendered as links). Contact details of participants (emails) are not needed and must not be sent.
+
+### Create, edit, take students out
+
+| Endpoint | Body | Result |
+| --- | --- | --- |
+| `POST /admin/sessions` | the student create form (`POST /sessions`) | `201` the session, detail shape. Host = the admin; `approved` at once even when approval is required. Visible to **every** student (an admin has no department). |
+| `PATCH /admin/sessions/:id` | the host's edit fields | `200` the session. Pending / approved, not ended; status unchanged (no "back to pending"). `422` field errors, `409 SESSION_IS_CLOSED`, `409 SESSION_OVERLAP`. |
+| `DELETE /admin/sessions/:id/participants/:userId` | | `204`; `404 PARTICIPANT_NOT_FOUND`; `409 SESSION_IS_CLOSED`. No notification type exists for it yet. |
+
+Code: `backend/src/sessions/admin.js` (+ `edit.js`, shared with the host's routes). Not built: `remove` (hidden from the UI) and
+notes / reports.
 
 ### Notes and reports
 

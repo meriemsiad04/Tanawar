@@ -9,6 +9,7 @@ import SessionParticipants from "../../Components/sharedC/SessionParticipants.js
 import { ALLOWED_FILE_ACCEPT } from "../../data/sessionOptions.js";
 import { useAsync } from "../../hooks/useAsync.js";
 import { useSessionActions } from "../../hooks/useSessionActions.js";
+import { studentPath } from "../../services/studentsService.js";
 import { canManage, deleteResource, downloadResource, getClassroom, isProtectedFile, uploadResource } from "../../services/sessionsService.js";
 
 const initialsOf = (n = "") => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
@@ -220,11 +221,19 @@ function Room({ s: loaded }) {
       <section className="flex flex-col gap-5 rounded-[22px] border border-line bg-surface p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-          <Avatar initials={initialsOf(s.host?.name)} src={s.host?.avatarUrl} size={44} className="bg-accent" />
+          {(() => {
+            const hostHref = s.host?.id && s.host.id !== "me" ? studentPath(s.host.id) : null;
+            const avatar = <Avatar initials={initialsOf(s.host?.name)} src={s.host?.avatarUrl} size={44} className="bg-accent" />;
+            return hostHref ? <a href={hostHref} aria-label={`Open ${s.host.name}'s profile`} className="rounded-full">{avatar}</a> : avatar;
+          })()}
           <div className="flex flex-col">
             <span className="text-xs font-extrabold uppercase leading-4 tracking-[0.14em] text-fg-3">Hosted by</span>
             <span className="flex items-center gap-1.5 text-[15px] font-bold leading-5 text-fg">
-              {s.host?.name}
+              {s.host?.id && s.host.id !== "me" ? (
+                <a href={studentPath(s.host.id)} className="hover:underline">{s.host.name}</a>
+              ) : (
+                s.host?.name
+              )}
               {s.host?.verified && <Icon name="verified" size="sm" label="Verified" className="!size-4 text-primary" />}
             </span>
           </div>

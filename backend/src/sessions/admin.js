@@ -7,23 +7,35 @@
  *   POST /admin/sessions/:id/approve    → 204   pending scheduled session whose start time has not passed
  *   POST /admin/sessions/:id/reject     { reason? } → 204   pending scheduled session
  *
- * A session waits for approval only while platform_settings.require_session_approval is on.
- * Not built yet: cancel, remove, internal notes, reports (the lists the server can't provide are null).
+ * An admin manages every session without having to approve it (approval only exists while
+ * platform_settings.require_session_approval is on):
+ *   POST   /admin/sessions                         the CreateSessionModal body → 201 the session (detail shape). The admin is
+ *                                                  the host and the session is published at once, never queued for review.
+ *   PATCH  /admin/sessions/:id                     the host's edit fields → the session (detail shape). Pending or approved
+ *                                                  sessions that haven't ended; the status is left as it is.
+ *   POST   /admin/sessions/:id/cancel              { reason } → 204   delete: the session is called off (no hard delete),
+ *                                                  the host and participants are notified
+ *   DELETE /admin/sessions/:id/participants/:userId → 204   takes a student out of the session
+ * Not built yet: remove, internal notes, reports (the lists the server can't provide are null).
  */
 import { Router } from "express";
-import { query, queryOne } from "../db.js";
+import { query, queryOne, transaction } from "../db.js";
 import { HttpError } from "../http.js";
-import { requireAdmin, requireAuth } from "../auth/middleware.js";
+import { requireAdmin, requireAuth, requirePermission } from "../auth/middleware.js";
 import { publicResource } from "./resources.js";
-import { SESSION_MODES, SESSION_TYPES, SESSION_VISIBILITIES, STUDY_LEVELS } from "./validate.js";
+import { SESSION_MODES, SESSION_TYPES, SESSION_VISIBILITIES, STUDY_LEVELS, validateNewSession } from "./validate.js";
+import { insertSession, resolveReferences, saveSessionEdit } from "./edit.js";
 import { TIME_ZONE } from "./attendance.js";
 
 export const adminSessionsRouter = Router();
 adminSessionsRouter.use(requireAuth, requireAdmin);
+const view = requirePermission("sessions.view");
+const moderate = requirePermission("sessions.moderate");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUSES = ["pending", "approved", "active", "completed", "cancelled", "rejected"];
 const DEFAULT_REJECTION = "No reason was given.";
+const REASON_MIN = 10;
 
 // The status an admin sees (displayStatus in sessions.js, but in SQL so it can be filtered).
 const DISPLAY_STATUS = `case
@@ -127,7 +139,7 @@ function parseList(input) {
   };
 }
 
-adminSessionsRouter.get("/", async (req, res) => {
+adminSessionsRouter.get("/", view, async (req, res) => {
   const { where, params, order, page, pageSize } = parseList(req.query);
   const [rows, count, facets] = await Promise.all([
     query(`${SELECT} ${FROM} ${where} ${order} limit $${params.length + 1} offset $${params.length + 2}`, [
@@ -179,12 +191,14 @@ function history(s) {
     const rejected = s.status === "rejected";
     events.push(entry(rejected ? "rejected" : "approved", s.reviewed_at, s.reviewer_name, rejected ? s.rejection_reason : null));
   }
-  if (s.cancelled_at) events.push(entry("cancelled_by_host", s.cancelled_at, s.host_name));
+  // An admin's cancellation keeps its reason in rejection_reason; the host's has none.
+  if (s.cancelled_at)
+    events.push(s.rejection_reason ? entry("cancelled", s.cancelled_at, null, s.rejection_reason) : entry("cancelled_by_host", s.cancelled_at, s.host_name));
   return events;
 }
 
-adminSessionsRouter.get("/:id", async (req, res) => {
-  const s = await findForAdmin(req.params.id);
+/** The detail shape for one session (what GET /admin/sessions/:id answers). */
+async function detail(s) {
   const [participants, resources, joinRequests] = await Promise.all([
     query(
       `select u.public_id, u.full_name, p.level, sm.joined_at
@@ -209,7 +223,7 @@ adminSessionsRouter.get("/:id", async (req, res) => {
     ),
   ]);
   const base = summary(s);
-  res.json({
+  return {
     ...base,
     meetingLink: s.meeting_url,
     location: s.location_name,
@@ -235,8 +249,10 @@ adminSessionsRouter.get("/:id", async (req, res) => {
     reports: null,
     history: history(s),
     notes: null,
-  });
-});
+  };
+}
+
+adminSessionsRouter.get("/:id", view, async (req, res) => res.json(await detail(await findForAdmin(req.params.id))));
 
 /** review_session() changes the row only while it is still pending, so two admins can't both decide. */
 async function review(req, res, approve, reason) {
@@ -254,12 +270,83 @@ async function review(req, res, approve, reason) {
   res.status(204).end();
 }
 
-adminSessionsRouter.post("/:id/approve", (req, res) => review(req, res, true, null));
+adminSessionsRouter.post("/:id/approve", moderate, (req, res) => review(req, res, true, null));
 
-adminSessionsRouter.post("/:id/reject", (req, res) => {
+adminSessionsRouter.post("/:id/reject", moderate, (req, res) => {
   const raw = req.body?.reason ?? "";
   if (typeof raw !== "string" || raw.trim().length > 500)
     throw new HttpError(422, "VALIDATION_ERROR", "500 characters at most.", { fields: { reason: "500 characters at most." } });
   // The table requires a reason on a rejected session; the form's is optional.
   return review(req, res, false, raw.trim() || DEFAULT_REJECTION);
+});
+
+// ----- The admin manages the session directly: create, edit, delete, take students out. -----
+
+/** An admin creates a session and hosts it. Published at once (an admin is never reviewed), whatever the settings say. */
+adminSessionsRouter.post("/", moderate, async (req, res) => {
+  const input = validateNewSession(req.body ?? {});
+  const references = await resolveReferences(input);
+  const created = await insertSession(req.user.id, input, references);
+  // The insert trigger queues a scheduled session while approval is required: an admin's goes straight out.
+  await query(
+    `update study_sessions set status = 'approved', reviewed_by = $2, reviewed_at = now() where id = $1 and status = 'pending'`,
+    [created.id, req.user.id],
+  );
+  res.status(201).json(await detail(await findForAdmin(created.public_id)));
+});
+
+/** The admin edits any pending or approved session that hasn't ended: same fields and rules as the host. */
+adminSessionsRouter.patch("/:id", moderate, async (req, res) => {
+  const session = await findForAdmin(req.params.id);
+  await saveSessionEdit(session, req.body, { mine: false });
+  res.json(await detail(await findForAdmin(req.params.id)));
+});
+
+/**
+ * Delete = cancel. Nothing is erased (docs/session-management.md, "no hard delete"): the session becomes "cancelled"
+ * with the admin's reason, pending join requests are cancelled, and the host and every participant are notified.
+ */
+adminSessionsRouter.post("/:id/cancel", moderate, async (req, res) => {
+  const reason = req.body?.reason;
+  if (typeof reason !== "string" || reason.trim().length < REASON_MIN || reason.trim().length > 500) {
+    const message = `Give a reason of ${REASON_MIN} to 500 characters.`;
+    throw new HttpError(422, "VALIDATION_ERROR", message, { fields: { reason: message } });
+  }
+  const session = await findForAdmin(req.params.id);
+  const cancelled = await transaction(async (client) => {
+    const { rowCount } = await client.query(
+      `update study_sessions set status = 'cancelled', rejection_reason = $2
+        where id = $1 and status in ('pending', 'approved') and ends_at > now()`,
+      [session.id, reason.trim()],
+    );
+    if (!rowCount) return false;
+    await client.query(`update join_requests set status = 'cancelled' where session_id = $1 and status = 'pending'`, [session.id]);
+    await client.query(
+      `insert into notifications (recipient_id, type, actor_id, session_id)
+       select recipient, 'session_cancelled', $2, $1
+         from (select host_id as recipient from study_sessions where id = $1 and host_id <> $2
+               union select user_id from session_members where session_id = $1) r`,
+      [session.id, req.user.id],
+    );
+    return true;
+  });
+  if (!cancelled) throw new HttpError(409, "INVALID_TRANSITION", "This session is over or already cancelled.");
+  res.status(204).end();
+});
+
+/** The admin takes a student (public id) out of a session that hasn't ended. */
+adminSessionsRouter.delete("/:id/participants/:userId", moderate, async (req, res) => {
+  const session = await findForAdmin(req.params.id);
+  if (!["pending", "approved"].includes(session.status) || session.ends_at <= new Date())
+    throw new HttpError(409, "SESSION_IS_CLOSED", "This session is over or cancelled, so its participants can't change.");
+  const removed =
+    UUID.test(req.params.userId) &&
+    (await queryOne(
+      `delete from session_members sm using users u
+        where sm.session_id = $1 and sm.user_id = u.id and u.public_id = $2
+       returning sm.user_id`,
+      [session.id, req.params.userId],
+    ));
+  if (!removed) throw new HttpError(404, "PARTICIPANT_NOT_FOUND", "This student is not in the session.");
+  res.status(204).end();
 });

@@ -14,6 +14,7 @@ import {
   getRegistrationDocument,
   rejectRegistration,
 } from "../../../services/verificationService.js";
+import PreviewSummary from "./PreviewSummary.jsx";
 import { adminErrorText, fmtDateTime, initialsOf } from "./format.js";
 
 const SAFE_PREVIEW_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
@@ -29,7 +30,7 @@ const EMAIL_NOTES = {
  * Admin: check the document a student sent, then verify them or reject with a reason (the server e-mails it).
  * Previous / Next walk through the current tab's page.
  */
-export default function VerificationReviewDialog({ id, position, onPrev, onNext, onClose, onDecided, onOpenProfile }) {
+export default function VerificationReviewDialog({ id, preview, position, onPrev, onNext, onClose, onDecided, onOpenProfile }) {
   const panelRef = useRef(null);
   const titleId = useId();
   const [busy, setBusy] = useState(false);
@@ -51,6 +52,7 @@ export default function VerificationReviewDialog({ id, position, onPrev, onNext,
   // Only this student's data: while Previous / Next loads, the old one isn't shown under the new id.
   const student = state.id === id ? state.student : null;
   const error = state.id === id ? state.error : null;
+  const quick = student ?? (preview?.id === id ? preview : null);
 
   // ←/→ move between students (not while typing a reason or choosing its kind).
   const onKey = (e) => {
@@ -73,7 +75,7 @@ export default function VerificationReviewDialog({ id, position, onPrev, onNext,
       >
         <header className="flex items-center gap-3 border-b border-line px-5 py-4 sm:px-6">
           <h2 id={titleId} className="min-w-0 flex-1 truncate text-lg font-extrabold leading-6 text-fg">
-            {student ? `Documents of ${student.fullName}` : "Verification"}
+            {quick ? `Documents of ${quick.fullName}` : "Verification"}
           </h2>
           {position && (
             <span className="rounded-full border border-line px-3 py-1 text-[13px] font-semibold text-fg-2" aria-label={`Student ${position.index} of ${position.total}`}>
@@ -98,7 +100,7 @@ export default function VerificationReviewDialog({ id, position, onPrev, onNext,
               <Button size="s" variant="outline" onClick={() => setTick((t) => t + 1)}>Try again</Button>
             </div>
           ) : !student ? (
-            <p role="status" className="px-6 py-16 text-center text-sm text-fg-2">Loading…</p>
+            quick ? <PreviewSummary student={quick} label="Loading the document…" /> : <p role="status" className="px-6 py-16 text-center text-sm text-fg-2">Loading…</p>
           ) : (
             <Review key={student.id} student={student} busy={busy} setBusy={setBusy} onDecided={onDecided} onOpenProfile={onOpenProfile} />
           )}

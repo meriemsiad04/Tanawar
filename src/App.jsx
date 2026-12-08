@@ -126,6 +126,7 @@ export default function App() {
     const user = {
       fullName,
       level,
+      major: field,
       name: fullName?.split(" ")[0] ?? "",
       initials: initialsOf(fullName),
       avatarUrl,
