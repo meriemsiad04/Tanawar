@@ -18,7 +18,8 @@ import { getSettings, settingsStore } from "./settingsService.js";
  * data export, deactivation and deletion. Full contract: docs/settings.md.
  *
  * Expected backend contract (Bearer token; adjust here when the API is built):
- *   PUT    /auth/me/email     { email, currentPassword }        → user · 401 WRONG_PASSWORD · 409 EMAIL_TAKEN · 409 GOOGLE_ACCOUNT
+ *   PUT    /auth/me/email     { email, currentPassword }        → user + pendingEmail · 401 WRONG_PASSWORD · 409 EMAIL_TAKEN · 409 GOOGLE_ACCOUNT
+ *                             (the address changes once the link e-mailed to it is opened: POST /auth/verify-email)
  *   PUT    /auth/me/password  { currentPassword, newPassword }  → 204 · 401 WRONG_PASSWORD · 422 VALIDATION_ERROR
  *                             (the server signs out every OTHER device: the current token stays valid)
  *   GET    /auth/sessions                                       → [{ id, device, browser, os, location, lastActiveAt, createdAt, current }]
@@ -100,9 +101,11 @@ export async function changeEmail({ email, currentPassword }) {
       updateSessionUser(user);
       return user;
     }
+    // The server keeps the old address until the link sent to the new one is opened: it answers with pendingEmail.
     const user = await call("/auth/me/email", { method: "PUT", body: { email: next, currentPassword } });
-    updateSessionUser(user && typeof user === "object" ? user : { email: next });
-    return getSession()?.user;
+    const { pendingEmail, ...fields } = user && typeof user === "object" ? user : { email: next };
+    updateSessionUser(fields);
+    return { ...getSession()?.user, pendingEmail };
   } catch (err) {
     throw fieldError(err);
   }

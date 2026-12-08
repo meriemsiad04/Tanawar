@@ -1,6 +1,7 @@
 /** The Express app, without listening (so tests can start it on any port). */
 import cors from "cors";
 import express from "express";
+import { accountRouter as accountSecurityRouter } from "./account/routes.js";
 import { adminAcademicsRouter, catalogRouter } from "./admin/academics.js";
 import { adminAnalyticsRouter } from "./admin/analytics.js";
 import { adminAnnouncementsRouter, studentAnnouncementsRouter } from "./admin/announcements.js";
@@ -63,14 +64,15 @@ api.use("/operator-invitations", operatorInvitationsRouter);
 api.use("/admin", adminOverviewRouter);
 api.use("/join-requests", joinRequestsRouter);
 api.use("/notifications", notificationsRouter);
+// Password, email, devices, export, deactivate (src/account/). Full paths under /auth and /students.
+api.use(accountSecurityRouter);
 api.use("/students", accountRouter);
 api.use("/students", verificationRouter);
 api.use("/students", attendanceRouter);
 api.use("/students", profileRouter);
 api.use("/students", settingsRouter);
-// Suggestions, modules and friends (students/routes.js). Before peopleRouter, which has an earlier version of three of
-// these routes (/me/friends, /me/suggestions, /:id/friend-requests): this complete one answers first. Its "approved
-// student" check is on each of its routes, so the other /students routes (people.js) stay open to admins.
+// Suggestions, modules, friends and friend requests (students/routes.js), before peopleRouter's /students/:id routes.
+// Its "approved student" check is on each of its routes, so people.js stays open to admins.
 api.use("/students", studentsRouter);
 api.use("/students", peopleRouter);
 api.use("/", activityRouter);

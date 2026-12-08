@@ -99,8 +99,25 @@ authRouter.post("/google", limit(100), async (req, res) => {
 });
 
 // No sign-in needed: the link is often opened on another device. Holding the token is the proof.
+// The same link confirms a new e-mail address after a change (PUT /auth/me/email): the token's purpose says which.
+const EMAIL_CHANGE_ERRORS = {
+  EMAIL_TAKEN: "Another account already uses this email.",
+  GOOGLE_ACCOUNT: "Your email comes from your Google account, so it can’t be changed here.",
+};
 authRouter.post("/verify-email", limit(30), async (req, res) => {
-  await query("select verify_email($1)", [hashToken(text(req.body?.token))]);
+  const tokenHash = hashToken(text(req.body?.token));
+  const token = await queryOne("select purpose from auth_tokens where token_hash = $1", [tokenHash]);
+  if (token?.purpose !== "email_change") {
+    await query("select verify_email($1)", [tokenHash]);
+    return res.status(204).end();
+  }
+  try {
+    await query("select confirm_email_change($1)", [tokenHash]);
+  } catch (err) {
+    const message = String(err.code).startsWith("TW") && EMAIL_CHANGE_ERRORS[err.message];
+    if (message) throw new HttpError(409, err.message, message);
+    throw err;
+  }
   res.status(204).end();
 });
 

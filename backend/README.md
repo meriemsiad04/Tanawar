@@ -1,7 +1,8 @@
 # Tanawar API
 
-Node 22 + Express + PostgreSQL. So far: **authentication** and **Study With Me** (student side).
-Node 22 + Express + PostgreSQL. So far: **authentication** and **creating study sessions**.
+Node 22 + Express + PostgreSQL: authentication, account & security, student profiles and settings, study sessions,
+For you, friends and suggestions, notifications, Study With Me, and the admin area (registrations, students, sessions,
+study rooms, academics, announcements, feedback, analytics, operators, change log, platform settings).
 
 ## First run
 
@@ -31,6 +32,13 @@ Delete `.env.local` to go back to the in-browser demo.
 | `POST /api/auth/resend-verification` | sends a new link (signed in) |
 | `GET /api/auth/me` | the signed-in user |
 | `POST /api/auth/logout` · `/logout-all` | revoke this token · every token |
+| `PUT /api/auth/me/password` | `{ currentPassword, newPassword }` → `204`; signs out every other device |
+| `PUT /api/auth/me/email` | `{ email, currentPassword }` → the user + `pendingEmail`; e-mails a confirmation link to the new address |
+| `GET /api/auth/sessions` | signed-in devices → `[{ id, device, browser, os, location, lastActiveAt, createdAt, current }]` |
+| `DELETE /api/auth/sessions/:id` | sign that device out → `204` |
+| `GET /api/students/me/export` | everything stored about me, as a JSON file |
+| `POST /api/students/me/deactivate` | `{ currentPassword?, confirm: true }` → `204`; signing in again reactivates |
+| `DELETE /api/students/me` | `{ currentPassword?, confirm: "DELETE" }` → `204`; permanent |
 | `POST /api/sessions` | create a session (approved students); the creator becomes its host → `201` the session |
 | `PATCH /api/sessions/:id` | host only: edit the session (only the fields sent change) → the session |
 | `DELETE /api/sessions/:id` | host only: delete (cancel) the session → `204` |
@@ -47,7 +55,9 @@ Delete `.env.local` to go back to the in-browser demo.
 | `GET /api/students/me/suggestions` | up to 50 students to befriend, best first (see Suggestions) |
 | `GET /api/students/me/friends` | accepted connections → `[{ id, fullName, major, level, rating, ratingCount, verified, avatarUrl }]` |
 | `POST /api/students/:id/friend-requests` | send a friend request, or accept theirs if they already asked → `204` |
-| `PUT /api/students/me/profile` | create or update your profile (approved students): `{ fullName, major, level, birthdate, bio, strongModules, avatarUrl }` → the saved profile with `memberSince` |
+| `GET /api/students/me/profile` | your profile → `{ fullName, major, level, avatarUrl, birthdate, bio, strongModules, spokenLanguages, memberSince }`; `404 PROFILE_NOT_FOUND` before the first-login setup |
+| `PUT /api/students/me/profile` | create or update your profile (approved students): `{ fullName, major, level, birthdate, bio, strongModules, spokenLanguages?, avatarUrl }` → the saved profile with `memberSince` (`spokenLanguages`: up to 8, absent = unchanged) |
+| `GET /api/students/me/settings` · `PUT` | your preferences (appearance, learning, notifications, privacy; shape in `docs/settings.md`) · save the whole object → the saved object |
 | `GET /api/students/me/attendance?from=YYYY-MM-DD` | sessions you attended per day (profile heatmap) → `[{ date, count, minutes, sessions: [{ id, title }] }]` |
 | `GET /api/admin/overview?days=7\|30\|90` | admin only: the dashboard statistics, charts, pending work and recent activity (`docs/admin-dashboard.md`) |
 | `GET /api/admin/counts` | admin only: pending registrations and session approvals (navbar badges) |
@@ -59,7 +69,6 @@ Delete `.env.local` to go back to the in-browser demo.
 | `POST /api/admin/study-rooms/:id/reports/:reportId/resolve` · `dismiss` | admins: decide a report (`{ note? }`) |
 | `POST /api/study-rooms/:id/report` | students: report a room or one of its students (`{ reason, details?, studentId? }`) |
 | `GET /api/students/me/verification` · `POST` | your verification status · resubmit after a rejection (multipart, as sign-up) |
-| `DELETE /api/students/me` | delete your account (`{ currentPassword, confirm: "DELETE" }`); the matricule and email become free |
 | `POST /api/admin/students/:id/suspend` · `ban` · `reinstate` | admins: block or unblock a student (`{ reason }`) |
 | `POST /api/admin/students` | admins: add a verified student (`{ fullName, matricule, email }`) → `{ id, password }`, shown once |
 | `DELETE /api/admin/students/:id` | admins: delete a student's account (not while suspended or banned) |
@@ -125,6 +134,23 @@ Expected For you order (the seed's own sessions are ranked in between):
 Suggestions: Amina sees Chahra with 1 mutual friend (Bilal) and Dris with 0.
 `test/for-you.test.js` and `test/mutual-friends.test.js` load this file and remove it at the end; they need
 `TEST_DATABASE_URL` and `TEST_OWNER_DATABASE_URL` (the owner role).
+
+## Account & security
+
+Contract: header of `src/services/accountService.js` and `docs/settings.md`. Code: `src/account/`.
+
+- **Who is asking**: email, password, deactivate and delete need the current password (`401 WRONG_PASSWORD`).
+  Google accounts have none: their sign-in on this device must be less than 10 minutes old, else `403 REAUTH_REQUIRED`.
+  Each of these is limited to 10 tries per 15 minutes per user (`429 RATE_LIMITED`).
+- **Password**: same rules as sign-up (`422 { fields: { newPassword } }`). Every other device is signed out. Google → `409 GOOGLE_ACCOUNT`.
+- **Email**: nothing changes until the link sent to the new address is opened. It goes to the same `/verify-email` page as
+  sign-up (`POST /auth/verify-email` looks at the token's purpose). The old address gets a notice. `409 EMAIL_TAKEN`.
+  Without `SMTP_URL` both e-mails are printed in the terminal.
+- **Export**: 5 per hour. No password hashes, token hashes or file storage keys.
+- **Deactivate** (`deactivate_account()`): hidden, every device signed out, Study With Me sitting closed.
+- **Delete** (`delete_account()`, route in `src/students/account.js`): upcoming hosted sessions cancelled (participants
+  notified), personal data erased, the account row anonymized ("Deleted user"), then the verification documents and
+  photo are deleted from disk. A suspended or banned account can't be deleted (`409 ACCOUNT_BLOCKED`).
 
 ## Sessions
 
@@ -218,8 +244,7 @@ TEST_DATABASE_URL=postgres://tanawar_app:PASSWORD@localhost:5432/tanawar_test np
 
 ## Not done yet
 
-Password and email change, password reset, device list, account deactivation,
-re-encoding uploaded images (to strip EXIF/GPS data).
+Password reset (forgot password), re-encoding uploaded images (to strip EXIF/GPS data).
 Before deploying behind a proxy, set Express `trust proxy` so rate limits see real client IPs.
 
 ## Study With Me (student side)
@@ -270,6 +295,8 @@ psql -h localhost -U tanawar_owner -d tanawar_test -f migrations/003_catalog.sql
 psql -h localhost -U tanawar_owner -d tanawar_test -f migrations/004_study_rooms_admin.sql
 psql -h localhost -U tanawar_owner -d tanawar_test -f migrations/005_operators.sql
 psql -h localhost -U tanawar_owner -d tanawar_test -f migrations/006_announcements_feedback.sql
+psql -h localhost -U tanawar_owner -d tanawar_test -f migrations/007_platform_settings.sql
+psql -h localhost -U tanawar_owner -d tanawar_test -f migrations/008_spoken_languages.sql
 psql -h localhost -U tanawar_owner -d tanawar_test -f seed.sql
 ~~~
 

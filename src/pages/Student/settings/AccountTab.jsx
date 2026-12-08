@@ -38,7 +38,7 @@ function EmailForm({ currentEmail, onDone, onCancel, onDirtyChange }) {
     setBusy(true);
     try {
       const user = await changeEmail(values);
-      onDone(user?.email ?? values.email.trim());
+      onDone(user?.email ?? values.email.trim(), user?.pendingEmail);
     } catch (err) {
       if (err?.details?.field) setErrors({ [err.details.field]: err.message });
       else setFormError(err?.code === "NOT_CONFIGURED" ? "Email changes will work once the server is connected." : err?.message || "Couldn’t change your email.");
@@ -110,10 +110,11 @@ function EmailSection({ user, notify, onDirtyChange }) {
             currentEmail={email}
             onDirtyChange={onDirtyChange}
             onCancel={close}
-            onDone={(next) => {
+            onDone={(next, pending) => {
               setEmail(next);
               close();
-              notify("ok", "Email updated.");
+              // With the server, the address changes only once the link sent to the new one is opened.
+              notify("ok", pending ? `We sent a link to ${pending}. Open it to confirm your new email.` : "Email updated.");
             }}
           />
         )}
