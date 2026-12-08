@@ -11,6 +11,7 @@ import { adminOverviewRouter } from "./admin/overview.js";
 import { adminRegistrationsRouter } from "./admin/registrations.js";
 import { adminStudentsRouter } from "./admin/students.js";
 import { authRouter } from "./auth/routes.js";
+import { classroomsRouter } from "./classrooms/routes.js";
 import { config } from "./config.js";
 import { HttpError, errorHandler } from "./http.js";
 import { adminStudyRoomsRouter } from "./studyRooms/admin.js";
@@ -40,6 +41,7 @@ api.use((req, res, next) => {
 api.use("/auth", authRouter);
 api.use("/study-rooms", studyRoomsRouter);
 api.use("/sessions", sessionsRouter);
+api.use("/classrooms", classroomsRouter);
 api.use("/admin/sessions", adminSessionsRouter);
 api.use("/admin/study-rooms", adminStudyRoomsRouter);
 api.use("/admin/academics", adminAcademicsRouter);
