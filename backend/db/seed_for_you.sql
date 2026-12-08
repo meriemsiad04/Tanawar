@@ -6,11 +6,12 @@
 -- friendships and sessions go with them (on delete cascade). To remove everything it created:
 --   psql -h localhost -U tanawar_owner -d tanawar -c "delete from tanawar.users where matricule like '2099990000%'"
 --
--- Accounts (password demo1234):
+-- Accounts (password demo1234). All four are in Informatique: GET /sessions (and so For you) only lists a student
+-- the sessions of hosts from their own major, plus the ones they joined (listVisibleSessions in sessions/sessions.js).
 --   209999000001  Amina Test   Informatique   L3  modules BDD, GL                   friend of Bilal
 --   209999000002  Bilal Test   Informatique   L3  modules RES                       friend of Amina and Chahra
---   209999000003  Chahra Test  Électronique   M1  modules IA                        friend of Bilal
---   209999000004  Dris Test    Mathématiques  L2  modules SDD (+ RES as favourite)  no friends
+--   209999000003  Chahra Test  Informatique   M1  modules IA                        friend of Bilal
+--   209999000004  Dris Test    Informatique   L2  modules SDD (+ RES as favourite)  no friends
 -- Sessions (scheduled, so approved at once while platform_settings.require_session_approval is off):
 --   Test 1  host Bilal   BDD L3  public   online   in 1 day,  60 min, 10 seats
 --   Test 2  host Chahra  IA  M1  public   on site  in 4 days, 90 min, 1 seat, taken by Dris (full)
@@ -43,8 +44,8 @@ insert into user_profiles (user_id, department_id, level)
 select u.id, d.id, p.level::study_level
   from (values ('209999000001', 'Informatique',  'L3'),
                ('209999000002', 'Informatique',  'L3'),
-               ('209999000003', 'Électronique',  'M1'),
-               ('209999000004', 'Mathématiques', 'L2')) as p(matricule, department, level)
+               ('209999000003', 'Informatique',  'M1'),
+               ('209999000004', 'Informatique',  'L2')) as p(matricule, department, level)
   join users u on u.matricule = p.matricule
   join departments d on d.name = p.department;
 
