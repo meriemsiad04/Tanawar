@@ -107,7 +107,12 @@ function EventText({ e }) {
       return (
         <span className="flex flex-col gap-1">
           <span>
-            <b className="text-fg">{e.author}</b> reviewed you
+            {e.authorId ? (
+              <a href={`/app/students/${encodeURIComponent(e.authorId)}`} className="font-bold text-fg hover:underline">{e.author}</a>
+            ) : (
+              <b className="text-fg">{e.author}</b>
+            )}{" "}
+            reviewed you
           </span>
           <RatingStars value={e.rating} />
           {e.comment && <span className="text-fg-2">“{e.comment}”</span>}

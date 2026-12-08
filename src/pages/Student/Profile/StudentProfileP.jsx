@@ -10,7 +10,7 @@ import LeaveSessionDialog from "../../../Components/sharedC/LeaveSessionDialog.j
 import { useAsync } from "../../../hooks/useAsync.js";
 import { useSessionActions } from "../../../hooks/useSessionActions.js";
 import { listSessions } from "../../../services/sessionsService.js";
-import { getStudent, getStudentAttendance, rateStudent, sendFriendRequest } from "../../../services/studentsService.js";
+import { getStudent, getStudentAttendance, getStudentReviews, rateStudent, sendFriendRequest } from "../../../services/studentsService.js";
 
 const initialsOf = (name = "") => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
 const pad = (n) => String(n).padStart(2, "0");
@@ -69,11 +69,14 @@ export default function StudentProfileP({ studentId }) {
     return `${d.getFullYear() - 1}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   });
   const attendance = useAsync(useCallback(() => getStudentAttendance(studentId, from), [studentId, from]));
+  const reviews = useAsync(useCallback(() => getStudentReviews(studentId), [studentId]));
   const actions = useSessionActions();
   const { apply } = actions;
   const [friendStatus, setFriendStatus] = useState(null); // overrides the loaded one after "Add friend"
   const [rating, setRating] = useState(null); // { rating, ratingCount, myRating } after rating here
   const [rateBusy, setRateBusy] = useState(false);
+  const [draft, setDraft] = useState(null); // { value, comment } while the student edits their review
+  const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
 
   const hosted = useMemo(() => apply((sessions.data ?? []).filter((s) => s.host?.id === studentId)), [apply, sessions.data, studentId]);
@@ -106,14 +109,27 @@ export default function StudentProfileP({ studentId }) {
     }
   };
 
-  const rate = async (value) => {
+  const myValue = draft?.value ?? r.myRating ?? 0;
+  const myComment = draft?.comment ?? p.myComment ?? "";
+  const dirty = draft !== null;
+
+  const submitRating = async () => {
+    if (!myValue) return;
     setError("");
+    setSaved(false);
     setRateBusy(true);
     try {
-      const saved = await rateStudent(p.id, value);
-      setRating({ ...saved, myRating: value });
-    } catch {
-      setError("Couldn’t save your rating. Please try again.");
+      const result = await rateStudent(p.id, myValue, myComment.trim());
+      setRating({ ...result, myRating: myValue });
+      setDraft(null);
+      setSaved(true);
+      reviews.reload();
+    } catch (e) {
+      setError(
+        e?.code === "NOT_FRIENDS"
+          ? "You can only rate students you are friends with."
+          : e?.details?.fields?.comment || "Couldn’t save your rating. Please try again.",
+      );
     } finally {
       setRateBusy(false);
     }
@@ -137,7 +153,7 @@ export default function StudentProfileP({ studentId }) {
                 </Label>
               )}
             </div>
-            {status === "friends" ? (
+            {status === "self" ? null : status === "friends" ? (
               <Button size="s" variant="outline" disabled className="disabled:opacity-100">
                 <Icon name="userCheck" size="sm" /> Friends
               </Button>
@@ -203,12 +219,51 @@ export default function StudentProfileP({ studentId }) {
               {r.ratingCount} review{r.ratingCount === 1 ? "" : "s"}
             </span>
           </div>
-          <div className="mt-4 flex flex-col gap-2 border-t border-line pt-4">
-            <p className="text-sm font-bold text-fg">{r.myRating ? `You rated ${firstName} ${r.myRating}★` : "Rate this tutor"}</p>
-            <RateStars value={r.myRating} disabled={rateBusy} onRate={rate} />
-          </div>
+          {status === "friends" ? (
+            <div className="mt-4 flex flex-col gap-2 border-t border-line pt-4">
+              <p className="text-sm font-bold text-fg">{r.myRating ? `You rated ${firstName} ${r.myRating}★` : `Rate ${firstName}`}</p>
+              <RateStars value={myValue} disabled={rateBusy} onRate={(value) => { setSaved(false); setDraft({ value, comment: myComment }); }} />
+              <textarea
+                value={myComment}
+                onChange={(e) => { setSaved(false); setDraft({ value: myValue, comment: e.target.value }); }}
+                maxLength={500}
+                rows={3}
+                placeholder={`Add a comment about ${firstName} (optional)`}
+                aria-label="Comment"
+                disabled={rateBusy}
+                className="w-full resize-y rounded-[12px] border border-line-strong bg-surface p-3 text-sm leading-5 text-fg placeholder:text-fg-3 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30"
+              />
+              <Button size="s" onClick={submitRating} disabled={rateBusy || !myValue || (!dirty && Boolean(r.myRating))}>
+                {rateBusy ? "Saving…" : r.myRating ? "Update review" : "Submit review"}
+              </Button>
+              {saved && <p role="status" className="text-[13px] font-bold text-fg">Review saved.</p>}
+            </div>
+          ) : status !== "self" ? (
+            <p className="mt-4 border-t border-line pt-4 text-[13px] leading-[19px] text-fg-2">Become friends with {firstName} to leave a rating and comment.</p>
+          ) : null}
         </Panel>
       </div>
+
+      <Panel title={`Reviews${reviews.data?.count ? ` (${reviews.data.count})` : ""}`}>
+        {reviews.status === "ready" && reviews.data.reviews.length ? (
+          <ul className="flex flex-col gap-3">
+            {reviews.data.reviews.map((rv) => (
+              <li key={`${rv.author.id}-${rv.createdAt}`} className="flex gap-3 rounded-[14px] border border-line p-3.5">
+                <a href={`/app/students/${encodeURIComponent(rv.author.id)}`} aria-label={`Open ${rv.author.name}'s profile`} className="h-fit rounded-full">
+                  <Avatar initials={initialsOf(rv.author.name)} size={36} className="bg-accent" />
+                </a>
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <a href={`/app/students/${encodeURIComponent(rv.author.id)}`} className="text-sm font-bold text-fg hover:underline">{rv.author.name}</a>
+                  <RatingStars value={rv.rating} />
+                  {rv.comment ? <p className="whitespace-pre-line text-sm leading-5 text-fg-2">{rv.comment}</p> : <p className="text-xs italic text-fg-3">No comment</p>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="py-2 text-sm text-fg-2">{reviews.status === "loading" ? "Loading…" : reviews.status === "error" ? "Reviews aren’t available right now." : "No reviews yet."}</p>
+        )}
+      </Panel>
 
       <section className="flex flex-col gap-3.5">
         <h2 className="text-lg font-extrabold leading-6 text-fg">Sessions by {firstName}</h2>

@@ -119,6 +119,12 @@ async function storeAvatar({ buffer, ext }) {
   return key;
 }
 
+/** A stored avatar as a data URL, or null. */
+export async function readAvatarUrl(key) {
+  const picture = await readAvatar(key);
+  return picture && `data:${detectType(picture)?.mimeType};base64,${picture.toString("base64")}`;
+}
+
 /** The profile in the shape the frontend reads. `db` is the pool or a transaction's client. */
 export async function readProfile(db, userId) {
   const { rows } = await db.query(

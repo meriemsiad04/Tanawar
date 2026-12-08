@@ -34,6 +34,7 @@ activityRouter.get("/students/me/rating", requireAuth, requireVerified, async (r
       rating: r.value,
       comment: r.comment ?? "",
       author: r.author,
+      authorId: r.public_id,
       createdAt: r.created_at.toISOString(),
     })),
   });
