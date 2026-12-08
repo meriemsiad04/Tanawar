@@ -2,12 +2,9 @@
  * Account & security (Settings → Account, Privacy & Security). Contract: header of src/services/accountService.js
  * and docs/settings.md. Full paths, so the router is mounted once on /api.
  */
-import { rm } from "node:fs/promises";
-import path from "node:path";
 import bcrypt from "bcryptjs";
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
-import { config } from "../config.js";
 import { query, queryOne } from "../db.js";
 import { HttpError } from "../http.js";
 import { requireAuth, requireVerified } from "../auth/middleware.js";
@@ -148,23 +145,5 @@ accountRouter.post("/students/me/deactivate", student, perUser(10), async (req, 
   res.status(204).end();
 });
 
-const DELETE_CONFIRMATION = "DELETE";
-
-/** Removes a stored file (verification document or photo) by its storage key. Only keys under our own folders. */
-async function removeStoredFile(key) {
-  if (typeof key !== "string" || !/^(verification|avatars)\//.test(key) || key.includes("..")) return;
-  await rm(path.join(config.uploadDir, key), { force: true }).catch((err) => console.error("File not removed:", key, err.message));
-}
-
-/**
- * DELETE /students/me { currentPassword?, confirm: "DELETE" } → 204. Permanent.
- * delete_account() cancels the student's upcoming sessions (participants are notified), signs out every device,
- * erases their personal data and anonymizes the account row; then their stored files are deleted from disk.
- */
-accountRouter.delete("/students/me", student, perUser(10), async (req, res) => {
-  if (req.body?.confirm !== DELETE_CONFIRMATION) throw fieldError({ confirm: `Type ${DELETE_CONFIRMATION} to confirm.` });
-  await confirmIdentity(req, req.body?.currentPassword);
-  const { rows } = await query("select delete_account($1) as storage_key", [req.user.id]);
-  await Promise.all(rows.map((r) => removeStoredFile(r.storage_key)));
-  res.status(204).end();
-});
+// DELETE /students/me (permanent deletion) is not here: it lives in src/students/account.js on `integration`,
+// shared with the admin's DELETE /admin/students/:id, and refuses suspended or banned accounts.

@@ -198,7 +198,8 @@ test("account API", { skip: !url && "set TEST_DATABASE_URL to run" }, async (t) 
     });
     assert.equal(session.status, 201);
 
-    assert.ok((await remove({ currentPassword: "demo1234", confirm: "delete" })).data.fields.confirm);
+    // The route is src/students/account.js from `integration`: this test passes once integration is merged in.
+    assert.equal((await remove({ currentPassword: "demo1234", confirm: "delete" })).status, 422);
     assert.equal((await remove({ currentPassword: "wrong123", confirm: "DELETE" })).data.code, "WRONG_PASSWORD");
     assert.equal((await remove({ currentPassword: "demo1234", confirm: "DELETE" })).status, 204);
 

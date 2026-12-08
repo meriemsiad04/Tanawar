@@ -81,8 +81,9 @@ Contract: header of `src/services/accountService.js` and `docs/settings.md`. Cod
   Without `SMTP_URL` both e-mails are printed in the terminal.
 - **Export**: 5 per hour. No password hashes, token hashes or file storage keys.
 - **Deactivate** (`deactivate_account()`): hidden, every device signed out, Study With Me sitting closed.
-- **Delete** (`delete_account()`): upcoming hosted sessions cancelled (participants notified), personal data erased,
-  the account row anonymized ("Deleted user"), then the verification documents and photo are deleted from disk.
+- **Delete** (`delete_account()`, route in `src/students/account.js`): upcoming hosted sessions cancelled (participants
+  notified), personal data erased, the account row anonymized ("Deleted user"), then the verification documents and
+  photo are deleted from disk. A suspended or banned account can't be deleted (`409 ACCOUNT_BLOCKED`).
 
 ## Sessions
 
