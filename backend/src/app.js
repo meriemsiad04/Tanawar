@@ -24,6 +24,7 @@ import { accountRouter } from "./students/account.js";
 import { peopleRouter } from "./students/people.js";
 import { profileRouter } from "./students/profile.js";
 import { studentsRouter } from "./students/routes.js";
+import { systemRouter } from "./system/index.js";
 import { verificationRouter } from "./students/verification.js";
 
 export const app = express();
@@ -39,6 +40,8 @@ api.use((req, res, next) => {
   res.set("Cache-Control", "no-store");
   next();
 });
+// Platform settings and the rules they switch on, sign-ins, /platform/status (src/system/index.js). Keep it first.
+api.use(systemRouter);
 api.use("/auth", authRouter);
 api.use("/study-rooms", studyRoomsRouter);
 api.use("/sessions", sessionsRouter);
