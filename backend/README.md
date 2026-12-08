@@ -41,6 +41,7 @@ Delete `.env.local` to go back to the in-browser demo.
 | `POST /api/sessions/:id/join-requests` | `{ message? }` ask to join a private session → `204` |
 | `DELETE /api/sessions/:id/join-requests` | cancel your pending request → `204` |
 | `GET /api/sessions/join-requests` | host: pending requests on your sessions |
+| `GET /api/sessions/for-you` | approved students: the sessions you can join, ranked for you, with `score` and `reasons` (see For you) |
 | `POST /api/join-requests/:id/approve` · `/decline` | host: accept or decline a request → `204` |
 | `GET /api/students/me/modules` | my strong modules, then my favorite ones → `[{ code, name, publishedSessions }]` |
 | `GET /api/students/me/suggestions` | up to 50 students to befriend, best first (see Suggestions) |
@@ -70,18 +71,60 @@ Delete `.env.local` to go back to the in-browser demo.
 ## Suggestions
 
 `/students/me/modules`, `/me/suggestions`, `/me/friends` and `/:id/friend-requests` are for approved students only
-(admins → `403 STUDENTS_ONLY`).
+(admins → `403 STUDENTS_ONLY`). The check is on each of these routes, not on the whole router, so the other
+`/students` routes (`src/students/people.js`) are not affected.
 
-`GET /students/me/suggestions` → `[{ id, fullName, major, level, rating, ratingCount, verified, avatarUrl, modules: [code], friendStatus }]`.
+`GET /students/me/suggestions` → `[{ id, fullName, major, level, rating, ratingCount, verified, avatarUrl, modules: [code], friendStatus, mutualFriends }]`.
 "Modules" are a student's strong modules (profile) and favorite modules (settings). Suggested: approved, active
 students with a profile, except me, anyone I already have a connection row with (friends, pending either way, or
 declined), anyone whose `profile_visibility` isn't `everyone`, and anyone whose `friend_requests` setting would refuse
 my request (`nobody`, or `sameMajor` with another department). Score, same as `rankSuggestions()` in the frontend:
-10 per shared module, +4 same department, +2 same level, + rating / 5.
+10 per shared module, +3 per mutual friend (`mutualFriends`: accepted friends of both; a pending request doesn't
+count), +4 same department, +2 same level, + rating / 5.
 
 `POST /students/:id/friend-requests` (`id` = the student's public id) calls `send_connection_request()`: it notifies them,
 or accepts their pending request to me. Errors: `404 STUDENT_NOT_FOUND`, `400 CANNOT_CONNECT_TO_SELF`,
 `403 FRIEND_REQUESTS_NOT_ALLOWED`, `409 CONNECTION_ALREADY_EXISTS`, `429 RATE_LIMITED` (30 per 15 minutes).
+
+## For you
+
+`GET /api/sessions/for-you` (approved students; admins → `403 STUDENTS_ONLY`) → the same session JSON as `GET /sessions`,
+plus `score` and `reasons`. It starts from the sessions you can see (`listVisibleSessions()`: hosts from your own
+department, sessions you joined, sessions created by an admin), keeps the approved and live ones, drops the ones you
+host, and ranks them with `recommendSessions()` (`src/sessions/recommend.js`, also used by the frontend demo).
+Best score first, then the soonest.
+
+| Signal | Points | Reason |
+|---|---|---|
+| the session's module is one of your modules (strong or favorite) | +3 | `Your module` |
+| the session's level is yours | +2 | `Level L3` |
+| the host is your friend | +2 | `From a friend` |
+| the host shares at least one of your modules | +1 | `Shares your modules` |
+| seats left | +1 | `Spots available` |
+
+**Test data.** `db/seed_for_you.sql` (dev only, rerunnable: it deletes its own accounts first) adds 4 approved students,
+all in Informatique so they see each other's sessions, password `demo1234`: Amina `209999000001` (L3, BDD, GL),
+Bilal `209999000002` (L3, RES), Chahra `209999000003` (M1, IA), Dris `209999000004` (L2, SDD, favorite RES).
+Amina-Bilal and Bilal-Chahra are friends. Sessions: **Test 1** (Bilal, BDD L3, online), **Test 2** (Chahra, IA M1,
+Amphi A, 1 seat, taken by Dris), **Test 3** (Dris, RES L3, private). From `backend/`:
+
+~~~bash
+psql -h localhost -U tanawar_owner -d tanawar -f db/seed_for_you.sql
+psql -h localhost -U tanawar_owner -d tanawar -c "delete from tanawar.users where matricule like '2099990000%'"  # remove it
+~~~
+
+Expected For you order (the seed's own sessions are ranked in between):
+
+| Account | Order (score) |
+|---|---|
+| Amina | Test 1 (8), Test 3 (3), Test 2 (0) |
+| Bilal | Test 3 (7), Test 2 (2) |
+| Chahra | Test 1 (3), Test 3 (1) |
+| Dris | Test 1 (2), Test 2 (0) |
+
+Suggestions: Amina sees Chahra with 1 mutual friend (Bilal) and Dris with 0.
+`test/for-you.test.js` and `test/mutual-friends.test.js` load this file and remove it at the end; they need
+`TEST_DATABASE_URL` and `TEST_OWNER_DATABASE_URL` (the owner role).
 
 ## Sessions
 
@@ -223,6 +266,10 @@ sudo -u postgres createdb tanawar_test
 sudo -u postgres psql -d tanawar_test -v owner_password='x' -v app_password='x' < migrations/000_setup.sql  # "role already exists" x2 is expected
 psql -h localhost -U tanawar_owner -d tanawar_test -f migrations/001_schema.sql
 psql -h localhost -U tanawar_owner -d tanawar_test -f migrations/002_functions.sql
+psql -h localhost -U tanawar_owner -d tanawar_test -f migrations/003_catalog.sql
+psql -h localhost -U tanawar_owner -d tanawar_test -f migrations/004_study_rooms_admin.sql
+psql -h localhost -U tanawar_owner -d tanawar_test -f migrations/005_operators.sql
+psql -h localhost -U tanawar_owner -d tanawar_test -f migrations/006_announcements_feedback.sql
 psql -h localhost -U tanawar_owner -d tanawar_test -f seed.sql
 ~~~
 
