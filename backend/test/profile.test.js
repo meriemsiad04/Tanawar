@@ -86,7 +86,7 @@ test("students API: profile", { skip: !url && "set TEST_DATABASE_URL to run" }, 
     assert.equal(status, 200);
     const { memberSince, ...rest } = data;
     assert.match(memberSince, /^\d{4}-\d{2}-\d{2}$/);
-    assert.deepEqual(rest, { ...valid, fullName: "Sara Benali", bio: "I like databases." });
+    assert.deepEqual(rest, { ...valid, spokenLanguages: [], fullName: "Sara Benali", bio: "I like databases." });
     assert.equal((await avatars()).length, 1);
 
     const me = (await call("/auth/me", { token: sara })).data;
@@ -95,6 +95,21 @@ test("students API: profile", { skip: !url && "set TEST_DATABASE_URL to run" }, 
     assert.equal(user.profileCompleted, true);
     const after = (await pool.query("select p.* from user_profiles p join users u on u.id = p.user_id where u.matricule = '202131012346'")).rows[0];
     assert.deepEqual(after, other);
+  });
+
+  await t.test("GET returns the saved profile; spoken languages are saved, deduplicated and kept when absent", async () => {
+    const saved = await put({ ...valid, spokenLanguages: [" Arabic ", "French", "arabic", "English"] }, sara);
+    assert.equal(saved.status, 200);
+    assert.deepEqual(saved.data.spokenLanguages, ["Arabic", "French", "English"]);
+    const kept = await put({ ...valid }, sara); // an older client that doesn't send them
+    assert.deepEqual(kept.data.spokenLanguages, ["Arabic", "French", "English"]);
+    const got = await call("/students/me/profile", { token: sara });
+    assert.equal(got.status, 200);
+    assert.deepEqual(got.data, kept.data);
+    const tooMany = await put({ ...valid, spokenLanguages: Array.from({ length: 9 }, (_, i) => `Language ${i}`) }, sara);
+    assert.equal(tooMany.status, 422);
+    assert.ok(tooMany.data.fields.spokenLanguages);
+    await put({ ...valid, spokenLanguages: [] }, sara);
   });
 
   await t.test("creates the profile of a student who has none yet", async () => {
