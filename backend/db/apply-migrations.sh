@@ -7,7 +7,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 BIN="${PG_BIN:-/Library/PostgreSQL/16/bin}"
 HOST=localhost; PORT=5432; DB=tanawar
-FILES=(003_catalog)
+FILES=(003_catalog 005_operators)   # 004 is not re-runnable: apply it by hand if it is missing
 
 read -r -s -p "Password of the PostgreSQL 'postgres' user: " PGPASSWORD; echo
 export PGPASSWORD

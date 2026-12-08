@@ -7,12 +7,12 @@
 import { Router } from "express";
 import { query, queryOne, transaction } from "../db.js";
 import { HttpError } from "../http.js";
-import { requireAdmin, requireAuth } from "../auth/middleware.js";
+import { requireAuth, requirePermission } from "../auth/middleware.js";
 import { text } from "../auth/validate.js";
 
 export const adminAcademicsRouter = Router();
 export const catalogRouter = Router();
-const canManage = [requireAuth, requireAdmin];
+const canManage = [requireAuth, requirePermission("academics.manage")];
 
 export const LEVELS = ["L1", "L2", "L3", "M1", "M2", "ING1", "ING2", "ING3", "ING4", "ING5"];
 

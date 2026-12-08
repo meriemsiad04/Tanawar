@@ -5,7 +5,7 @@
  * Every action is written to study_room_events with the acting admin, in the same transaction as the action.
  */
 import { Router } from "express";
-import { requireAdmin, requireAuth } from "../auth/middleware.js";
+import { requireAdmin, requireAuth, requirePermission } from "../auth/middleware.js";
 import { text } from "../auth/validate.js";
 import { withTransaction } from "../db.js";
 import { HttpError } from "../http.js";
@@ -15,6 +15,10 @@ import { ROOM_STATUS_SQL, roomNotFound, serverTime } from "./rooms.js";
 
 export const adminStudyRoomsRouter = Router();
 adminStudyRoomsRouter.use(requireAuth, requireAdmin);
+const view = requirePermission("study.view");
+const moderate = requirePermission("study.moderate");
+const reports = requirePermission("reports.handle", "study.view");
+const handleReports = requirePermission("reports.handle");
 
 const read = (fn) => withTransaction(fn, { readOnly: true });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -116,7 +120,7 @@ async function findRoom(db, publicId) {
 
 /* ───────────── GET ───────────── */
 
-adminStudyRoomsRouter.get("/overview", async (req, res) => {
+adminStudyRoomsRouter.get("/overview", view, async (req, res) => {
   res.json(
     await read(async (db) => {
       const { rows: [o] } = await db.query(
@@ -133,13 +137,13 @@ adminStudyRoomsRouter.get("/overview", async (req, res) => {
   );
 });
 
-adminStudyRoomsRouter.get("/analytics", async (req, res) => {
+adminStudyRoomsRouter.get("/analytics", requirePermission("analytics.view"), async (req, res) => {
   const days = Number(text(req.query.days) || 30);
   if (![7, 30, 90].includes(days)) throw badRequest("days");
   res.json(await read((db) => getAnalytics(db, days)));
 });
 
-adminStudyRoomsRouter.get("/", async (req, res) => {
+adminStudyRoomsRouter.get("/", view, async (req, res) => {
   const params = [];
   const where = ["true"];
   const filter = (sql, value) => {
@@ -217,7 +221,7 @@ const REPORT_SQL = (where) => `
     left join users ad on ad.id = q.resolved_by
    where ${where}`;
 
-adminStudyRoomsRouter.get("/reports", async (req, res) => {
+adminStudyRoomsRouter.get("/reports", reports, async (req, res) => {
   const status = oneOf(req, "status", REPORT_STATUSES) || "open";
   res.json(
     await read(async (db) => {
@@ -238,7 +242,7 @@ adminStudyRoomsRouter.get("/reports", async (req, res) => {
   );
 });
 
-adminStudyRoomsRouter.get("/:id", async (req, res) => {
+adminStudyRoomsRouter.get("/:id", view, async (req, res) => {
   res.json(
     await read(async (db) => {
       const room = await findRoom(db, req.params.id);
@@ -384,7 +388,7 @@ const END_SITTING = (reason) => `
    where left_at is null and last_heartbeat_at >= now() - interval '90 seconds'`;
 
 /** Ends every open sitting; closes the room. Nobody can join a closed room, and it disappears from the students' list. */
-adminStudyRoomsRouter.post("/:id/close", async (req, res) => {
+adminStudyRoomsRouter.post("/:id/close", moderate, async (req, res) => {
   const reason = reasonOf(req.body, { required: true });
   await withTransaction(async (db) => {
     const room = await lockRoom(db, req.params.id);
@@ -406,7 +410,7 @@ adminStudyRoomsRouter.post("/:id/close", async (req, res) => {
   res.status(204).end();
 });
 
-adminStudyRoomsRouter.post("/:id/reopen", async (req, res) => {
+adminStudyRoomsRouter.post("/:id/reopen", moderate, async (req, res) => {
   const reason = reasonOf(req.body, { required: false });
   await withTransaction(async (db) => {
     const room = await lockRoom(db, req.params.id);
@@ -431,7 +435,7 @@ async function findStudent(db, publicId) {
   return rows[0].id;
 }
 
-adminStudyRoomsRouter.post("/:id/participants/:studentId/remove", async (req, res) => {
+adminStudyRoomsRouter.post("/:id/participants/:studentId/remove", moderate, async (req, res) => {
   const reason = reasonOf(req.body, { required: true });
   await withTransaction(async (db) => {
     const room = await lockRoom(db, req.params.id);
@@ -445,7 +449,7 @@ adminStudyRoomsRouter.post("/:id/participants/:studentId/remove", async (req, re
   res.status(204).end();
 });
 
-adminStudyRoomsRouter.post("/:id/participants/:studentId/warn", async (req, res) => {
+adminStudyRoomsRouter.post("/:id/participants/:studentId/warn", moderate, async (req, res) => {
   const reason = reasonOf(req.body, { required: true });
   await withTransaction(async (db) => {
     const room = await lockRoom(db, req.params.id);
@@ -458,7 +462,7 @@ adminStudyRoomsRouter.post("/:id/participants/:studentId/warn", async (req, res)
   res.status(204).end();
 });
 
-adminStudyRoomsRouter.post("/:id/notes", async (req, res) => {
+adminStudyRoomsRouter.post("/:id/notes", moderate, async (req, res) => {
   const raw = req.body?.text;
   const note = typeof raw === "string" ? raw.trim() : "";
   if (!note || note.length > NOTE_MAX) throw fieldError("text", `Write a note of 1 to ${NOTE_MAX} characters.`);
@@ -476,7 +480,7 @@ adminStudyRoomsRouter.post("/:id/notes", async (req, res) => {
 
 /** resolve | dismiss: only an open report can be decided (409 otherwise); the report must belong to this room. */
 for (const [verb, status, event] of [["resolve", "resolved", "report_resolved"], ["dismiss", "dismissed", "report_dismissed"]]) {
-  adminStudyRoomsRouter.post(`/:id/reports/:reportId/${verb}`, async (req, res) => {
+  adminStudyRoomsRouter.post(`/:id/reports/:reportId/${verb}`, handleReports, async (req, res) => {
     const raw = req.body?.note;
     const note = typeof raw === "string" ? raw.trim() : "";
     if (note.length > REASON_MAX) throw fieldError("note", `Keep the note under ${REASON_MAX} characters.`);

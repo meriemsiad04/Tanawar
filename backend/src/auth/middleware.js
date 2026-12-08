@@ -2,7 +2,7 @@
 import { query } from "../db.js";
 import { HttpError } from "../http.js";
 import { hashToken } from "./sessions.js";
-import { assertNotBlocked, findUser } from "./users.js";
+import { assertNotBlocked, findUser, permissionsOf } from "./users.js";
 
 /** Reads "Authorization: Bearer <token>" and sets req.user. */
 export async function requireAuth(req, res, next) {
@@ -45,7 +45,34 @@ export function requireStudent(req, res, next) {
   next();
 }
 
+/** An ACTIVE operator (an admin without an `operators` row, or one still invited, has no access). */
 export function requireAdmin(req, res, next) {
-  if (req.user.role !== "admin") throw new HttpError(403, "FORBIDDEN", "Administrators only.");
+  if (req.user.role !== "admin" || req.user.operator_status !== "active") {
+    throw new HttpError(403, "FORBIDDEN", "Administrators only.");
+  }
+  next();
+}
+
+export const hasPermission = (user, key) => {
+  const granted = permissionsOf(user);
+  return granted.includes("*") || granted.includes(key);
+};
+
+/**
+ * Use after requireAuth. The caller must be an active operator holding ANY of `keys`; permissions come from the
+ * database on every request, so a change (or a suspension) applies on the very next call.
+ */
+export const requirePermission = (...keys) => (req, res, next) => {
+  requireAdmin(req, res, () => {});
+  if (!keys.some((k) => hasPermission(req.user, k))) {
+    throw new HttpError(403, "FORBIDDEN", "You don't have permission to do this.", { permission: keys[0] });
+  }
+  next();
+};
+
+/** Only the super admin (operator management). */
+export function requireSuperAdmin(req, res, next) {
+  requireAdmin(req, res, () => {});
+  if (req.user.operator_role !== "super_admin") throw new HttpError(403, "FORBIDDEN", "Only the super admin can do this.");
   next();
 }
