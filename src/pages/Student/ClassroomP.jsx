@@ -1,174 +1,207 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+
+import { useCallback, useEffect, useState } from "react";
 import Avatar from "../../Components/uiC/Avatar.jsx";
 import Icon from "../../Components/uiC/Icon.jsx";
-import SessionStatusBadge from "../../Components/sharedC/SessionStatusBadge.jsx";
-import ConfirmDialog from "../../Components/sharedC/ConfirmDialog.jsx";
-import OwnerActions from "../../Components/sharedC/OwnerActions.jsx";
-import OwnerSessionDialogs from "../../Components/sharedC/OwnerSessionDialogs.jsx";
-import SessionParticipants from "../../Components/sharedC/SessionParticipants.jsx";
-import { ALLOWED_FILE_ACCEPT } from "../../data/sessionOptions.js";
-import { useAsync } from "../../hooks/useAsync.js";
-import { useSessionActions } from "../../hooks/useSessionActions.js";
-import { studentPath } from "../../services/studentsService.js";
-import { canManage, deleteResource, downloadResource, getClassroom, isProtectedFile, uploadResource } from "../../services/sessionsService.js";
+import {
+  getClassroom,
+  updateClassroom,
+  deleteClassroom,
+  joinClassroom,
+  leaveClassroom,
+  getClassroomParticipants,
+  removeClassroomParticipant,
+  addClassroomFile,
+  addClassroomLink,
+  deleteClassroomResource,
+  downloadClassroomResource,
+} from "../../services/classroomsService.js";
 
-const initialsOf = (n = "") => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
-const pad = (n) => String(n).padStart(2, "0");
+const dateTime = (value) =>
+  new Date(value).toLocaleString(undefined, {
+    dateStyle: "long",
+    timeStyle: "short",
+  });
 
-/** Seconds until `target` (ms), re-evaluated every second; 0 once reached. */
 function useCountdown(target) {
-  const [left, setLeft] = useState(() => Math.max(0, Math.ceil((target - Date.now()) / 1000)));
+  const [now, setNow] = useState(Date.now());
+
   useEffect(() => {
-    const tick = () => setLeft(Math.max(0, Math.ceil((target - Date.now()) / 1000)));
-    tick();
-    const t = setInterval(tick, 1000);
-    return () => clearInterval(t);
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
   }, [target]);
-  return left;
-}
 
-/** One half of a flip-clock digit pair: shows the top or bottom half of the glyph. */
-function Half({ bottom, children, className = "" }) {
-  return (
-    <div className={`absolute inset-x-0 overflow-hidden ${bottom ? "bottom-0" : "top-0"} h-1/2 ${bottom ? "rounded-b-[14px] bg-[color-mix(in_srgb,var(--color-highlight)_88%,black)]" : "rounded-t-[14px] bg-highlight"} ${className}`}>
-      <div className={`absolute inset-x-0 flex h-[200%] items-center justify-center text-[36px] font-extrabold tabular-nums text-ink ${bottom ? "bottom-0" : "top-0"}`}>{children}</div>
-    </div>
-  );
-}
-
-/** Flip-clock tile: when `value` changes the old top half folds down and the new bottom half drops in. */
-function FlipTile({ value, label }) {
-  const text = pad(value);
-  const [state, setState] = useState({ cur: text, prev: text });
-  if (state.cur !== text) setState({ cur: text, prev: state.cur }); // derive on change, no effect needed
-  const flipping = state.prev !== state.cur;
-  useEffect(() => {
-    if (!flipping) return;
-    const t = setTimeout(() => setState((s) => ({ ...s, prev: s.cur })), 650);
-    return () => clearTimeout(t);
-  }, [flipping, state.cur]);
-
-  return (
-    <div className="flex flex-col items-center gap-2">
-      <div className="relative h-[76px] w-full shadow-sm" style={{ perspective: 400 }}>
-        <Half>{state.cur}</Half>
-        <Half bottom>{state.prev}</Half>
-        {flipping && (
-          <>
-            <Half className="animate-flap-top origin-bottom [backface-visibility:hidden]" key={`t${state.cur}`}>{state.prev}</Half>
-            <Half bottom className="animate-flap-bottom origin-top [backface-visibility:hidden]" key={`b${state.cur}`}>{state.cur}</Half>
-          </>
-        )}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-ink/25" />
-      </div>
-      <span className="text-xs font-bold uppercase leading-4 tracking-[0.1em] text-fg-3">{label}</span>
-    </div>
-  );
+  return Math.max(0, Math.ceil((new Date(target).getTime() - now) / 1000));
 }
 
 function Countdown({ seconds }) {
-  const units = [
+  const parts = [
     ["Days", Math.floor(seconds / 86400)],
     ["Hours", Math.floor((seconds % 86400) / 3600)],
     ["Minutes", Math.floor((seconds % 3600) / 60)],
     ["Seconds", seconds % 60],
   ];
+
   return (
-    <div role="timer" aria-label={`Starts in ${units.map(([l, v]) => `${v} ${l.toLowerCase()}`).join(", ")}`} className="grid grid-cols-4 gap-3">
-      {units.map(([label, v]) => (
-        <FlipTile key={label} value={v} label={label} />
+    <div className="grid grid-cols-4 gap-2">
+      {parts.map(([label, value]) => (
+        <div key={label} className="rounded-xl bg-surface-2 p-3 text-center">
+          <div className="text-2xl font-extrabold tabular-nums text-fg">
+            {String(value).padStart(2, "0")}
+          </div>
+          <div className="text-xs font-bold text-fg-3">{label}</div>
+        </div>
       ))}
     </div>
   );
 }
 
-function Resources({ sessionId, items: initial, isHost }) {
-  const [added, setAdded] = useState([]);
-  const [deleted, setDeleted] = useState([]); // resource ids removed by the host
-  const [deleting, setDeleting] = useState(null);
-  const [removing, setRemoving] = useState(false);
+function Resources({ classroom, refresh }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const inputRef = useRef(null);
-  const items = [...(initial ?? []), ...added].filter((r) => !deleted.includes(r.id));
+  const [link, setLink] = useState("");
+  const [name, setName] = useState("");
 
-  async function confirmDelete() {
-    setRemoving(true);
-    setError("");
-    try {
-      await deleteResource(sessionId, deleting.id);
-      setDeleted((ids) => [...ids, deleting.id]);
-    } catch {
-      setError("Couldn’t delete the resource. Please try again.");
-    }
-    setRemoving(false);
-    setDeleting(null);
-  }
+  async function upload(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
 
-  async function openResource(e, r) {
-    if (!isProtectedFile(r)) return; // an ordinary link: let the browser follow it
-    e.preventDefault();
-    setError("");
-    try {
-      await downloadResource(r);
-    } catch (err) {
-      setError(err.message || "Couldn’t download the file. Please try again.");
-    }
-  }
+    if (!file) return;
 
-  async function onPick(e) {
-    const files = Array.from(e.target.files ?? []);
-    e.target.value = ""; // allow re-picking the same file
-    if (!files.length) return;
     setBusy(true);
     setError("");
-    for (const f of files) {
-      try {
-        const r = await uploadResource(sessionId, f);
-        setAdded((a) => [...a, r]);
-      } catch (err) {
-        setError(err.message || "Upload failed. Please try again.");
-      }
+
+    try {
+      await addClassroomFile(classroom.id, file);
+      await refresh();
+    } catch (err) {
+      setError(err.message || "Upload failed.");
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
+  }
+
+  async function shareLink(event) {
+    event.preventDefault();
+
+    if (!link.trim()) return;
+
+    setBusy(true);
+    setError("");
+
+    try {
+      await addClassroomLink(classroom.id, {
+        url: link.trim(),
+        name: name.trim(),
+      });
+
+      setLink("");
+      setName("");
+      await refresh();
+    } catch (err) {
+      setError(err.message || "Could not share this link.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(resource) {
+    if (!window.confirm("Delete this resource?")) return;
+
+    try {
+      await deleteClassroomResource(classroom.id, resource.id);
+      await refresh();
+    } catch (err) {
+      setError(err.message || "Could not delete this resource.");
+    }
+  }
+
+  async function openResource(event, resource) {
+    if (resource.kind === "link") return;
+
+    event.preventDefault();
+
+    try {
+      await downloadClassroomResource(resource);
+    } catch (err) {
+      setError(err.message || "Download failed.");
+    }
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-[22px]">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-extrabold leading-6 text-fg">Resources</h2>
-        <input ref={inputRef} type="file" multiple hidden accept={ALLOWED_FILE_ACCEPT} onChange={onPick} />
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => inputRef.current?.click()}
-          className="inline-flex h-[38px] items-center gap-2 rounded-xl border border-line bg-surface-2 px-3.5 text-sm font-bold text-fg hover:bg-accent-soft disabled:opacity-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30"
-        >
-          <Icon name="paperclip" size="sm" /> {busy ? "Uploading…" : "Attach file"}
-        </button>
+    <section className="flex flex-col gap-4 rounded-[20px] border border-line bg-surface p-5">
+      <h2 className="text-lg font-extrabold text-fg">Resources</h2>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-line px-4 py-2 text-sm font-bold text-fg hover:bg-accent-soft">
+          <Icon name="paperclip" size="sm" />
+          {busy ? "Uploading..." : "Attach PDF / image"}
+
+          <input
+            type="file"
+            accept=".pdf,.png,.jpg,.jpeg"
+            className="hidden"
+            disabled={busy || classroom.status === "finished"}
+            onChange={upload}
+          />
+        </label>
       </div>
-      {error && <p role="alert" className="text-[13px] font-bold text-live">{error}</p>}
-      {items.length ? (
+
+      <form onSubmit={shareLink} className="flex flex-col gap-2 sm:flex-row">
+        <input
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder="Link title (optional)"
+          className="min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 py-2 text-sm text-fg"
+          maxLength={150}
+        />
+
+        <input
+          value={link}
+          onChange={(event) => setLink(event.target.value)}
+          placeholder="https://..."
+          className="min-w-0 flex-[2] rounded-xl border border-line bg-surface px-3 py-2 text-sm text-fg"
+          type="url"
+          maxLength={2000}
+          required
+        />
+
+        <button
+          disabled={busy || classroom.status === "finished"}
+          className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
+        >
+          Share link
+        </button>
+      </form>
+
+      {error && (
+        <p role="alert" className="text-sm font-bold text-live">
+          {error}
+        </p>
+      )}
+
+      {classroom.resources?.length ? (
         <ul className="flex flex-col gap-2">
-          {items.map((r) => (
-            <li key={r.id} className="flex items-center gap-2">
+          {classroom.resources.map((resource) => (
+            <li key={resource.id} className="flex items-center gap-2">
               <a
-                href={isProtectedFile(r) ? "#" : r.url}
-                onClick={(e) => openResource(e, r)}
-                target="_blank"
+                href={resource.kind === "link" ? resource.url : "#"}
+                onClick={(event) => openResource(event, resource)}
+                target={resource.kind === "link" ? "_blank" : undefined}
                 rel="noopener noreferrer"
-                className="flex min-w-0 flex-1 items-center gap-3 rounded-[12px] bg-surface-2 px-3.5 py-3 text-sm font-bold text-fg hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30"
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-xl bg-surface-2 px-3 py-3 text-sm font-bold text-fg hover:bg-accent-soft"
               >
-                <Icon name={r.kind === "link" ? "link" : "file"} size="sm" className="text-primary-text" />
-                <span className="min-w-0 flex-1 truncate">{r.name}</span>
-                <Icon name="external" size="sm" className="text-fg-3" />
+                <Icon
+                  name={resource.kind === "link" ? "link" : "file"}
+                  size="sm"
+                />
+                <span className="truncate">{resource.name}</span>
               </a>
-              {isHost && (
+
+              {classroom.isHost && (
                 <button
-                  type="button"
-                  onClick={() => setDeleting(r)}
-                  aria-label={`Delete ${r.name}`}
-                  className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[12px] text-fg-3 hover:bg-danger-soft hover:text-live focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-live/30"
+                  onClick={() => remove(resource)}
+                  className="rounded-xl p-3 text-fg-3 hover:bg-danger-soft hover:text-live"
+                  aria-label={`Delete ${resource.name}`}
                 >
                   <Icon name="trash" size="sm" />
                 </button>
@@ -177,144 +210,532 @@ function Resources({ sessionId, items: initial, isHost }) {
           ))}
         </ul>
       ) : (
-        <p className="text-[13px] leading-[19px] text-fg-2">No resources yet. Attach a file to share it with the session.</p>
-      )}
-      {deleting && (
-        <ConfirmDialog
-          title="Delete this resource?"
-          message={`“${deleting.name}” will no longer be available to the students in this session.`}
-          confirmLabel="Delete resource"
-          busy={removing}
-          onConfirm={confirmDelete}
-          onCancel={() => setDeleting(null)}
-        />
+        <p className="text-sm text-fg-2">No resources yet.</p>
       )}
     </section>
   );
 }
 
-const isEmbeddable = (url) => {
-  try { return new URL(url).hostname.endsWith("jit.si"); } catch { return false; }
-};
+function Participants({ classroom }) {
+  const [people, setPeople] = useState([]);
+  const [error, setError] = useState("");
 
-function Room({ s: loaded }) {
-  const actions = useSessionActions({ onDeleted: () => window.location.assign("/app/sessions") });
-  const [removedCount, setRemovedCount] = useState(0); // participants the host removed on this page
-  const edited = actions.apply([loaded])[0] ?? loaded; // with the host's edits
-  const s = { ...edited, joined: Math.max(0, (edited.joined ?? 0) - removedCount) };
-  const startsAt = useMemo(() => new Date(s.startsAt).getTime(), [s.startsAt]);
-  const left = useCountdown(startsAt);
-  const online = s.mode === "online";
-  const instant = s.type === "instant";
-  const started = instant || left === 0;
+  const load = useCallback(async () => {
+    try {
+      const result = await getClassroomParticipants(classroom.id);
+      setPeople(Array.isArray(result) ? result : result.participants ?? []);
+    } catch (err) {
+      setError(err.message || "Could not load participants.");
+    }
+  }, [classroom.id]);
 
-  // Embeddable providers (Jitsi) render inside the page; others (Google Meet blocks iframes) open in a new tab.
-  const embedded = started && online && isEmbeddable(s.meetingLink);
+  useEffect(() => {
+    if (classroom.isHost) load();
+  }, [classroom.isHost, load]);
 
-  const when = new Date(s.startsAt).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  async function remove(person) {
+    if (!window.confirm(`Remove ${person.name} from this classroom?`)) return;
+
+    try {
+      await removeClassroomParticipant(classroom.id, person.id);
+      setPeople((current) =>
+        current.filter((item) => item.id !== person.id),
+      );
+    } catch (err) {
+      setError(err.message || "Could not remove participant.");
+    }
+  }
+
+  if (!classroom.isHost) return null;
 
   return (
-    <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5">
-      <a href="/app" className="w-fit text-sm font-bold text-primary-text hover:underline">‹ Back to dashboard</a>
-      {actions.notice && <p role="status" className="text-[13px] font-bold text-fg">{actions.notice}</p>}
-      {actions.error && <p role="alert" className="text-[13px] font-bold text-live">{actions.error}</p>}
-      <section className="flex flex-col gap-5 rounded-[22px] border border-line bg-surface p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-          {(() => {
-            const hostHref = s.host?.id && s.host.id !== "me" ? studentPath(s.host.id) : null;
-            const avatar = <Avatar initials={initialsOf(s.host?.name)} src={s.host?.avatarUrl} size={44} className="bg-accent" />;
-            return hostHref ? <a href={hostHref} aria-label={`Open ${s.host.name}'s profile`} className="rounded-full">{avatar}</a> : avatar;
-          })()}
-          <div className="flex flex-col">
-            <span className="text-xs font-extrabold uppercase leading-4 tracking-[0.14em] text-fg-3">Hosted by</span>
-            <span className="flex items-center gap-1.5 text-[15px] font-bold leading-5 text-fg">
-              {s.host?.id && s.host.id !== "me" ? (
-                <a href={studentPath(s.host.id)} className="hover:underline">{s.host.name}</a>
-              ) : (
-                s.host?.name
-              )}
-              {s.host?.verified && <Icon name="verified" size="sm" label="Verified" className="!size-4 text-primary" />}
-            </span>
-          </div>
-          </div>
-          {s.seats > 0 && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-2 px-3 py-1.5 text-[13px] font-bold text-fg">
-              <Icon name="users" size="sm" className="text-primary-text" />
-              {s.joined ?? 0} / {s.seats} joined
-              <span className="font-semibold text-fg-2">· {Math.max(s.seats - (s.joined ?? 0), 0)} left</span>
-            </span>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <SessionStatusBadge tone="clay">{s.module}</SessionStatusBadge>
-          {started ? <SessionStatusBadge tone="live">Live now</SessionStatusBadge> : <SessionStatusBadge tone="joined">Scheduled</SessionStatusBadge>}
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <h1 className="font-serif text-[28px] font-bold leading-9 text-fg">{s.title}</h1>
-          <p className="text-[15px] leading-[23px] text-fg-2">
-            {when} · {s.durationMin} min{online ? " · Online" : ""}
-          </p>
-        </div>
+    <section className="rounded-[20px] border border-line bg-surface p-5">
+      <h2 className="mb-3 text-lg font-extrabold text-fg">
+        Participants ({people.length})
+      </h2>
 
-        {!started && (
-          <>
-            <p className="text-xs font-extrabold uppercase leading-4 tracking-[0.14em] text-fg-3">Starts in</p>
-            <Countdown seconds={left} />
-          </>
-        )}
+      {error && (
+        <p role="alert" className="mb-2 text-sm text-live">
+          {error}
+        </p>
+      )}
 
-        {online ? (
-          <div className="flex flex-wrap items-center gap-3">
-            <a
-              href={started ? s.meetingLink : undefined}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-disabled={!started}
-              className={`inline-flex h-[46px] items-center justify-center gap-2 rounded-xl px-[22px] text-[15px] font-bold text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/40 ${started ? "bg-primary hover:opacity-90" : "pointer-events-none bg-primary opacity-50"}`}
+      {people.length ? (
+        <ul className="flex flex-col gap-2">
+          {people.map((person) => (
+            <li
+              key={person.id}
+              className="flex items-center justify-between gap-3 rounded-xl bg-surface-2 p-3"
             >
-              <Icon name="video" size="sm" /> {embedded ? "Open in new tab" : instant ? "Join the meeting" : "Enter meeting"}
-            </a>
-            {!started && <span className="text-[13px] text-fg-2">The meeting opens when the countdown ends.</span>}
-          </div>
-        ) : (
-          <p className="flex items-center gap-2 text-sm font-bold text-fg">
-            <Icon name="pin" size="sm" className="text-primary-text" /> {s.location}
-          </p>
-        )}
-        {canManage(s) && (
-          <div className="border-t border-line pt-4">
-            <OwnerActions inline session={s} busy={actions.busyId === s.id} onEdit={actions.askEdit} onDelete={actions.askDelete} />
-          </div>
-        )}
-      </section>
-      {embedded && (
-        <iframe
-          title={`Meeting: ${s.title}`}
-          src={`${s.meetingLink}#config.prejoinPageEnabled=false&config.disableDeepLinking=true`}
-          allow="camera; microphone; fullscreen; display-capture; autoplay; clipboard-write"
-          className="h-[70vh] min-h-[420px] w-full rounded-[20px] border border-line bg-black"
-        />
+              <div>
+                <p className="font-bold text-fg">{person.name}</p>
+                <p className="text-xs text-fg-3">
+                  {person.major || ""} {person.level || ""}
+                </p>
+              </div>
+
+              <button
+                onClick={() => remove(person)}
+                className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-live hover:bg-danger-soft"
+                aria-label={`Remove ${person.name}`}
+              >
+                <Icon name="userX" size="sm" />
+                <span>Remove</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-fg-2">
+          No participants have joined yet.
+        </p>
       )}
-      {s.myStatus === "host" && (
-        <SessionParticipants sessionId={s.id} canRemove={canManage(s)} onRemoved={() => setRemovedCount((n) => n + 1)} />
-      )}
-      <Resources sessionId={s.id} items={s.resources} isHost={s.myStatus === "host"} />
-      <OwnerSessionDialogs {...actions.owner} />
-    </div>
+    </section>
   );
 }
 
-/** Classroom for a session the student joined: instant → straight to the meeting; scheduled → countdown + resources. */
 export default function ClassroomP({ sessionId }) {
-  const { status, data } = useAsync(useMemo(() => () => getClassroom(sessionId), [sessionId]));
-  if (status === "loading") return <p className="text-[15px] text-fg-2">Loading the classroom…</p>;
-  if (status === "error")
+  const [classroom, setClassroom] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [actionBusy, setActionBusy] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+
+  const [editing, setEditing] = useState(false);
+  const [editBusy, setEditBusy] = useState(false);
+  const [editForm, setEditForm] = useState({
+    title: "",
+    description: "",
+    meetingLink: "",
+  });
+
+  const seconds = useCountdown(classroom?.startsAt ?? Date.now());
+
+  const refresh = useCallback(async () => {
+    const result = await getClassroom(sessionId);
+    setClassroom(result.classroom ?? result);
+  }, [sessionId]);
+
+  useEffect(() => {
+    let active = true;
+
+    setLoading(true);
+
+    getClassroom(sessionId)
+      .then((result) => {
+        if (active) setClassroom(result.classroom ?? result);
+      })
+      .catch((err) => {
+        if (active) setError(err.message || "Could not load this classroom.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (seconds === 0 && classroom?.status === "scheduled") {
+      refresh().catch((err) => setError(err.message));
+    }
+  }, [seconds, classroom?.status, refresh]);
+
+  async function toggleMembership() {
+    setActionBusy(true);
+    setError("");
+
+    try {
+      if (classroom.isMember) {
+        await leaveClassroom(classroom.id);
+      } else {
+        await joinClassroom(classroom.id);
+      }
+
+      await refresh();
+    } catch (err) {
+      setError(err.message || "Action failed.");
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  function startEditing() {
+    setEditForm({
+      title: classroom.title || "",
+      description: classroom.description || "",
+      meetingLink: classroom.meetingLink || "",
+    });
+
+    setError("");
+    setEditing(true);
+  }
+
+  function cancelEditing() {
+    setEditing(false);
+    setError("");
+  }
+
+  function handleEditChange(event) {
+    const { name, value } = event.target;
+
+    setEditForm((current) => ({
+      ...current,
+      [name]: value,
+    }));
+  }
+
+  async function saveClassroom(event) {
+    event.preventDefault();
+
+    setEditBusy(true);
+    setError("");
+
+    try {
+      await updateClassroom(classroom.id, {
+        title: editForm.title.trim(),
+        description: editForm.description.trim(),
+        meetingLink: editForm.meetingLink.trim(),
+      });
+
+      await refresh();
+      setEditing(false);
+    } catch (err) {
+      setError(err.message || "Could not update this classroom.");
+    } finally {
+      setEditBusy(false);
+    }
+  }
+
+  async function handleDeleteClassroom() {
+    const confirmed = window.confirm(
+      "Are you sure you want to cancel this classroom? This action cannot be undone.",
+    );
+
+    if (!confirmed) return;
+
+    setDeleteBusy(true);
+    setError("");
+
+    try {
+      await deleteClassroom(classroom.id);
+      window.location.href = "/app/classrooms";
+    } catch (err) {
+      setError(err.message || "Could not cancel this classroom.");
+      setDeleteBusy(false);
+    }
+  }
+
+  if (loading) {
     return (
-      <div className="flex flex-col gap-3">
-        <p role="alert" className="text-[15px] font-bold text-live">This classroom isn’t available. Make sure you joined the session.</p>
-        <a href="/app" className="text-sm font-bold text-primary-text hover:underline">‹ Back to dashboard</a>
+      <div className="p-8 text-center text-fg-2">
+        Loading classroom...
       </div>
     );
-  return <Room s={data} />;
+  }
+
+  if (error && !classroom) {
+    return (
+      <div className="p-8 text-center text-live">
+        {error}
+      </div>
+    );
+  }
+
+  if (!classroom) return null;
+
+  const isFinished = classroom.status === "finished";
+  const isLive = classroom.status === "live";
+  const isScheduled = classroom.status === "scheduled";
+  const canEnter = classroom.isHost || classroom.isMember;
+
+  const meetingHost = (() => {
+    try {
+      return new URL(classroom.meetingLink).hostname;
+    } catch {
+      return "";
+    }
+  })();
+
+  const isJitsi =
+    meetingHost === "meet.jit.si" || meetingHost.endsWith(".jit.si");
+
+  return (
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 py-6">
+      <button
+        onClick={() => {
+          window.location.href = "/app/classrooms";
+        }}
+        className="flex w-fit items-center gap-2 text-sm font-bold text-fg-2 hover:text-fg"
+      >
+        <Icon name="arrow-left" size="sm" />
+        Back to classrooms
+      </button>
+
+      <section className="rounded-[24px] border border-line bg-surface p-5 sm:p-7">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <span
+            className={`rounded-full px-3 py-1 text-xs font-extrabold ${
+              isFinished
+                ? "bg-surface-2 text-fg-3"
+                : isLive
+                  ? "bg-live/10 text-live"
+                  : "bg-primary/10 text-primary-text"
+            }`}
+          >
+            {isFinished ? "Finished" : isLive ? "Live now" : "Scheduled"}
+          </span>
+
+          <span className="text-sm text-fg-3">
+            {classroom.module} · Level {classroom.level}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-2xl font-extrabold text-fg sm:text-3xl">
+              {classroom.title}
+            </h1>
+
+            <p className="mt-2 text-sm text-fg-2">
+              {classroom.description || "Online study classroom"}
+            </p>
+          </div>
+
+          {classroom.isHost && !isFinished && !editing && (
+            <div className="flex flex-wrap gap-2">
+              {isScheduled && (
+                <button
+                  onClick={startEditing}
+                  className="inline-flex items-center gap-2 rounded-xl border border-line px-4 py-2 text-sm font-bold text-fg hover:bg-accent-soft"
+                >
+                  <Icon name="pencil" size="sm" />
+                  Edit classroom
+                </button>
+              )}
+
+              <button
+                onClick={handleDeleteClassroom}
+                disabled={deleteBusy}
+                className="inline-flex items-center gap-2 rounded-xl border border-red-500/30 px-4 py-2 text-sm font-bold text-live hover:bg-danger-soft disabled:opacity-50"
+              >
+                <Icon name="trash" size="sm" />
+                {deleteBusy ? "Cancelling..." : "Delete classroom"}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {editing && classroom.isHost && isScheduled && (
+          <form
+            onSubmit={saveClassroom}
+            className="mt-5 flex flex-col gap-4 rounded-xl border border-line bg-surface-2 p-4"
+          >
+            <h2 className="text-lg font-extrabold text-fg">
+              Edit classroom
+            </h2>
+
+            <div className="flex flex-col gap-1">
+              <label
+                htmlFor="edit-classroom-title"
+                className="text-sm font-bold text-fg"
+              >
+                Classroom title
+              </label>
+
+              <input
+                id="edit-classroom-title"
+                name="title"
+                type="text"
+                value={editForm.title}
+                onChange={handleEditChange}
+                minLength={3}
+                maxLength={100}
+                required
+                className="w-full rounded-xl border border-line bg-surface px-3 py-3 text-sm text-fg outline-none focus:border-primary"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label
+                htmlFor="edit-classroom-description"
+                className="text-sm font-bold text-fg"
+              >
+                Description
+              </label>
+
+              <textarea
+                id="edit-classroom-description"
+                name="description"
+                value={editForm.description}
+                onChange={handleEditChange}
+                maxLength={500}
+                rows={3}
+                className="w-full resize-y rounded-xl border border-line bg-surface px-3 py-3 text-sm text-fg outline-none focus:border-primary"
+                placeholder="Describe your classroom..."
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label
+                htmlFor="edit-classroom-link"
+                className="text-sm font-bold text-fg"
+              >
+                Meeting link
+              </label>
+
+              <input
+                id="edit-classroom-link"
+                name="meetingLink"
+                type="url"
+                value={editForm.meetingLink}
+                onChange={handleEditChange}
+                maxLength={2000}
+                required
+                placeholder="https://..."
+                className="w-full rounded-xl border border-line bg-surface px-3 py-3 text-sm text-fg outline-none focus:border-primary"
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="submit"
+                disabled={editBusy}
+                className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white hover:opacity-90 disabled:opacity-50"
+              >
+                {editBusy ? "Saving..." : "Save changes"}
+              </button>
+
+              <button
+                type="button"
+                onClick={cancelEditing}
+                disabled={editBusy}
+                className="rounded-xl border border-line px-5 py-3 text-sm font-bold text-fg hover:bg-accent-soft disabled:opacity-50"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+
+        <div className="mt-5 flex items-center gap-3">
+          <Avatar name={classroom.host?.name || "Host"} />
+
+          <div>
+            <p className="text-sm font-bold text-fg">
+              {classroom.host?.name}
+            </p>
+            <p className="text-xs text-fg-3">Classroom host</p>
+          </div>
+
+          <span className="ml-auto text-sm font-bold text-fg-2">
+            {classroom.participantsCount} participants
+          </span>
+        </div>
+
+        <div className="mt-5 rounded-xl bg-surface-2 p-4 text-sm text-fg-2">
+          <p>
+            <strong>Starts:</strong> {dateTime(classroom.startsAt)}
+          </p>
+          <p className="mt-1">
+            <strong>Ends:</strong> {dateTime(classroom.endsAt)}
+          </p>
+        </div>
+
+        {!isFinished && !classroom.isHost && (
+          <button
+            disabled={actionBusy}
+            onClick={toggleMembership}
+            className="mt-5 rounded-xl border border-line px-5 py-3 text-sm font-bold text-fg hover:bg-accent-soft disabled:opacity-50"
+          >
+            {actionBusy
+              ? "Please wait..."
+              : classroom.isMember
+                ? "Leave classroom"
+                : "Join classroom"}
+          </button>
+        )}
+
+        {isScheduled && classroom.isHost && classroom.meetingLink && (
+          <div className="mt-5 rounded-xl border border-line bg-surface-2 p-4">
+            <p className="mb-2 text-sm font-extrabold text-fg">
+              Your meeting link
+            </p>
+
+            <a
+              href={classroom.meetingLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="break-all text-sm font-semibold text-primary-text underline"
+            >
+              {classroom.meetingLink}
+            </a>
+
+            <p className="mt-2 text-xs text-fg-3">
+              This link is visible only to you as the classroom host before
+              the meeting starts.
+            </p>
+          </div>
+        )}
+
+        {!isFinished && !isLive && (
+          <div className="mt-6">
+            <h2 className="mb-3 text-center text-sm font-extrabold text-fg">
+              Starts in
+            </h2>
+
+            <Countdown seconds={seconds} />
+          </div>
+        )}
+
+        {isLive && canEnter && classroom.meetingLink && (
+          <div className="mt-6 flex flex-col gap-3">
+            {isJitsi ? (
+              <iframe
+                title="Classroom meeting"
+                src={classroom.meetingLink}
+                allow="camera; microphone; fullscreen; display-capture; autoplay"
+                className="aspect-video w-full rounded-xl border border-line"
+              />
+            ) : (
+              <a
+                href={classroom.meetingLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-xl bg-primary px-5 py-3 text-center text-sm font-bold text-white hover:opacity-90"
+              >
+                Open meeting
+              </a>
+            )}
+          </div>
+        )}
+
+        {isLive && !canEnter && (
+          <p className="mt-5 text-sm text-fg-2">
+            Join this classroom to access the meeting.
+          </p>
+        )}
+
+        {isFinished && (
+          <p className="mt-5 text-sm font-bold text-fg-2">
+            This classroom has ended. Shared resources remain available.
+          </p>
+        )}
+      </section>
+
+      {error && (
+        <p role="alert" className="text-sm font-bold text-live">
+          {error}
+        </p>
+      )}
+
+      <Participants classroom={classroom} />
+
+      {(canEnter || isFinished) && (
+        <Resources classroom={classroom} refresh={refresh} />
+      )}
+    </main>
+  );
 }
