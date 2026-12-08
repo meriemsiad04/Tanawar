@@ -11,6 +11,7 @@ import { studyRoomsRouter } from "./studyRooms/routes.js";
 import { adminSessionsRouter } from "./sessions/admin.js";
 import { attendanceRouter } from "./sessions/attendance.js";
 import { joinRequestsRouter, sessionsRouter } from "./sessions/routes.js";
+import { activityRouter } from "./students/activity.js";
 import { accountRouter } from "./students/account.js";
 import { profileRouter } from "./students/profile.js";
 import { verificationRouter } from "./students/verification.js";
@@ -40,6 +41,7 @@ api.use("/students", accountRouter);
 api.use("/students", verificationRouter);
 api.use("/students", attendanceRouter);
 api.use("/students", profileRouter);
+api.use("/", activityRouter);
 app.use("/api", api);
 
 app.use((req) => {
