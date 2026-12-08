@@ -5,6 +5,8 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
 import { queryOne } from "../db.js";
+import { HttpError } from "../http.js";
+import { platformSettings } from "../system/settings.js";
 import { requireAuth } from "../auth/middleware.js";
 import { removeDocument, storeDocument, uploadDocument } from "../auth/documents.js";
 import { validateRegistration } from "../auth/validate.js";
@@ -37,7 +39,15 @@ verificationRouter.get("/me/verification", requireAuth, async (req, res) => res.
 verificationRouter.post("/me/verification", requireAuth, limit, uploadDocument, async (req, res) => {
   // Same rules as sign-up, minus e-mail and password ("google" skips those two).
   const input = validateRegistration({ ...req.body, method: "google" });
-  const document = await storeDocument(req.file);
+  // Admin > Settings > "Verification attempts": the sign-up counts as the first one.
+  const max = await platformSettings().then((s) => s.maxVerificationAttempts, () => null);
+  if (max) {
+    const { n } = await queryOne("select count(*)::int as n from verification_submissions where user_id = $1", [req.user.id]);
+    if (n >= max) {
+      throw new HttpError(403, "TOO_MANY_ATTEMPTS", `You have used all ${max} verification attempts. Contact the support team to continue.`);
+    }
+  }
+  const document = await storeDocument(req.file, input.documentType);
   try {
     await queryOne("select resubmit_verification($1, $2, $3, $4, $5, $6, $7, $8, $9)", [
       req.user.id, input.fullName, input.matricule, input.documentType,

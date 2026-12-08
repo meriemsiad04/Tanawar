@@ -60,8 +60,8 @@ test("academic management API", { skip: !url && "set TEST_DATABASE_URL to run" }
   assert.equal((await adm(`/faculties/${fac.data.id}`, { method: "DELETE" })).status, 409); // has a major
 
   // Module + levels
-  assert.equal((await adm("/modules", { method: "POST", body: { code: "ZTEST1", name: "ZTest Module", levels: [] } })).status, 422);
-  const mod = await adm("/modules", { method: "POST", body: { code: "ztest1", name: "ZTest Module", levels: ["L1", "L2"] } });
+  assert.equal((await adm("/modules", { method: "POST", body: { code: "ZTEST1", name: "ZTest Module", levels: [], departmentId: major.data.id } })).status, 422);
+  const mod = await adm("/modules", { method: "POST", body: { code: "ztest1", name: "ZTest Module", levels: ["L1", "L2"], departmentId: major.data.id } });
   assert.equal(mod.status, 201);
 
   // Curriculum: only for a level the module is taught at
@@ -81,7 +81,9 @@ test("academic management API", { skip: !url && "set TEST_DATABASE_URL to run" }
   // Removing a level removes its curriculum; deactivating hides from the catalog
   assert.equal((await adm(`/modules/${mod.data.id}`, { method: "PATCH", body: { levels: ["L2"] } })).status, 204);
   all = (await adm("/")).data;
-  assert.ok(!all.curriculum.some((c) => c.moduleId === mod.data.id));
+  // A new module joins its major's curriculum at each of its levels: dropping L1 removes only the L1 entry.
+  assert.ok(!all.curriculum.some((c) => c.moduleId === mod.data.id && c.level === "L1"));
+  assert.ok(all.curriculum.some((c) => c.moduleId === mod.data.id && c.level === "L2"));
   assert.equal((await adm(`/modules/${mod.data.id}`, { method: "PATCH", body: { isActive: false } })).status, 204);
   cat = (await call("/catalog", { token: student })).data;
   assert.ok(!cat.modulesByLevel.L2.includes("ZTest Module"));

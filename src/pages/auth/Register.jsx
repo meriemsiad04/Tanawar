@@ -7,6 +7,7 @@ import GoogleAuthButton from "../../Components/sharedC/GoogleAuthButton.jsx";
 import VerificationFields from "../../Components/sharedC/VerificationFields.jsx";
 import { EMAIL_PATTERN, PASSWORD_MIN, VERIFY_PATH, signInWithGoogle, signUp } from "../../services/authService.js";
 import { VERIFICATION_FIELDS, validateVerification } from "../../services/verificationService.js";
+import { usePlatformStatus } from "../../hooks/usePlatformStatus.js";
 
 const ACCOUNT_FIELDS = ["email", "password", "confirm"];
 
@@ -59,6 +60,7 @@ export default function Register({ open, onClose, google: googleProp, onSignIn, 
   const [formError, setFormError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const platform = usePlatformStatus(); // Admin > Settings: open registrations, Google sign-up, documents
   const firstFieldRef = useRef(null);
   const nameRef = useRef(null);
   const doneRef = useRef(null);
@@ -172,16 +174,44 @@ export default function Register({ open, onClose, google: googleProp, onSignIn, 
     </p>
   );
 
+  if (!platform.registrationOpen && step !== "done") {
+    return (
+      <AuthLayout open={open} onClose={onClose} title="Registrations are closed" subtitle="New accounts can't be created for now.">
+        <div className="flex flex-col items-center gap-3 px-5 pb-6 pt-5 text-center sm:px-6">
+          <span className="inline-flex size-12 items-center justify-center rounded-full bg-surface-2 text-primary-text">
+            <Icon name="lock" size="lg" />
+          </span>
+          <p className="text-sm leading-5 text-fg-2">
+            The TANAWAR team has paused sign-ups. Please come back later.
+            {platform.supportEmail && (
+              <>
+                {" "}Questions? Write to{" "}
+                <a href={`mailto:${platform.supportEmail}`} className="font-bold text-primary-text hover:underline">
+                  {platform.supportEmail}
+                </a>
+                .
+              </>
+            )}
+          </p>
+          {signInLink}
+        </div>
+      </AuthLayout>
+    );
+  }
+
   return (
     <AuthLayout open={open} onClose={onClose} busy={loading} {...TITLES[step]}>
       {step === "account" && (
         <form noValidate onSubmit={continueWithEmail} className="flex flex-col gap-4 px-5 pb-5 pt-5 sm:px-6">
           {alert}
-          <GoogleAuthButton text="signup" onCredential={onGoogle} onError={(err) => setFormError(err.message)} disabled={loading} />
-
-          <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wide text-fg-3" aria-hidden="true">
-            <span className="h-px flex-1 bg-line" /> or with email <span className="h-px flex-1 bg-line" />
-          </div>
+          {platform.googleSignUp && (
+            <>
+              <GoogleAuthButton text="signup" onCredential={onGoogle} onError={(err) => setFormError(err.message)} disabled={loading} />
+              <div className="flex items-center gap-3 text-xs font-semibold uppercase tracking-wide text-fg-3" aria-hidden="true">
+                <span className="h-px flex-1 bg-line" /> or with email <span className="h-px flex-1 bg-line" />
+              </div>
+            </>
+          )}
 
           <Input
             ref={firstFieldRef}

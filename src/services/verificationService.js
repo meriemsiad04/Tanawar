@@ -2,6 +2,7 @@ import { DEMO_MODE } from "../config/demo.js";
 import { ApiError, apiRequest } from "./apiClient.js";
 import { MATRICULE_PATTERN, getSession, toRegistrationError, updateSessionUser } from "./authService.js";
 import { DEMO_REGISTRY } from "./demoRegistry.js";
+import { currentPlatformStatus } from "./platformService.js";
 
 /**
  * Student verification (registration review): the student's own status / resubmission, and the admin review queue.
@@ -36,11 +37,15 @@ export const DOCUMENT_RULES = {
   label: "JPG, PNG, WEBP or PDF · up to 5 MB",
 };
 
+/** The size limit set in Admin > Settings ("Maximum document size"), 5 MB by default. */
+export const maxDocumentMb = () => currentPlatformStatus().maxDocumentMb ?? 5;
+export const documentRulesLabel = () => `JPG, PNG, WEBP or PDF · up to ${maxDocumentMb()} MB`;
+
 /** Client-side check only, for fast feedback. The server re-validates type (by content) and size. */
 export function validateDocument(file) {
   if (!file) return "Upload your student card or certificate of enrollment.";
   if (!DOCUMENT_RULES.mimeTypes.includes(file.type)) return "Upload a JPG, PNG, WEBP or PDF file.";
-  if (file.size > DOCUMENT_RULES.maxBytes) return "This file is larger than 5 MB. Upload a smaller scan or photo.";
+  if (file.size > maxDocumentMb() * 1024 * 1024) return `This file is larger than ${maxDocumentMb()} MB. Upload a smaller scan or photo.`;
   if (file.size === 0) return "This file is empty.";
   return "";
 }

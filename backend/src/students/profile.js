@@ -106,7 +106,7 @@ export function validateProfile(body = {}) {
   if (body.spokenLanguages !== undefined) {
     const list = Array.isArray(body.spokenLanguages) ? body.spokenLanguages : null;
     const cleaned = list?.map((l) => (typeof l === "string" ? l.trim().replace(/\s+/g, " ") : ""));
-    const unique = cleaned && [...new Map(cleaned.map((l) => [l.toLowerCase(), l])).values()];
+    const unique = cleaned?.filter((l, i) => cleaned.findIndex((x) => x.toLowerCase() === l.toLowerCase()) === i);
     if (!unique || unique.some((l) => !l || l.length > 40 || l.includes("\0"))) {
       fields.spokenLanguages = "Each language is 1 to 40 characters.";
     } else if (unique.length > MAX_LANGUAGES) {

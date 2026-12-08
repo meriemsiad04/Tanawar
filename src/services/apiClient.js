@@ -36,6 +36,12 @@ const VERIFICATION_CODES = { VERIFICATION_PENDING: "pending", VERIFICATION_REJEC
 export const ACCOUNT_BLOCKED_EVENT = "tanawar:account-blocked";
 const BLOCKED_CODES = { ACCOUNT_SUSPENDED: "suspended", ACCOUNT_BANNED: "banned" };
 
+/**
+ * Fired on `window` when the platform is in maintenance (503 + code MAINTENANCE). The maintenance screen
+ * (Components/sharedC/PlatformGate.jsx) listens and replaces the student area until it ends.
+ */
+export const MAINTENANCE_EVENT = "tanawar:maintenance";
+
 /** `responseType: "blob"` returns the raw body (used for protected files such as verification documents). */
 export async function apiRequest(path, { method = "GET", body, token, signal, responseType = "json" } = {}) {
   if (!BASE_URL) {
@@ -82,6 +88,11 @@ export async function apiRequest(path, { method = "GET", body, token, signal, re
         new CustomEvent(VERIFICATION_EVENT, {
           detail: { status: VERIFICATION_CODES[data.code], rejectionReason: data?.rejectionReason ?? null },
         })
+      );
+    }
+    if (res.status === 503 && data?.code === "MAINTENANCE" && typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent(MAINTENANCE_EVENT, { detail: { message: data.maintenanceMessage ?? data.message, supportEmail: data.supportEmail ?? null } })
       );
     }
     if (res.status === 403 && BLOCKED_CODES[data?.code] && token && typeof window !== "undefined") {

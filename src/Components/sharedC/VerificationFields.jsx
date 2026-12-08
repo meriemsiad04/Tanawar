@@ -1,8 +1,9 @@
-import { forwardRef } from "react";
+import { forwardRef, useEffect } from "react";
 import Icon from "../uiC/Icon.jsx";
 import Input from "../uiC/Input.jsx";
 import DocumentDropzone from "./DocumentDropzone.jsx";
 import { DOCUMENT_TYPES } from "../../services/verificationService.js";
+import { usePlatformStatus } from "../../hooks/usePlatformStatus.js";
 
 /**
  * Full name + matricule + document type + document upload.
@@ -10,6 +11,14 @@ import { DOCUMENT_TYPES } from "../../services/verificationService.js";
  * `onChange(field, value)`, `onBlur(field)`. The ref goes to the full-name input.
  */
 const VerificationFields = forwardRef(function VerificationFields({ values, errors, onChange, onBlur, disabled = false }, ref) {
+  // Admin > Settings > "Accepted proof of enrollment": only those types are offered.
+  const { acceptedDocuments } = usePlatformStatus();
+  const types = DOCUMENT_TYPES.filter((t) => acceptedDocuments.includes(t.value));
+  const offered = types.length ? types : DOCUMENT_TYPES;
+  useEffect(() => {
+    if (!offered.some((t) => t.value === values.documentType)) onChange("documentType", offered[0].value);
+  }, [offered, values.documentType, onChange]);
+
   return (
     <div className="flex flex-col gap-4">
       <Input
@@ -46,8 +55,8 @@ const VerificationFields = forwardRef(function VerificationFields({ values, erro
 
       <fieldset className="flex flex-col gap-1.5" disabled={disabled}>
         <legend className="mb-1.5 text-[13px] font-bold leading-[18px] text-fg">Proof of enrollment *</legend>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {DOCUMENT_TYPES.map((t) => {
+        <div className={`grid grid-cols-1 gap-2 ${offered.length > 1 ? "sm:grid-cols-2" : ""}`}>
+          {offered.map((t) => {
             const checked = values.documentType === t.value;
             return (
               <label

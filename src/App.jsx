@@ -21,7 +21,10 @@ import EditorProfileP from "./pages/Student/Profile/EditorProfileP.jsx";
 import StudentProfileP from "./pages/Student/Profile/StudentProfileP.jsx";
 import VerificationStatusP from "./pages/Student/VerificationStatusP.jsx";
 import VerifyEmail from "./pages/auth/VerifyEmail.jsx";
+import ResetPsw from "./pages/auth/ResetPsw.jsx";
+import AcceptInviteP from "./pages/auth/AcceptInviteP.jsx";
 import NotFoundP from "./pages/errors/NotFoundP.jsx";
+import PlatformGate from "./Components/sharedC/PlatformGate.jsx";
 import AdminLayout from "./layouts/AdminLayout.jsx";
 import AdminDashboardP from "./pages/admin/DashboardP.jsx";
 import ApprovalSP from "./pages/admin/ApprovalSP.jsx";
@@ -36,6 +39,7 @@ import AnnouncementsP from "./pages/admin/AnnouncementsP.jsx";
 import AnalyticsP from "./pages/admin/AnalyticsP.jsx";
 import ChangelogP from "./pages/admin/ChangelogP.jsx";
 import OperatorsP from "./pages/admin/OperatorsP.jsx";
+import LoginsP from "./pages/admin/LoginsP.jsx";
 import { HOME_BY_ROLE, VERIFY_PATH, clearSession, enforceAccountAccess, getSession, isVerified } from "./services/authService.js";
 
 const SETUP_PATH = "/app/profile/setup";
@@ -55,6 +59,7 @@ const ADMIN_ROUTES = {
   "/admin/analytics": ["analytics", AnalyticsP],
   "/admin/changelog": ["changelog", ChangelogP],
   "/admin/operators": ["operators", OperatorsP],
+  "/admin/logins": ["logins", LoginsP],
   "/admin/settings": ["settings", AdminSettingP],
 };
 
@@ -66,15 +71,28 @@ function handleLogout() {
 const initialsOf = (name = "") =>
   name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
 
+// Maintenance mode (Admin > Settings) covers the student area; admins, the landing page and e-mail links stay open.
+export default function App() {
+  const path = window.location.pathname.replace(/\/+$/, "") || "/";
+  const student = path.startsWith("/app") && getSession()?.user?.role === "student";
+  return (
+    <PlatformGate active={student} onLogout={handleLogout}>
+      <Routes />
+    </PlatformGate>
+  );
+}
+
 // No router installed yet: pick the screen from the path (student home is /app, see HOME_BY_ROLE).
 // /app needs a session; otherwise the landing page is shown (sign in from there).
-export default function App() {
+function Routes() {
   const session = getSession();
   const path = window.location.pathname.replace(/\/+$/, "") || "/";
   const role = session?.user?.role;
 
   // Opened from an e-mail link, signed in or not.
   if (path === "/verify-email") return <VerifyEmail />;
+  if (path === "/reset-password") return <ResetPsw />;
+  if (path === "/accept-invite") return <AcceptInviteP />;
 
   // Admin area. The role check here is UX only: the server must reject non-admins on every /admin/* endpoint.
   if (path.startsWith("/admin") && session?.user) {

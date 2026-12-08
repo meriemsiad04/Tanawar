@@ -98,6 +98,7 @@ test("students API: profile", { skip: !url && "set TEST_DATABASE_URL to run" }, 
   });
 
   await t.test("GET returns the saved profile; spoken languages are saved, deduplicated and kept when absent", async () => {
+    try {
     const saved = await put({ ...valid, spokenLanguages: [" Arabic ", "French", "arabic", "English"] }, sara);
     assert.equal(saved.status, 200);
     assert.deepEqual(saved.data.spokenLanguages, ["Arabic", "French", "English"]);
@@ -109,7 +110,9 @@ test("students API: profile", { skip: !url && "set TEST_DATABASE_URL to run" }, 
     const tooMany = await put({ ...valid, spokenLanguages: Array.from({ length: 9 }, (_, i) => `Language ${i}`) }, sara);
     assert.equal(tooMany.status, 422);
     assert.ok(tooMany.data.fields.spokenLanguages);
-    await put({ ...valid, spokenLanguages: [] }, sara);
+    } finally {
+      await put({ ...valid, spokenLanguages: [] }, sara);
+    }
   });
 
   await t.test("creates the profile of a student who has none yet", async () => {

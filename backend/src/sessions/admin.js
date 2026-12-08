@@ -26,6 +26,9 @@ import { publicResource } from "./resources.js";
 import { SESSION_MODES, SESSION_TYPES, SESSION_VISIBILITIES, STUDY_LEVELS, validateNewSession } from "./validate.js";
 import { insertSession, resolveReferences, saveSessionEdit } from "./edit.js";
 import { TIME_ZONE } from "./attendance.js";
+import { decideReport, reportsForSession } from "../moderation/reports.js";
+import { text } from "../auth/validate.js";
+import { audit } from "../admin/audit.js";
 
 export const adminSessionsRouter = Router();
 adminSessionsRouter.use(requireAuth, requireAdmin);
@@ -51,7 +54,8 @@ const FROM = `
 const SELECT = `
   select s.*, ${DISPLAY_STATUS} as display_status, m.name as module_name,
          h.public_id as host_public_id, h.full_name as host_name, h.matricule as host_matricule,
-         (select count(*)::int from session_members sm where sm.session_id = s.id) as joined`;
+         (select count(*)::int from session_members sm where sm.session_id = s.id) as joined,
+         (select count(*)::int from reports rr where rr.session_id = s.id and rr.status = 'open') as open_reports`;
 
 const summary = (s) => ({
   id: s.public_id,
@@ -69,7 +73,7 @@ const summary = (s) => ({
   createdAt: s.created_at.toISOString(),
   status: s.display_status,
   removed: false,
-  openReports: null,
+  openReports: s.open_reports ?? 0,
   host: { id: s.host_public_id, fullName: s.host_name, matricule: s.host_matricule, avatarUrl: null },
 });
 
@@ -117,7 +121,7 @@ function parseList(input) {
   }
   const reported = value("reported");
   if (reported && reported !== "true") throw bad("reported");
-  if (reported) where.push("false"); // there are no session reports yet
+  if (reported) where.push("exists (select 1 from reports rr where rr.session_id = s.id and rr.status = 'open')");
 
   const sort = value("sort") || "startsAt";
   const order = value("order") || "desc";
@@ -157,7 +161,7 @@ adminSessionsRouter.get("/", view, async (req, res) => {
     page,
     pageSize,
     facets: { modules: facets.modules, levels: facets.levels },
-    reportsAvailable: false,
+    reportsAvailable: true,
   });
 });
 
@@ -195,6 +199,21 @@ function history(s) {
   if (s.cancelled_at)
     events.push(s.rejection_reason ? entry("cancelled", s.cancelled_at, null, s.rejection_reason) : entry("cancelled_by_host", s.cancelled_at, s.host_name));
   return events;
+}
+
+/** Internal notes, newest first; null (the dialog says "Not available yet") until migration 009 is applied. */
+async function notesFor(sessionId) {
+  try {
+    const { rows } = await query(
+      `select id::text as id, text, author_name as by, created_at as at from session_admin_notes
+        where session_id = $1 order by created_at desc, id desc`,
+      [sessionId],
+    );
+    return rows.map((n) => ({ ...n, at: n.at.toISOString() }));
+  } catch (err) {
+    if (err.code === "42P01") return null; // undefined_table
+    throw err;
+  }
 }
 
 /** The detail shape for one session (what GET /admin/sessions/:id answers). */
@@ -246,9 +265,9 @@ async function detail(s) {
       at: r.created_at.toISOString(),
       student: { fullName: r.full_name, level: r.level, major: r.major },
     })),
-    reports: null,
+    reports: await reportsForSession(s.id),
     history: history(s),
-    notes: null,
+    notes: await notesFor(s.id),
   };
 }
 
@@ -306,6 +325,32 @@ adminSessionsRouter.patch("/:id", moderate, async (req, res) => {
  * Delete = cancel. Nothing is erased (docs/session-management.md, "no hard delete"): the session becomes "cancelled"
  * with the admin's reason, pending join requests are cancelled, and the host and every participant are notified.
  */
+/** POST /admin/sessions/:id/notes { text } → the note { id, text, by, at }. Visible to operators only. Append-only. */
+adminSessionsRouter.post("/:id/notes", moderate, async (req, res) => {
+  const s = await findForAdmin(req.params.id);
+  const body = text(req.body?.text).trim();
+  if (!body || body.length > 2000) {
+    throw new HttpError(422, "VALIDATION_ERROR", "Write a note of up to 2000 characters.", { fields: { text: "Write a note of up to 2000 characters." } });
+  }
+  const note = await transaction(async (db) => {
+    const { rows } = await db.query(
+      `insert into session_admin_notes (session_id, author_id, author_name, text) values ($1, $2, $3, $4)
+       returning id::text as id, text, author_name as by, created_at as at`,
+      [s.id, req.user.id, req.user.full_name, body],
+    );
+    await audit(db, req.user, { action: "note_added", category: "sessions", target: { type: "session", id: s.public_id, label: s.title } });
+    return rows[0];
+  });
+  res.status(201).json({ ...note, at: note.at.toISOString() });
+});
+
+/** POST /admin/sessions/:id/reports/:reportId/resolve | dismiss { note? } → 204 (permission reports.handle). */
+adminSessionsRouter.post("/:id/reports/:reportId/:decision", requirePermission("reports.handle"), async (req, res) => {
+  const s = await findForAdmin(req.params.id);
+  await decideReport(req, req.params.reportId, req.params.decision, { onlySessionId: s.id });
+  res.status(204).end();
+});
+
 adminSessionsRouter.post("/:id/cancel", moderate, async (req, res) => {
   const reason = req.body?.reason;
   if (typeof reason !== "string" || reason.trim().length < REASON_MIN || reason.trim().length > 500) {

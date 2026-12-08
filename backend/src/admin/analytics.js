@@ -173,14 +173,15 @@ export async function buildAnalytics(db, range) {
   const run = async (sql, from, to, extra = []) => (await db.query(sql, [TIME_ZONE, from, to, ...extra])).rows;
   const { from, to, previous, granularity } = range;
 
-  const [[current], [before], [snapshot], series, breakdowns, topModules] = await Promise.all([
-    run(PERIOD_SQL, from, to),
-    run(PERIOD_SQL, previous.from, previous.to),
-    db.query(SNAPSHOT_SQL).then((r) => r.rows),
-    Promise.all(Object.entries(SERIES).map(async ([key, sql]) => [key, await run(sql, from, to, [granularity])])),
-    Promise.all(Object.entries(BREAKDOWNS).map(async ([key, sql]) => [key, await run(sql, from, to)])),
-    run(TOP_MODULES_SQL, from, to),
-  ]);
+  // One after the other: they share one read-only transaction (one connection), which runs a single query at a time.
+  const [current] = await run(PERIOD_SQL, from, to);
+  const [before] = await run(PERIOD_SQL, previous.from, previous.to);
+  const [snapshot] = (await db.query(SNAPSHOT_SQL)).rows;
+  const series = [];
+  for (const [key, sql] of Object.entries(SERIES)) series.push([key, await run(sql, from, to, [granularity])]);
+  const breakdowns = [];
+  for (const [key, sql] of Object.entries(BREAKDOWNS)) breakdowns.push([key, await run(sql, from, to)]);
+  const topModules = await run(TOP_MODULES_SQL, from, to);
 
   const metrics = Object.fromEntries(Object.keys(current).map((k) => [k, { value: current[k], previous: before[k] }]));
   // Every series has the same buckets, so they merge by position.

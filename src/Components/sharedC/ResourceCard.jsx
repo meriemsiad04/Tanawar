@@ -7,8 +7,9 @@ const KIND_ICON = { pdf: "file", video: "video", link: "link", image: "image" };
  * Shared resource tile (Resources page): kind icon, title, module · author, the session it was shared in, open/download link.
  * `resource`: { title, kind, module, author: { name }, url, session?: { id, title } }
  * `onSession(id)` (optional): makes the session name a button, e.g. to filter the page by that session.
+ * `onReport()` (optional): adds a "Report" button (moderation).
  */
-export default function ResourceCard({ resource, onSession }) {
+export default function ResourceCard({ resource, onSession, onReport }) {
   const { title, kind, module, author, url, session } = resource;
   const isLink = kind === "link";
   return (
@@ -41,6 +42,17 @@ export default function ResourceCard({ resource, onSession }) {
             </span>
           ))}
       </div>
+      {onReport && (
+        <button
+          type="button"
+          onClick={onReport}
+          aria-label={`Report ${title}`}
+          title="Report"
+          className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-fg-3 transition-colors hover:bg-surface-2 hover:text-live focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30"
+        >
+          <Icon name="flag" size="sm" />
+        </button>
+      )}
       <a
         href={url}
         target="_blank"

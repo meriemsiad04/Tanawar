@@ -83,16 +83,15 @@ sessions off (403 `INSTANT_SESSIONS_DISABLED`), seat and duration caps on create
 (= `require_session_approval`), `resourcesNeedReview`, `maxRoomsPerDay` and, below 10 MB, `maxResourceMb`.
 If the settings can't be read (migration 007 not applied), requests go through without these rules and the API logs it.
 
-## Not working yet
+## Applied settings
 
-**Settings that are saved and logged but change nothing:**
-- `googleSignUp`, `acceptedDocuments`, `maxDocumentMb`, `maxVerificationAttempts`: sign-up (`backend/src/auth/`) never
-  reads them; the document size is fixed at 5 MB (`backend/src/auth/documents.js`).
-- `maxResourceMb`: works below 10 MB only (`MAX_BYTES` in `backend/src/sessions/resources.js`).
+All the settings are applied now:
+- `googleSignUp`: creating an account with Google is refused (signing in with an existing Google account still works).
+- `acceptedDocuments`, `maxDocumentMb`: checked at sign-up and resubmission (`backend/src/auth/documents.js`); the sign-up
+  form only offers the accepted types and shows the limit (`/platform/status`). Migration 007 lets documents go up to 20 MB.
+- `maxVerificationAttempts`: the sign-up counts as the first attempt; resubmitting past the limit → `403 TOO_MANY_ATTEMPTS`.
+- `maxResourceMb`: up to 50 MB (the upload limit follows the setting's maximum; the database applies the setting).
+- Maintenance mode: students see a maintenance screen (`Components/sharedC/PlatformGate.jsx`), operators keep working.
+- Closed registrations: the sign-up pop-up says so. The Help page shows the support e-mail.
 
-**Missing frontend:**
-- `/accept-invite#token=…` page: invitations are e-mailed and `POST /operator-invitations/accept` works, but the link
-  opens nothing yet.
-- Sign-ins list and forced sign-out (`/admin/logins`): API only, no admin page.
-- No screen handles `MAINTENANCE`, `REGISTRATION_CLOSED`, `INSTANT_SESSIONS_DISABLED` specially, and nothing reads
-  `/platform/status` yet.
+Pages: `/accept-invite#token=…` (invited operators choose a password) and `/admin/logins` (sign-ins, forced sign-out).

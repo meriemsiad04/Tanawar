@@ -41,6 +41,9 @@ export const CHANGE_CATEGORIES = {
   sessions: { label: "Sessions", icon: "calendar" },
   operators: { label: "Operators", icon: "userCog" },
   settings: { label: "Settings", icon: "gear" },
+  announcements: { label: "Announcements", icon: "megaphone" },
+  feedback: { label: "Feedback", icon: "message" },
+  analytics: { label: "Analytics", icon: "chartLine" },
 };
 
 export const PERIODS = [
@@ -70,7 +73,22 @@ export const CHANGE_ACTIONS = {
   operator_removed: { category: "operators", label: "removed the operator", icon: "userX", tone: "red" },
   invitation_revoked: { category: "operators", label: "revoked the invitation of", icon: "userX", tone: "warn" },
   invitation_resent: { category: "operators", label: "resent the invitation to", icon: "mail", tone: "blue" },
+  operator_activated: { category: "operators", label: "accepted the invitation and activated", icon: "userCheck", tone: "green" },
   settings_updated: { category: "settings", label: "updated the platform settings", icon: "gear", tone: "blue" },
+  login_revoked: { category: "students", label: "signed out the devices of", icon: "logout", tone: "warn" },
+  announcement_created: { category: "announcements", label: "drafted the announcement", icon: "megaphone", tone: "blue" },
+  announcement_published: { category: "announcements", label: "published the announcement", icon: "megaphone", tone: "green" },
+  announcement_updated: { category: "announcements", label: "edited the announcement", icon: "pencil", tone: "blue" },
+  announcement_unpublished: { category: "announcements", label: "unpublished the announcement", icon: "eyeOff", tone: "warn" },
+  announcement_deleted: { category: "announcements", label: "deleted the announcement", icon: "trash", tone: "red" },
+  feedback_responded: { category: "feedback", label: "replied to the feedback", icon: "message", tone: "blue" },
+  feedback_status_changed: { category: "feedback", label: "changed the status of the feedback", icon: "flip", tone: "blue" },
+  resource_approved: { category: "sessions", label: "approved the resource", icon: "check", tone: "green" },
+  resource_removed: { category: "sessions", label: "removed the resource", icon: "trash", tone: "red" },
+  analytics_exported: { category: "analytics", label: "exported analytics", icon: "download", tone: "blue" },
+  resource_rejected: { category: "sessions", label: "rejected the resource", icon: "circleX", tone: "warn" },
+  report_resolved: { category: "sessions", label: "resolved a report about", icon: "flag", tone: "green" },
+  report_dismissed: { category: "sessions", label: "dismissed a report about", icon: "flag", tone: "blue" },
 };
 
 /* ───────────── operators ───────────── */
