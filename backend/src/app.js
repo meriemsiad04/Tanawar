@@ -13,6 +13,7 @@ import { attendanceRouter } from "./sessions/attendance.js";
 import { joinRequestsRouter, sessionsRouter } from "./sessions/routes.js";
 import { accountRouter } from "./students/account.js";
 import { profileRouter } from "./students/profile.js";
+import { studentsRouter } from "./students/routes.js";
 import { verificationRouter } from "./students/verification.js";
 
 export const app = express();
@@ -40,6 +41,9 @@ api.use("/students", accountRouter);
 api.use("/students", verificationRouter);
 api.use("/students", attendanceRouter);
 api.use("/students", profileRouter);
+// Suggestions, modules and friends. LAST on purpose: this router checks "approved student" for every request that
+// reaches it, so it must not run before the routers above (a pending student must still reach /me/verification).
+api.use("/students", studentsRouter);
 app.use("/api", api);
 
 app.use((req) => {

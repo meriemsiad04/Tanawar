@@ -27,7 +27,7 @@ import {
 import { useAsync } from "../../hooks/useAsync.js";
 import { useLiveQuery } from "../../hooks/useLiveQuery.js";
 import { useSessionActions } from "../../hooks/useSessionActions.js";
-import { getModules, getSuggestedStudents, sendFriendRequest } from "../../services/studentsService.js";
+import { friendRequestError, getModules, getSuggestedStudents, sendFriendRequest } from "../../services/studentsService.js";
 
 function greeting(date = new Date()) {
   const h = date.getHours();
@@ -95,9 +95,9 @@ function ModulesAndStudents() {
     try {
       await sendFriendRequest(id);
       setFriend((f) => ({ ...f, [id]: "sent" }));
-    } catch {
+    } catch (err) {
       setFriend((f) => Object.fromEntries(Object.entries(f).filter(([k]) => k !== id)));
-      setFriendError("Couldn’t send the friend request. Please try again.");
+      setFriendError(friendRequestError(err));
     }
   };
 
