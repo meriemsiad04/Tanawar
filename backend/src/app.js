@@ -62,8 +62,8 @@ api.use("/students", verificationRouter);
 api.use("/students", attendanceRouter);
 api.use("/students", profileRouter);
 // Suggestions, modules and friends (students/routes.js). Before peopleRouter, which has an earlier version of three of
-// these routes (/me/friends, /me/suggestions, /:id/friend-requests): this complete one answers first. After the routers
-// above, because it checks "approved student" for every request that reaches it.
+// these routes (/me/friends, /me/suggestions, /:id/friend-requests): this complete one answers first. Its "approved
+// student" check is on each of its routes, so the other /students routes (people.js) stay open to admins.
 api.use("/students", studentsRouter);
 api.use("/students", peopleRouter);
 api.use("/", activityRouter);
