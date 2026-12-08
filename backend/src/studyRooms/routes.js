@@ -20,6 +20,23 @@ studyRoomsRouter.use(requireAuth, requireStudent, requireVerified);
 // Reads run in one read-only transaction: one snapshot and one now() for the whole response.
 const read = (fn) => withTransaction(fn, { readOnly: true });
 
+// Each transaction's now() is fixed when it starts. When two requests of the same student cross (two tabs, double
+// click), the one that started first can try to close the sitting the other just opened, with a time before its
+// joined_at: the table refuses it (check constraints below). Trying again in a NEW transaction gets a later now(),
+// so it succeeds. Only these two constraints are retried; every rule is still enforced by the database.
+const CLOCK_RACE_CONSTRAINTS = new Set(["study_sittings_left_ck", "study_sittings_heartbeat_ck"]);
+const CLOCK_RACE_ATTEMPTS = 3;
+async function withClockRetry(fn) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await withTransaction(fn);
+    } catch (err) {
+      const clockRace = err.code === "23514" && CLOCK_RACE_CONSTRAINTS.has(err.constraint);
+      if (!clockRace || attempt === CLOCK_RACE_ATTEMPTS) throw err;
+    }
+  }
+}
+
 // Room ids in URLs are public_id uuids. Anything else cannot be a room: 404 without querying.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const roomIdParam = (req) => {
@@ -88,7 +105,7 @@ studyRoomsRouter.get("/:id", async (req, res) => {
  */
 studyRoomsRouter.post("/:id/join", async (req, res) => {
   const id = roomIdParam(req);
-  const detail = await withTransaction(async (db) => {
+  const detail = await withClockRetry(async (db) => {
     const room = await findListedRoom(db, id); // unknown, archived or idle for 24 h -> 404
     await db.query("select join_study_room($1, $2)", [room.id, req.user.id]);
     return getRoomDetail(db, id, req.user); // same transaction: the new sitting is visible, sittingSeconds = 0
@@ -104,7 +121,7 @@ studyRoomsRouter.post("/:id/join", async (req, res) => {
  */
 studyRoomsRouter.post("/:id/leave", async (req, res) => {
   const id = roomIdParam(req);
-  const detail = await withTransaction(async (db) => {
+  const detail = await withClockRetry(async (db) => {
     const room = await findListedRoom(db, id);
     await db.query("select leave_study_room($1, $2)", [room.id, req.user.id]);
     return getRoomDetail(db, id, req.user); // same transaction: the frozen time is exact as of serverTime
@@ -122,7 +139,7 @@ const notInRoom = () => new HttpError(409, "NOT_IN_ROOM", "You’re no longer in
  */
 studyRoomsRouter.post("/:id/heartbeat", async (req, res) => {
   if (!UUID.test(req.params.id)) throw notInRoom();
-  const result = await withTransaction(async (db) => {
+  const result = await withClockRetry(async (db) => {
     const { rows } = await db.query("select id from study_rooms where public_id = $1", [req.params.id]);
     if (!rows[0]) throw notInRoom();
     await db.query("select heartbeat_study_room($1, $2)", [rows[0].id, req.user.id]); // raises NOT_IN_ROOM (TW409)
