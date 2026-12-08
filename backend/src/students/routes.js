@@ -10,7 +10,7 @@ import { rateLimit } from "express-rate-limit";
 import { query, queryOne } from "../db.js";
 import { HttpError } from "../http.js";
 import { requireAuth, requireVerified } from "../auth/middleware.js";
-import { MODULES_OF } from "./fragments.js";
+import { FRIENDS_OF, MODULES_OF } from "./fragments.js";
 
 export const studentsRouter = Router();
 
@@ -46,18 +46,20 @@ studentsRouter.get("/me/modules", async (req, res) => {
 
 /**
  * GET /students/me/suggestions
- * → [{ id, fullName, major, level, rating, ratingCount, verified, avatarUrl, modules: [code], friendStatus }]
+ * → [{ id, fullName, major, level, rating, ratingCount, verified, avatarUrl, modules: [code], mutualFriends, friendStatus }]
  *
  * Who is suggested: approved, active students with a profile, other than me, with no connection row with me
  * (friends, pending either way, or declined: a new request would be refused), whose profile is public, and
  * who would accept a friend request from me (settings.friend_requests, same rule as send_connection_request()).
- * Score (same as rankSuggestions): 10 per shared module, +4 same major, +2 same level, + rating / 5.
+ * mutualFriends = accepted friends we both have.
+ * Score (same as rankSuggestions): 10 per shared module, +3 per mutual friend, +4 same major, +2 same level, + rating / 5.
  */
 studentsRouter.get("/me/suggestions", async (req, res) => {
   const { rows } = await query(
     `with me as (select department_id, level from user_profiles where user_id = $1),
-          my_modules as (${MODULES_OF("$1")})
-     select u.public_id, u.full_name, d.name as major, p.level, r.rating, r.rating_count, mods.codes, mods.shared
+          my_modules as (${MODULES_OF("$1")}),
+          my_friends as (${FRIENDS_OF("$1")})
+     select u.public_id, u.full_name, d.name as major, p.level, r.rating, r.rating_count, mods.codes, mods.shared, mf.mutual
        from users u
        join user_profiles p on p.user_id = u.id
        join departments d on d.id = p.department_id
@@ -68,6 +70,11 @@ studentsRouter.get("/me/suggestions", async (req, res) => {
            from (${MODULES_OF("u.id")}) theirs
            join modules m on m.id = theirs.module_id and m.is_active
        ) mods
+       cross join lateral (
+         select count(*)::int as mutual
+           from (${FRIENDS_OF("u.id")}) theirs
+          where theirs.friend_id in (select friend_id from my_friends)
+       ) mf
        ${RATING}
       where u.id <> $1
         and u.role = 'student' and u.status = 'active' and u.verification_status = 'approved' and u.deleted_at is null
@@ -81,7 +88,7 @@ studentsRouter.get("/me/suggestions", async (req, res) => {
               select 1 from connections c
                where least(c.requester_id, c.addressee_id) = least($1::bigint, u.id)
                  and greatest(c.requester_id, c.addressee_id) = greatest($1::bigint, u.id))
-      order by mods.shared * 10
+      order by mods.shared * 10 + mf.mutual * 3
              + case when p.department_id = (select department_id from me) then 4 else 0 end
              + case when p.level = (select level from me) then 2 else 0 end
              + coalesce(r.rating, 0) / 5 desc,
@@ -100,6 +107,7 @@ studentsRouter.get("/me/suggestions", async (req, res) => {
       verified: true, // only approved students are suggested
       avatarUrl: null, // avatars are not served by the API yet
       modules: r.codes,
+      mutualFriends: r.mutual,
       friendStatus: "none",
     })),
   );
