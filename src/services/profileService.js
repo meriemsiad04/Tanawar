@@ -6,7 +6,7 @@ import { getSession, updateSessionUser } from "./authService.js";
  * Student profile: the only place the frontend talks to the profile endpoints.
  *
  * Expected backend contract (Bearer token; adjust here when the API is built):
- *   GET /students/me/profile        → { fullName, major, level, avatarUrl, birthdate, bio, strongModules[], memberSince }
+ *   GET /students/me/profile        → { fullName, major, level, avatarUrl, birthdate, bio, strongModules[], spokenLanguages[], memberSince }
  *   PUT /students/me/profile        body: same fields (avatarUrl: data URL | null | unchanged URL) → saved profile
  *   GET /students/me/rating         → { average: number, count: number, reviews: [{ id, rating, comment, author, createdAt }] }
  *   GET /students/me/hosted-sessions→ [{ id, title, module, level, startsAt, durationMin, mode, location, seats, booked, status }]
@@ -29,7 +29,7 @@ const sessionPatch = (p) => ({
 
 export const profileFromSession = () => {
   const u = getSession()?.user ?? {};
-  return { fullName: u.fullName ?? "", major: u.field ?? "", level: u.level ?? "", avatarUrl: u.avatarUrl ?? null, birthdate: "", bio: "", strongModules: [] };
+  return { fullName: u.fullName ?? "", major: u.field ?? "", level: u.level ?? "", avatarUrl: u.avatarUrl ?? null, birthdate: "", bio: "", strongModules: [], spokenLanguages: [] };
 };
 
 const call = (path, opts) => apiRequest(path, { token: token(), ...opts });

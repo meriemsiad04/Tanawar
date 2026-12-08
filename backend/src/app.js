@@ -23,6 +23,7 @@ import { notificationsRouter } from "./students/notifications.js";
 import { accountRouter } from "./students/account.js";
 import { peopleRouter } from "./students/people.js";
 import { profileRouter } from "./students/profile.js";
+import { settingsRouter } from "./students/settings.js";
 import { studentsRouter } from "./students/routes.js";
 import { systemRouter } from "./system/index.js";
 import { verificationRouter } from "./students/verification.js";
@@ -66,6 +67,7 @@ api.use("/students", accountRouter);
 api.use("/students", verificationRouter);
 api.use("/students", attendanceRouter);
 api.use("/students", profileRouter);
+api.use("/students", settingsRouter);
 // Suggestions, modules and friends (students/routes.js). Before peopleRouter, which has an earlier version of three of
 // these routes (/me/friends, /me/suggestions, /:id/friend-requests): this complete one answers first. Its "approved
 // student" check is on each of its routes, so the other /students routes (people.js) stay open to admins.

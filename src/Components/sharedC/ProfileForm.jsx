@@ -11,6 +11,7 @@ import { useCatalog } from "../../hooks/useCatalog.js";
 const pad = (n) => String(n).padStart(2, "0");
 const localDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const initialsOf = (name = "") => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
+const MAX_LANGUAGES = 8; // same limit as the server (backend/src/students/profile.js)
 
 function validate(v) {
   const e = {};
@@ -64,6 +65,7 @@ export default function ProfileForm({ initial, submitLabel, onSubmit, onCancel, 
     birthdate: initial.birthdate ?? "",
     bio: initial.bio ?? "",
     strongModules: initial.strongModules ?? [],
+    spokenLanguages: initial.spokenLanguages ?? [],
     avatarUrl: initial.avatarUrl ?? null,
   }));
   const [values, setValues] = useState(start);
@@ -80,6 +82,7 @@ export default function ProfileForm({ initial, submitLabel, onSubmit, onCancel, 
   const [formError, setFormError] = useState("");
   const [avatarError, setAvatarError] = useState("");
   const [moduleQuery, setModuleQuery] = useState("");
+  const [languageInput, setLanguageInput] = useState("");
   const [today] = useState(() => localDate(new Date()));
 
   const errors = useMemo(() => validate(values), [values]);
@@ -113,6 +116,21 @@ export default function ProfileForm({ initial, submitLabel, onSubmit, onCancel, 
   const visibleModules = pickable.filter((m) => m.toLowerCase().includes(moduleQuery.trim().toLowerCase()));
   const atModuleLimit = values.strongModules.length >= LIMITS.strongModules;
 
+  // Spoken languages: free text, up to MAX_LANGUAGES, no duplicates (case ignored). Same rules on the server.
+  const atLanguageLimit = values.spokenLanguages.length >= MAX_LANGUAGES;
+  const addLanguage = () => {
+    const language = languageInput.trim().replace(/\s+/g, " ");
+    if (!language || language.length > 40) return;
+    setValues((v) => {
+      if (v.spokenLanguages.length >= MAX_LANGUAGES) return v;
+      if (v.spokenLanguages.some((l) => l.toLowerCase() === language.toLowerCase())) return v;
+      return { ...v, spokenLanguages: [...v.spokenLanguages, language] };
+    });
+    setLanguageInput("");
+  };
+  const removeLanguage = (language) =>
+    setValues((v) => ({ ...v, spokenLanguages: v.spokenLanguages.filter((l) => l !== language) }));
+
   const submit = async (e) => {
     e.preventDefault();
     setSubmitted(true);
@@ -127,6 +145,7 @@ export default function ProfileForm({ initial, submitLabel, onSubmit, onCancel, 
         birthdate: values.birthdate || null,
         bio: values.bio.trim(),
         strongModules: values.strongModules,
+        spokenLanguages: values.spokenLanguages,
         avatarUrl: values.avatarUrl,
       });
     } catch (err) {
@@ -205,6 +224,51 @@ export default function ProfileForm({ initial, submitLabel, onSubmit, onCancel, 
           {!visibleModules.length && <p className="text-sm text-fg-3">No module matches “{moduleQuery}”.</p>}
         </div>
         {atModuleLimit && <p className="text-xs text-fg-3">You can pick up to {LIMITS.strongModules} modules.</p>}
+      </fieldset>
+
+      <fieldset className="flex flex-col gap-2.5">
+        <legend className="mb-1.5 flex w-full items-center justify-between text-[13px] font-bold leading-[18px] text-fg">
+          <span>Languages you speak <span className="font-normal text-fg-3">(optional)</span></span>
+          <span className="text-xs font-normal text-fg-3">{values.spokenLanguages.length}/{MAX_LANGUAGES}</span>
+        </legend>
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <Input
+              aria-label="Add a language"
+              placeholder="e.g. Arabic, French, English"
+              maxLength={40}
+              value={languageInput}
+              disabled={atLanguageLimit}
+              onChange={(e) => setLanguageInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault(); // Enter adds the language instead of submitting the form
+                  addLanguage();
+                }
+              }}
+            />
+          </div>
+          <Button size="s" variant="outline" disabled={!languageInput.trim() || atLanguageLimit} onClick={addLanguage}>
+            Add
+          </Button>
+        </div>
+        {values.spokenLanguages.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {values.spokenLanguages.map((language) => (
+              <span key={language} className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface-2 py-1.5 pl-3 pr-2 text-xs font-semibold text-fg">
+                {language}
+                <button
+                  type="button"
+                  onClick={() => removeLanguage(language)}
+                  aria-label={`Remove ${language}`}
+                  className="inline-flex cursor-pointer rounded-full text-fg-3 hover:text-fg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30"
+                >
+                  <Icon name="close" size="sm" className="!size-3.5" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
       </fieldset>
 
       {formError && (

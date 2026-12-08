@@ -1,8 +1,9 @@
 /**
+ * GET /students/me/profile: the signed-in student's profile (404 PROFILE_NOT_FOUND before the first-login setup).
  * PUT /students/me/profile: first-login profile setup and profile editing.
  * Contract: header of src/services/profileService.js (frontend):
- *   body { fullName, major, level, birthdate, bio, strongModules[], avatarUrl }
- *   → { fullName, major, level, avatarUrl, birthdate, bio, strongModules[], memberSince }
+ *   body { fullName, major, level, birthdate, bio, strongModules[], spokenLanguages[]?, avatarUrl }
+ *   → { fullName, major, level, avatarUrl, birthdate, bio, strongModules[], spokenLanguages[], memberSince }
  *   422 VALIDATION_ERROR { fields: { name: message } }
  *
  * major is a department name and strongModules are module names (tables departments, modules).
@@ -24,6 +25,19 @@ import { HttpError } from "../http.js";
 const LEVELS = ["L1", "L2", "L3", "M1", "M2", "ING1", "ING2", "ING3", "ING4", "ING5"];
 const MAX_AVATAR_BYTES = 200 * 1024; // the form sends a 256 px square, far smaller than this
 const AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_LANGUAGES = 8;
+
+/**
+ * Spoken languages live in user_spoken_languages (migration 008). Until that migration is applied, profiles keep
+ * working without them instead of failing: checked once, then remembered when the table exists.
+ */
+let languagesTable = false;
+async function hasLanguagesTable(db) {
+  if (!languagesTable) {
+    languagesTable = (await db.query("select to_regclass('user_spoken_languages') is not null as ok")).rows[0].ok;
+  }
+  return languagesTable;
+}
 
 export const profileRouter = Router();
 
@@ -87,6 +101,21 @@ export function validateProfile(body = {}) {
     fields.strongModules = "Pick up to 8 modules.";
   }
 
+  // Absent = keep the current languages (older clients don't send them).
+  let spokenLanguages;
+  if (body.spokenLanguages !== undefined) {
+    const list = Array.isArray(body.spokenLanguages) ? body.spokenLanguages : null;
+    const cleaned = list?.map((l) => (typeof l === "string" ? l.trim().replace(/\s+/g, " ") : ""));
+    const unique = cleaned && [...new Map(cleaned.map((l) => [l.toLowerCase(), l])).values()];
+    if (!unique || unique.some((l) => !l || l.length > 40 || l.includes("\0"))) {
+      fields.spokenLanguages = "Each language is 1 to 40 characters.";
+    } else if (unique.length > MAX_LANGUAGES) {
+      fields.spokenLanguages = `Add up to ${MAX_LANGUAGES} languages.`;
+    } else {
+      spokenLanguages = unique;
+    }
+  }
+
   // undefined = keep the current picture, null = remove it.
   let avatar = body.avatarUrl === undefined ? undefined : null;
   if (body.avatarUrl) {
@@ -95,7 +124,7 @@ export function validateProfile(body = {}) {
   }
 
   if (Object.keys(fields).length) throw invalid(fields);
-  return { fullName, major, level, birthdate, bio: bio || null, strongModules, avatar };
+  return { fullName, major, level, birthdate, bio: bio || null, strongModules, spokenLanguages, avatar };
 }
 
 const avatarPath = (key) => path.join(config.uploadDir, key);
@@ -140,6 +169,10 @@ export async function readProfile(db, userId) {
     [userId],
   );
   const row = rows[0];
+  if (!row) return null;
+  const languages = (await hasLanguagesTable(db))
+    ? (await db.query("select language from user_spoken_languages where user_id = $1 order by position", [userId])).rows
+    : [];
   const picture = await readAvatar(row.avatar_key);
   return {
     fullName: row.full_name,
@@ -149,6 +182,7 @@ export async function readProfile(db, userId) {
     birthdate: row.birthdate,
     bio: row.bio ?? "",
     strongModules: row.strong_modules,
+    spokenLanguages: languages.map((l) => l.language),
     memberSince: row.member_since,
   };
 }
@@ -215,6 +249,14 @@ export async function saveProfile(userId, values) {
        select $1, x.position, x.module_id from unnest($2::bigint[]) with ordinality as x(module_id, position)`,
       [userId, moduleIds],
     );
+    if (values.spokenLanguages !== undefined && (await hasLanguagesTable(client))) {
+      await client.query("delete from user_spoken_languages where user_id = $1", [userId]);
+      await client.query(
+        `insert into user_spoken_languages (user_id, position, language)
+         select $1, x.position, x.language from unnest($2::text[]) with ordinality as x(language, position)`,
+        [userId, values.spokenLanguages],
+      );
+    }
     const profile = await readProfile(client, userId);
     await client.query("commit");
 
@@ -229,6 +271,13 @@ export async function saveProfile(userId, values) {
     client.release(broken);
   }
 }
+
+profileRouter.get("/me/profile", requireAuth, requireVerified, async (req, res) => {
+  if (req.user.role !== "student") throw new HttpError(403, "STUDENTS_ONLY", "This is for students only.");
+  const profile = await readProfile(pool, req.user.id);
+  if (!profile) throw new HttpError(404, "PROFILE_NOT_FOUND", "Set up your profile first.");
+  res.json(profile);
+});
 
 profileRouter.put("/me/profile", requireAuth, requireVerified, async (req, res) => {
   // Always the signed-in user: no id is read from the request.
