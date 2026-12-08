@@ -90,7 +90,7 @@ export function buildActivity({ attendance, hosted, rating, resources }, { now =
   }
 
   for (const rv of rating?.reviews ?? []) {
-    events.push({ id: `rev-${rv.id}`, type: "review", at: rv.createdAt, author: rv.author, rating: rv.rating, comment: rv.comment });
+    events.push({ id: `rev-${rv.id}`, type: "review", at: rv.createdAt, author: rv.author, authorId: rv.authorId, rating: rv.rating, comment: rv.comment });
   }
 
   events.sort((a, b) => new Date(b.at) - new Date(a.at));

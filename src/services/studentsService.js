@@ -14,7 +14,8 @@ import { getSession } from "./authService.js";
  *                                      sessionsGiven, strongModules: [name], interests: [string],
  *                                      friendStatus: "none" | "pending" | "friends", myRating: 1–5 | null }
  *   GET  /students/:id/attendance?from=YYYY-MM-DD → [{ date: "YYYY-MM-DD", count }]
- *   PUT  /students/:id/rating      body: { value: 1–5 } → { rating, ratingCount }
+ *   GET  /students/:id/reviews     → { average, count, reviews: [{ id, rating, comment, author: { id, name }, createdAt }] }
+ *   PUT  /students/:id/rating      body: { value: 1–5, comment? } → { rating, ratingCount }  (friends only: 403 NOT_FRIENDS)
  * Ranking happens here (rankSuggestions) so the API only has to return candidates.
  */
 
@@ -80,8 +81,13 @@ export async function getStudentAttendance(id, from) {
   return call(`/students/${encodeURIComponent(id)}/attendance?from=${from}`);
 }
 
-/** Rates a tutor (1–5). Returns the updated { rating, ratingCount }. */
-export async function rateStudent(id, value) {
+export async function getStudentReviews(id) {
+  if (isDemo()) return { average: 0, count: 0, reviews: [] };
+  return call(`/students/${encodeURIComponent(id)}/reviews`);
+}
+
+/** Rates a friend (1–5) with an optional comment. Returns the updated { rating, ratingCount }. */
+export async function rateStudent(id, value, comment = "") {
   if (isDemo()) {
     const s = await getStudent(id);
     const first = !s.myRating;
@@ -90,7 +96,7 @@ export async function rateStudent(id, value) {
     const total = s.rating * s.ratingCount - (s.myRating ?? 0) + value;
     return { rating: Math.round((total / count) * 10) / 10, ratingCount: count };
   }
-  return call(`/students/${encodeURIComponent(id)}/rating`, { method: "PUT", body: { value } });
+  return call(`/students/${encodeURIComponent(id)}/rating`, { method: "PUT", body: { value, comment } });
 }
 
 /** Dev demo account only: deterministic sample days per student so the heatmap can be previewed. */

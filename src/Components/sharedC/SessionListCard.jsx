@@ -174,7 +174,13 @@ export default function SessionListCard({ session, reasons = [], busy = false, o
       </div>
 
       <div className="flex items-center gap-2.5">
-        <Avatar initials={initialsOf(host.name)} size={30} className={host.className} />
+        {host.id && host.id !== "me" ? (
+          <a href={studentPath(host.id)} aria-label={`Open ${host.name}'s profile`} className="rounded-full">
+            <Avatar initials={initialsOf(host.name)} size={30} className={host.className} />
+          </a>
+        ) : (
+          <Avatar initials={initialsOf(host.name)} size={30} className={host.className} />
+        )}
         <span className="flex min-w-0 flex-1 items-center gap-1.5 text-sm font-bold leading-5 text-fg">
           {host.id && host.id !== "me" ? (
             <a href={studentPath(host.id)} className="truncate hover:underline">
