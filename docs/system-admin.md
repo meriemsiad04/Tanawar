@@ -61,3 +61,38 @@ Without `VITE_API_URL` (and in `DEMO_MODE`), operators, settings and their log e
 (`tanawar.demoSystem`). The demo admin is the only seeded operator. The change log also merges the student actions
 recorded by `demoRegistry` and the session actions from `sessionsService.DEMO_SESSION_ADMIN`. Saved settings are **not**
 applied to the app in demo mode; the page says so.
+
+## Backend (built)
+
+Operators, invitations, roles/permissions and the change log: `backend/src/admin/` (`operators.js`, `permissions.js`,
+`changelog.js`, `audit.js`), schema `005_operators.sql`, tests `operators.test.js`. Platform settings, the rules they
+switch on and sign-ins: `backend/src/system/` (one router, mounted first in `backend/src/app.js`), schema
+`007_platform_settings.sql`, tests `admin-system.test.js`.
+
+| Route | Who | Notes |
+| --- | --- | --- |
+| `GET /admin/settings` · `PATCH` | read: any active operator · write: super admin | 422 `INVALID_SETTING { field }`. One change-log entry (`settings_updated`) per save, listing only the fields whose value really changed. |
+| `GET /admin/logins?q=&role=student\|operator&status=active\|signed_out\|expired&period=&user=&page=&pageSize=` | `students.manage` | Sign-ins (`refresh_tokens`). Operators other than the super admin only see students'. |
+| `DELETE /admin/logins/:id` · `POST /admin/logins/sign-out-all { userId }` | `students.manage` (+ super admin for an operator's sign-ins) | Forced sign-out, logged as `login_revoked`. 409 `SELF_ACTION` for your own. |
+| `GET /platform/status` | public | `{ maintenanceMode, maintenanceMessage, registrationOpen, googleSignUp, acceptedDocuments, maxDocumentMb, supportEmail }` |
+
+**Which settings are applied** (`backend/src/system/enforce.js`, before the feature routers): maintenance mode (students get
+503 `MAINTENANCE`, operators keep access, sign-in stays open), closed registrations (403 `REGISTRATION_CLOSED`), instant
+sessions off (403 `INSTANT_SESSIONS_DISABLED`), seat and duration caps on create/edit (422), Study With Me off (403
+`STUDY_ROOMS_DISABLED` on writes under `/study-rooms`). Read by their own features: `scheduledNeedApproval`
+(= `require_session_approval`), `resourcesNeedReview`, `maxRoomsPerDay` and, below 10 MB, `maxResourceMb`.
+If the settings can't be read (migration 007 not applied), requests go through without these rules and the API logs it.
+
+## Not working yet
+
+**Settings that are saved and logged but change nothing:**
+- `googleSignUp`, `acceptedDocuments`, `maxDocumentMb`, `maxVerificationAttempts`: sign-up (`backend/src/auth/`) never
+  reads them; the document size is fixed at 5 MB (`backend/src/auth/documents.js`).
+- `maxResourceMb`: works below 10 MB only (`MAX_BYTES` in `backend/src/sessions/resources.js`).
+
+**Missing frontend:**
+- `/accept-invite#token=…` page: invitations are e-mailed and `POST /operator-invitations/accept` works, but the link
+  opens nothing yet.
+- Sign-ins list and forced sign-out (`/admin/logins`): API only, no admin page.
+- No screen handles `MAINTENANCE`, `REGISTRATION_CLOSED`, `INSTANT_SESSIONS_DISABLED` specially, and nothing reads
+  `/platform/status` yet.
