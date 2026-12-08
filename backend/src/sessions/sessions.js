@@ -34,13 +34,18 @@ const LIST_LIMIT = 500;
 
 /**
  * What this student may see in lists (docs/session-management.md, "Visibility"): approved and completed sessions are
- * public, pending and rejected ones belong to their host, cancelled ones stay visible to the participants (a host who
+ * shown to students of the host's field of study (same department), plus the host and the participants. Pending and rejected ones belong to their host, cancelled ones stay visible to the participants (a host who
  * deletes a session no longer sees it). Upcoming and running ones first (soonest first), then ended ones (latest first).
  */
 export async function listVisibleSessions(viewerId) {
   const { rows } = await query(
     `${SESSION_SELECT}
-      where s.status in ('approved', 'completed')
+      where (s.status in ('approved', 'completed')
+             and (s.host_id = $1
+                  or exists (select 1 from session_members sm where sm.session_id = s.id and sm.user_id = $1)
+                  or exists (select 1 from user_profiles hp
+                               join user_profiles vp on vp.department_id = hp.department_id
+                              where hp.user_id = s.host_id and vp.user_id = $1)))
          or (s.status in ('pending', 'rejected') and s.host_id = $1)
          or (s.status = 'cancelled' and exists (select 1 from session_members sm where sm.session_id = s.id and sm.user_id = $1))
       order by (s.ends_at <= now()),

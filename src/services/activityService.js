@@ -67,11 +67,15 @@ export function buildActivity({ attendance, hosted, rating, resources }, { now =
     if (!a.count) continue;
     const d = day(keyOf(a.date));
     d.attended += a.count;
-    if (Number.isFinite(a.minutes)) d.minutes += a.minutes;
+    if (Number.isFinite(a.minutes)) d.minutes += Math.max(0, a.minutes); // never let a bad record subtract time
     events.push({ id: `att-${a.date}`, type: "attended", at: parseKey(keyOf(a.date)).toISOString(), count: a.count, sessions: a.sessions ?? [] });
   }
 
-  const happened = hosted.filter((s) => HAPPENED.has(String(s.status).toLowerCase()) && new Date(s.startsAt) <= now);
+  // Same 12-month window as attendance, so the totals, heatmap and charts all describe the same period.
+  const windowStart = from ? parseKey(from) : null;
+  const happened = hosted.filter(
+    (s) => HAPPENED.has(String(s.status).toLowerCase()) && new Date(s.startsAt) <= now && (!windowStart || new Date(s.startsAt) >= windowStart)
+  );
   for (const s of happened) {
     const d = day(keyOf(s.startsAt));
     d.hosted += 1;
@@ -116,7 +120,8 @@ export function buildActivity({ attendance, hosted, rating, resources }, { now =
     weekly: series(days, now, "week", 12),
     monthly: series(days, now, "month", 12),
     achievements: achievementsFor(totals, streaks),
-    isEmpty: activeKeys.size === 0 && totals.resourcesShared === 0 && totals.reviews === 0,
+    // "Nothing yet" is only true when every source loaded; otherwise the retry banner explains the gap.
+    isEmpty: failed.length === 0 && activeKeys.size === 0 && totals.resourcesShared === 0 && totals.reviews === 0,
   };
 }
 
