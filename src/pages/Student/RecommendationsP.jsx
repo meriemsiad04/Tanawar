@@ -6,7 +6,7 @@ import LeaveSessionDialog from "../../Components/sharedC/LeaveSessionDialog.jsx"
 import { useAsync } from "../../hooks/useAsync.js";
 import { useSessionActions } from "../../hooks/useSessionActions.js";
 import { getSession } from "../../services/authService.js";
-import { dayPart, listSessions, recommendSessions } from "../../services/sessionsService.js";
+import { dayPart, getForYouSessions } from "../../services/sessionsService.js";
 import { getFriends, getModules } from "../../services/studentsService.js";
 
 const AVAILABILITY = [
@@ -20,17 +20,16 @@ const Note = ({ children }) => (
   <div className="flex flex-col items-start gap-3 rounded-[18px] border border-line bg-surface p-5 text-[13px] leading-[19px] text-fg-2">{children}</div>
 );
 
-// Sessions, the student's modules and friends load together; modules/friends are optional signals.
+// The student's modules and friends (for the header, and for the demo's own ranking), then the sessions ranked for them.
+// Modules and friends are optional: without them the server still ranks by level and seats.
 async function loadForYou() {
-  const [sessions, modules, friends] = await Promise.all([
-    listSessions(),
-    getModules().catch(() => []),
-    getFriends().catch(() => []),
-  ]);
-  return { sessions, modules, friends };
+  const level = getSession()?.user?.level ?? "";
+  const [modules, friends] = await Promise.all([getModules().catch(() => []), getFriends().catch(() => [])]);
+  const sessions = await getForYouSessions({ modules: modules.map((m) => m.name), level, friends: friends.map((f) => f.id) });
+  return { sessions, modules };
 }
 
-/** "For you": sessions ranked by the student's modules, level and friends, filterable by time of day. */
+/** "For you": sessions ranked for the student (server: GET /sessions/for-you), filterable by time of day. */
 export default function RecommendationsP() {
   const { status, data, reload } = useAsync(loadForYou);
   const actions = useSessionActions();
@@ -39,12 +38,10 @@ export default function RecommendationsP() {
   const level = getSession()?.user?.level ?? "";
 
   const moduleNames = useMemo(() => (data?.modules ?? []).map((m) => m.name), [data]);
+  // Already ranked by the server: only this page's join / leave changes (apply) and the time-of-day filter are added.
   const ranked = useMemo(
-    () =>
-      recommendSessions(apply(data?.sessions ?? []), { modules: moduleNames, level, friends: (data?.friends ?? []).map((f) => f.id) }).filter(
-        (s) => !availability || dayPart(s.startsAt) === availability
-      ),
-    [apply, data, moduleNames, level, availability]
+    () => apply(data?.sessions ?? []).filter((s) => !availability || dayPart(s.startsAt) === availability),
+    [apply, data, availability]
   );
   const basis = [moduleNames.join(", "), level].filter(Boolean).join(" · ");
 
