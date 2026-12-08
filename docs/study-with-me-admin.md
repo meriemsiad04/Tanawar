@@ -2,8 +2,9 @@
 
 Admin view of the Study With Me feature (`docs/study-with-me.md`): overview numbers, every study room, reports on rooms,
 moderation (close / reopen rooms, remove / warn participants, internal notes) and analytics.
-The **frontend is implemented** at `/admin/study`. The **backend does not exist yet**: this document is the contract it
-must implement. Until `VITE_API_URL` is set, demo builds use mock data (`src/services/demoAdminStudyRooms.js`).
+The **frontend** is at `/admin/study` and the **backend** implements this contract (`backend/src/studyRooms/admin.js`,
+analytics in `adminAnalytics.js`, migration `backend/db/migrations/004_study_rooms_admin.sql`: apply it as `tanawar_owner`
+before using the API). Until `VITE_API_URL` is set, demo builds use mock data (`src/services/demoAdminStudyRooms.js`).
 
 ## Frontend map
 
@@ -27,7 +28,13 @@ must implement. Until `VITE_API_URL` is set, demo builds use mock data (`src/ser
 | `ended` | not closed, nobody studying (still listed and joinable unless archived) |
 | `closed` | closed by an admin: hidden from `GET /study-rooms`, `join` returns `404 ROOM_NOT_FOUND` |
 
-Schema additions on top of `docs/study-with-me.md`:
+Schema additions on top of `docs/study-with-me.md`. The SQL below is the original design, with `students` / `admins` /
+uuid ids; the real migration (004) differs in these ways: people are rows of `users` (bigint ids, the API shows
+`public_id`), there is **no `visibility` column** (the list answers `visibilityAvailable: false`), `study_rooms` also gets
+`reopened_at` (a reopened old room is listed again for 24 h), events carry `ended` (students stopped by a close) and
+notifications point at the event that holds the reason (`notifications.study_room_event_id`; new types
+`study_room_closed`, `study_room_removed`; a warning is an `account_warning`). The tables are append-only for the API
+role except the decision on a report.
 
 ```sql
 alter table study_rooms
@@ -93,7 +100,15 @@ Report           = { id, reason, details, reporter: Person, reportedUser: Person
 | `POST /admin/study-rooms/:id/participants/:studentId/remove` | `{ reason }` | `204` · ends that sitting (`end_reason = 'removed'`), notifies the student · `409 NOT_IN_ROOM` |
 | `POST /admin/study-rooms/:id/participants/:studentId/warn` | `{ reason }` | `204` · notifies the student, records `user_warned` |
 | `POST /admin/study-rooms/:id/notes` | `{ text }` (1–1000) | the created note |
-| `POST /admin/study-rooms/:id/reports/:reportId/resolve` \| `dismiss` | `{ note? }` | `204` · `409 INVALID_TRANSITION` if not open |
+| `POST /admin/study-rooms/:id/reports/:reportId/resolve` \| `dismiss` | `{ note? }` | `204` · `409 INVALID_TRANSITION` if not open · `404 REPORT_NOT_FOUND` |
+
+Validation: a missing or short `reason` / empty `text` is `422 VALIDATION_ERROR` with `fields`. A student that does not
+exist is `404 STUDENT_NOT_FOUND`; `warn` needs a student who studied in the room (`404 PARTICIPANT_NOT_FOUND`). A
+removed student can rejoin: removing ends the sitting, it is not a ban (use the student sanctions for that). A sitting
+already silent for 90 s is a `timeout` at its last heartbeat, never counted as stopped by the admin.
+
+Students file the reports: `POST /study-rooms/:id/report { reason (3-100), details?, studentId? }` → `204`
+(`409 ALREADY_REPORTED` while their earlier report on the same target is open). `studentId` is a student who studied there.
 
 `q` searches title, description and module; `host` searches the host's name and matricule; `from` / `to` are
 `YYYY-MM-DD` on `createdAt`; `reported=true` keeps rooms with open reports. `sort`: `title | createdAt | participants |

@@ -7,16 +7,16 @@ import Select, { Counter, FieldError } from "../uiC/Select.jsx";
 import { fieldShell } from "../uiC/fieldShell.js";
 import StudyIllustration from "./StudyIllustration.jsx";
 import { useDialog } from "../../hooks/useDialog.js";
-import { MODULES_BY_LEVEL } from "../../data/sessionOptions.js";
+import { useCatalog } from "../../hooks/useCatalog.js";
 import { STUDY_LIMITS, createStudyRoom, joinStudyRoom, validateStudyRoom } from "../../services/studyRoomsService.js";
 
 /**
  * The student's favourite modules first (Settings → Learning), then their level's, then every other module once
  * (placeholder list until the modules API exists).
  */
-function moduleOptions(level, favorites = []) {
-  const mine = MODULES_BY_LEVEL[level] ?? [];
-  const rest = Object.values(MODULES_BY_LEVEL).flat().filter((m) => !mine.includes(m));
+function moduleOptions(catalog, level, major, favorites = []) {
+  const mine = catalog.modulesFor(level, major);
+  const rest = Object.values(catalog.modulesByLevel).flat().filter((m) => !mine.includes(m));
   return [...new Set([...favorites, ...mine, ...rest.sort((a, b) => a.localeCompare(b, "fr"))]), "Other / general revision"];
 }
 
@@ -24,7 +24,8 @@ function moduleOptions(level, favorites = []) {
  * "Open a study room" pop-up. `favoriteModules` (from Settings) are offered first. Creates the room, then seats the creator in it (their timer starts),
  * and calls `onCreated(room)`. Mount it only while open.
  */
-export default function CreateStudyRoomModal({ level, favoriteModules = [], onClose, onCreated }) {
+export default function CreateStudyRoomModal({ level, major, favoriteModules = [], onClose, onCreated }) {
+  const catalog = useCatalog();
   const titleId = useId();
   const descId = useId();
   const panelRef = useRef(null);
@@ -33,7 +34,7 @@ export default function CreateStudyRoomModal({ level, favoriteModules = [], onCl
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const [serverError, setServerError] = useState(null);
-  const options = useMemo(() => moduleOptions(level, favoriteModules), [level, favoriteModules]);
+  const options = useMemo(() => moduleOptions(catalog, level, major, favoriteModules), [catalog, level, major, favoriteModules]);
 
   const close = () => {
     if (!busy) onClose?.();

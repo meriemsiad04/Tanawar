@@ -11,7 +11,7 @@ import LeaveSessionDialog from "../../../Components/sharedC/LeaveSessionDialog.j
 import OwnerSessionDialogs from "../../../Components/sharedC/OwnerSessionDialogs.jsx";
 import { useAsync } from "../../../hooks/useAsync.js";
 import { useSessionActions } from "../../../hooks/useSessionActions.js";
-import { LEVELS } from "../../../data/sessionOptions.js";
+import { useCatalog } from "../../../hooks/useCatalog.js";
 import { createSession, filterSessions, listSessions } from "../../../services/sessionsService.js";
 import { getModules } from "../../../services/studentsService.js";
 
@@ -77,6 +77,7 @@ function FilterSelect({ label, icon, value, onChange, options, placeholder, clas
 
 /** Sessions page: browse, filter, join / request / leave sessions, create one. */
 export default function ExploreSP({ user }) {
+  const catalog = useCatalog();
   const { status, data, reload } = useAsync(listSessions);
   const actions = useSessionActions();
   const { apply } = actions;
@@ -165,7 +166,7 @@ export default function ExploreSP({ user }) {
             />
           </label>
           <FilterSelect label="Module" icon="books" placeholder="All modules" value={moduleName} onChange={setFilter("module")} options={modules} className="lg:w-[200px]" />
-          <FilterSelect label="Level" icon="levels" placeholder="All levels" value={filters.level} onChange={setFilter("level")} options={LEVELS} className="lg:w-[150px]" />
+          <FilterSelect label="Level" icon="levels" placeholder="All levels" value={filters.level} onChange={setFilter("level")} options={catalog.levels} className="lg:w-[150px]" />
         </div>
 
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">

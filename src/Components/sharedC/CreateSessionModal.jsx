@@ -7,12 +7,10 @@ import Select, { Counter, FieldError, Req } from "../uiC/Select.jsx";
 import { fieldShell } from "../uiC/fieldShell.js";
 import SessionPreviewCard from "./SessionPreviewCard.jsx";
 import { useDialog } from "../../hooks/useDialog.js";
+import { useCatalog } from "../../hooks/useCatalog.js";
 import {
   ALLOWED_FILE_ACCEPT,
   ALLOWED_FILE_TYPES,
-  LEVELS,
-  LOCATIONS,
-  MODULES_BY_LEVEL,
   SESSION_LIMITS as LIMITS,
 } from "../../data/sessionOptions.js";
 
@@ -137,10 +135,13 @@ function Choice({ selected, onClick, icon, title, hint, className = "" }) {
  * a rejection is shown in the form, which stays open).
  * Edit mode: pass `session` (the one to change) and `onSave(changes)` (async; a rejection is shown in the form).
  * The type can't be changed, the start time is locked once the session is running, and resources are managed
+
  * in the classroom.
+ * `admin`: an admin creates or edits it (no approval step, so the "sent back for approval" notice is left out).
  */////////////////////////////////////////////////////////////////////////////
-export default function CreateSessionModal({ user, session, onClose, onCreate, onSave }) {
+export default function CreateSessionModal({ user, session, admin = false, onClose, onCreate, onSave }) {
   const editing = Boolean(session);
+  const catalog = useCatalog();
   const titleId = useId();
   const panelRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -286,7 +287,7 @@ export default function CreateSessionModal({ user, session, onClose, onCreate, o
     whenLabel,
   };
   const instant = values.type === "instant";
-  const reviewed = editing && session.type === "scheduled" && session.status === "approved" && !limits.started;
+  const reviewed = !admin && editing && session.type === "scheduled" && session.status === "approved" && !limits.started;
 
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto p-4" onKeyDown={onKeyDown}>
@@ -322,12 +323,16 @@ export default function CreateSessionModal({ user, session, onClose, onCreate, o
                 </h2>
                 <p className="text-sm leading-5 text-fg-2">
                   {!editing
-                    ? "Share what you know with fellow UMBB students."
+                    ? admin
+                      ? "Published at once, with you as the host."
+                      : "Share what you know with fellow UMBB students."
                     : limits.started
                       ? "This session is running: its start time can’t be changed."
                       : reviewed
                         ? "Changing the title, description, module, level, time or place sends it back for admin approval."
-                        : "Update the details of your session."}
+                        : admin
+                          ? "Your changes apply at once. The host and participants keep their place."
+                          : "Update the details of your session."}
                 </p>
               </div>
             </header>
@@ -354,10 +359,10 @@ export default function CreateSessionModal({ user, session, onClose, onCreate, o
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div data-field="level">
-                <Select label="Level" required icon="levels" value={values.level} onChange={(e) => setValues((v) => ({ ...v, level: e.target.value, module: "" }))} onBlur={blur("level")} options={LEVELS} placeholder="Select a level" error={show("level")} />
+                <Select label="Level" required icon="levels" value={values.level} onChange={(e) => setValues((v) => ({ ...v, level: e.target.value, module: "" }))} onBlur={blur("level")} options={catalog.levels} placeholder="Select a level" error={show("level")} />
               </div>
               <div data-field="module">
-                <Select label="Module" required icon="books" value={values.module} onChange={set("module")} onBlur={blur("module")} options={withCurrent(MODULES_BY_LEVEL[values.level] ?? [], values.level === initial.level ? initial.module : "")} placeholder={values.level ? "Select a module" : "Choose a level first"} disabled={!values.level} error={show("module")} />
+                <Select label="Module" required icon="books" value={values.module} onChange={set("module")} onBlur={blur("module")} options={withCurrent(catalog.modulesFor(values.level, user?.major), values.level === initial.level ? initial.module : "")} placeholder={values.level ? "Select a module" : "Choose a level first"} disabled={!values.level} error={show("module")} />
               </div>
             </div>
 
@@ -395,7 +400,7 @@ export default function CreateSessionModal({ user, session, onClose, onCreate, o
               </div>
             ) : (
               <div data-field="location">
-                <Select label="Location" required icon="pin" value={values.location} onChange={set("location")} onBlur={blur("location")} options={withCurrent(LOCATIONS, initial.location)} placeholder="Select a location" error={show("location")} />
+                <Select label="Location" required icon="pin" value={values.location} onChange={set("location")} onBlur={blur("location")} options={withCurrent(catalog.locations, initial.location)} placeholder="Select a location" error={show("location")} />
               </div>
             )}
 

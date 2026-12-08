@@ -11,7 +11,7 @@ import { useLiveQuery } from "../../../hooks/useLiveQuery.js";
 import { useNow } from "../../../hooks/useNow.js";
 import { useSettings } from "../../../hooks/useSettings.js";
 import { DEFAULT_SETTINGS } from "../../../services/settingsService.js";
-import { MODULES_BY_LEVEL } from "../../../data/sessionOptions.js";
+import { useCatalog } from "../../../hooks/useCatalog.js";
 import {
   POLL_MS,
   fmtClock,
@@ -188,6 +188,7 @@ function MyStudy({ stats, now, learning }) {
 /* ───────────── Page ───────────── */
 
 export default function StudyRoomsP({ user }) {
+  const catalog = useCatalog();
   const rooms = useLiveQuery(listStudyRooms, POLL_MS.list);
   const stats = useLiveQuery(getMyStudyStats, POLL_MS.stats);
   const settings = useSettings();
@@ -211,9 +212,9 @@ export default function StudyRoomsP({ user }) {
       (r) =>
         (!q || [r.title, r.module, r.description, r.creator?.fullName].some((t) => t?.toLowerCase().includes(q))) &&
         (filter !== "live" || r.activeCount > 0) &&
-        (filter !== "mine" || (MODULES_BY_LEVEL[user?.level] ?? []).includes(r.module))
+        (filter !== "mine" || catalog.modulesFor(user?.level, user?.major).includes(r.module))
     );
-  }, [data, query, filter, user]);
+  }, [data, query, filter, user, catalog]);
 
   const enter = useCallback(async (room) => {
     setJoining(room.id);
@@ -238,6 +239,7 @@ export default function StudyRoomsP({ user }) {
       {createOpen && (
         <CreateStudyRoomModal
           level={user?.level}
+          major={user?.major}
           favoriteModules={settings.data?.learning.favoriteModules}
           onClose={() => setCreateOpen(false)}
           onCreated={(room) => window.location.assign(studyRoomPath(room.id))}

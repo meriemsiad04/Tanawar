@@ -5,7 +5,8 @@ import Icon from "../uiC/Icon.jsx";
 import Input from "../uiC/Input.jsx";
 import Select, { Counter, FieldError, Req } from "../uiC/Select.jsx";
 import { fieldShell } from "../uiC/fieldShell.js";
-import { ALL_MODULES, AVATAR_ACCEPT, LEVELS, MAJORS, PROFILE_LIMITS as LIMITS } from "../../data/profileOptions.js";
+import { AVATAR_ACCEPT, PROFILE_LIMITS as LIMITS } from "../../data/profileOptions.js";
+import { useCatalog } from "../../hooks/useCatalog.js";
 
 const pad = (n) => String(n).padStart(2, "0");
 const localDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -53,6 +54,7 @@ function toAvatarDataUrl(file) {
  *   onValuesChange?(values) (setup page: live card preview).
  */
 export default function ProfileForm({ initial, submitLabel, onSubmit, onCancel, onDirtyChange, onValuesChange }) {
+  const { levels: LEVELS, majorNames: MAJORS, allModules: ALL_MODULES, modulesOfMajor } = useCatalog();
   const fileRef = useRef(null);
   const bioId = useId();
   const [start] = useState(() => ({
@@ -105,7 +107,10 @@ export default function ProfileForm({ initial, submitLabel, onSubmit, onCancel, 
       return { ...v, strongModules: [...v.strongModules, m] };
     });
 
-  const visibleModules = ALL_MODULES.filter((m) => m.toLowerCase().includes(moduleQuery.trim().toLowerCase()));
+  // Strong modules come from the chosen major's curriculum (anything already picked stays); a major with no curriculum yet shows all.
+  const majorModules = modulesOfMajor(values.major);
+  const pickable = majorModules.length ? [...new Set([...values.strongModules, ...majorModules])] : ALL_MODULES;
+  const visibleModules = pickable.filter((m) => m.toLowerCase().includes(moduleQuery.trim().toLowerCase()));
   const atModuleLimit = values.strongModules.length >= LIMITS.strongModules;
 
   const submit = async (e) => {
