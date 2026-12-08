@@ -1,9 +1,7 @@
 /**
  * Other students: connections, public profiles and ratings (contract: header of src/services/studentsService.js).
  *
- *   GET  /students/me/friends       → [{ id, fullName, major, level, rating, verified, avatarUrl }]
- *   GET  /students/me/suggestions   → [{ id, fullName, major, level, rating, verified, avatarUrl, modules: [] , friendStatus }]
- *   POST /students/:id/friend-requests → 204
+ *   (Friends, suggestions and friend requests: students/routes.js.)
  *   GET  /students/:id              → profile + friendStatus ("none" | "pending" | "friends") + myRating + myComment
  *   GET  /students/:id/reviews      → { average, count, reviews: [{ id, rating, comment, author: { id, name }, createdAt }] }
  *   PUT  /students/:id/rating       body { value: 1–5, comment? } → { rating, ratingCount }
@@ -15,7 +13,7 @@
 import { Router } from "express";
 import { requireAuth, requireVerified } from "../auth/middleware.js";
 import { text } from "../auth/validate.js";
-import { pool, query } from "../db.js";
+import { query } from "../db.js";
 import { HttpError } from "../http.js";
 import { getAttendance } from "../sessions/attendance.js";
 import { readAvatarUrl } from "./profile.js";
@@ -55,43 +53,6 @@ const card = async (r, extra = {}) => ({
   verified: true,
   avatarUrl: await readAvatarUrl(r.avatar_key),
   ...extra,
-});
-
-const CARD_SQL = `select u.public_id, u.full_name, d.name as major, p.level, p.avatar_key,
-                         (select round(avg(value), 1) from student_ratings where rated_id = u.id) as rating
-                    from users u
-                    join user_profiles p on p.user_id = u.id
-                    join departments d on d.id = p.department_id`;
-
-peopleRouter.get("/me/friends", requireAuth, requireVerified, async (req, res) => {
-  const { rows } = await query(
-    `${CARD_SQL}
-      where ${LIVE}
-        and exists (select 1 from connections c where c.status = 'accepted'
-                     and ((c.requester_id = $1 and c.addressee_id = u.id) or (c.addressee_id = $1 and c.requester_id = u.id)))
-      order by u.full_name`,
-    [req.user.id],
-  );
-  res.json(await Promise.all(rows.map((r) => card(r))));
-});
-
-peopleRouter.get("/me/suggestions", requireAuth, requireVerified, async (req, res) => {
-  const { rows } = await query(
-    `${CARD_SQL}
-      where ${LIVE} and u.id <> $1
-        and not exists (select 1 from connections c
-                         where (c.requester_id = $1 and c.addressee_id = u.id) or (c.addressee_id = $1 and c.requester_id = u.id))
-      order by u.created_at desc
-      limit 60`,
-    [req.user.id],
-  );
-  res.json(await Promise.all(rows.map((r) => card(r, { modules: [], friendStatus: "none" }))));
-});
-
-peopleRouter.post("/:id/friend-requests", requireAuth, requireVerified, async (req, res) => {
-  const otherId = await target(req.params.id);
-  await pool.query("select send_connection_request($1, $2)", [req.user.id, otherId]);
-  res.status(204).end();
 });
 
 peopleRouter.get("/:id/attendance", requireAuth, requireVerified, async (req, res) => {
