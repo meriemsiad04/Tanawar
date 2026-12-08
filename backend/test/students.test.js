@@ -68,12 +68,13 @@ test("students API: suggestions and friends", { skip: !url && "set TEST_DATABASE
     const list = await suggestions(sara);
     assert.deepEqual(list.map((s) => s.fullName), ["Yacine Kaci", "Lina Hamidi"]);
     assert.deepEqual(Object.keys(list[0]).sort(), [
-      "avatarUrl", "friendStatus", "fullName", "id", "level", "major", "modules", "rating", "ratingCount", "verified",
+      "avatarUrl", "friendStatus", "fullName", "id", "level", "major", "modules", "mutualFriends", "rating", "ratingCount", "verified",
     ]);
     assert.equal(list[0].id, YACINE.public_id);
     assert.deepEqual(list[0].modules, ["RES"]);
     assert.equal(list[0].major, "Informatique");
     assert.equal(list[0].friendStatus, "none");
+    assert.equal(list[0].mutualFriends, 0); // no connections in the seed
   });
 
   await t.test("a shared module ranks a student first", async () => {
