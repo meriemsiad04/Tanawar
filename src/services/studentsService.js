@@ -53,10 +53,22 @@ export async function getSuggestedStudents(modules = []) {
   return rankSuggestions(list, { modules, major: user.field, level: user.level });
 }
 
+/**
+ * 403 FRIEND_REQUESTS_NOT_ALLOWED and 429 RATE_LIMITED come back with a message the UI can show.
+ * A request that already exists (sent earlier, e.g. from another tab) counts as sent.
+ */
 export async function sendFriendRequest(id) {
   if (isDemo()) return;
-  await call(`/students/${encodeURIComponent(id)}/friend-requests`, { method: "POST" });
+  try {
+    await call(`/students/${encodeURIComponent(id)}/friend-requests`, { method: "POST" });
+  } catch (err) {
+    if (err?.code !== "CONNECTION_ALREADY_EXISTS") throw err;
+  }
 }
+
+/** The text to show when sendFriendRequest fails: the server's own message when it sent one. */
+export const friendRequestError = (err) =>
+  err?.status >= 400 && err.status < 500 && err.message ? err.message : "Couldn’t send the friend request. Please try again.";
 
 export async function getFriends() {
   if (isDemo()) return DEMO_FRIENDS;

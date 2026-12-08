@@ -42,6 +42,10 @@ Delete `.env.local` to go back to the in-browser demo.
 | `DELETE /api/sessions/:id/join-requests` | cancel your pending request → `204` |
 | `GET /api/sessions/join-requests` | host: pending requests on your sessions |
 | `POST /api/join-requests/:id/approve` · `/decline` | host: accept or decline a request → `204` |
+| `GET /api/students/me/modules` | my strong modules, then my favorite ones → `[{ code, name, publishedSessions }]` |
+| `GET /api/students/me/suggestions` | up to 50 students to befriend, best first (see Suggestions) |
+| `GET /api/students/me/friends` | accepted connections → `[{ id, fullName, major, level, rating, ratingCount, verified, avatarUrl }]` |
+| `POST /api/students/:id/friend-requests` | send a friend request, or accept theirs if they already asked → `204` |
 | `PUT /api/students/me/profile` | create or update your profile (approved students): `{ fullName, major, level, birthdate, bio, strongModules, avatarUrl }` → the saved profile with `memberSince` |
 | `GET /api/students/me/attendance?from=YYYY-MM-DD` | sessions you attended per day (profile heatmap) → `[{ date, count, minutes, sessions: [{ id, title }] }]` |
 | `GET /api/admin/overview?days=7\|30\|90` | admin only: the dashboard statistics, charts, pending work and recent activity (`docs/admin-dashboard.md`) |
@@ -55,6 +59,22 @@ Delete `.env.local` to go back to the in-browser demo.
 | `GET /api/admin/registrations/:id/document` | admin only: the submitted file (every access is logged) |
 | `POST /api/admin/registrations/:id/approve` · `/reject` | admin only: `{ reason }`; a rejection e-mails the student |
 | `GET /api/admin/notifications` | admin only: newest verification submissions and new sessions (the admin bell) |
+
+## Suggestions
+
+`/students/me/modules`, `/me/suggestions`, `/me/friends` and `/:id/friend-requests` are for approved students only
+(admins → `403 STUDENTS_ONLY`).
+
+`GET /students/me/suggestions` → `[{ id, fullName, major, level, rating, ratingCount, verified, avatarUrl, modules: [code], friendStatus }]`.
+"Modules" are a student's strong modules (profile) and favorite modules (settings). Suggested: approved, active
+students with a profile, except me, anyone I already have a connection row with (friends, pending either way, or
+declined), anyone whose `profile_visibility` isn't `everyone`, and anyone whose `friend_requests` setting would refuse
+my request (`nobody`, or `sameMajor` with another department). Score, same as `rankSuggestions()` in the frontend:
+10 per shared module, +4 same department, +2 same level, + rating / 5.
+
+`POST /students/:id/friend-requests` (`id` = the student's public id) calls `send_connection_request()`: it notifies them,
+or accepts their pending request to me. Errors: `404 STUDENT_NOT_FOUND`, `400 CANNOT_CONNECT_TO_SELF`,
+`403 FRIEND_REQUESTS_NOT_ALLOWED`, `409 CONNECTION_ALREADY_EXISTS`, `429 RATE_LIMITED` (30 per 15 minutes).
 
 ## Sessions
 
