@@ -2,12 +2,12 @@
 import { HttpError } from "../http.js";
 
 export const MATRICULE_PATTERN = /^\d{8,14}$/;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const DOCUMENT_TYPES = ["student_card", "enrollment_certificate"];
 
 export const text = (value) => (typeof value === "string" ? value : "");
 
-function passwordProblem(password) {
+export function passwordProblem(password) {
   if (password.length < 8) return "Use at least 8 characters.";
   // bcrypt silently ignores everything after 72 bytes, so refuse longer ones.
   if (Buffer.byteLength(password) > 72) return "Use at most 72 characters.";
@@ -15,8 +15,8 @@ function passwordProblem(password) {
   return null;
 }
 
-const cleanName = (value) => text(value).trim().replace(/\s+/g, " ");
-const nameProblem = (name) =>
+export const cleanName = (value) => text(value).trim().replace(/\s+/g, " ");
+export const nameProblem = (name) =>
   name.split(" ").length < 2 || name.length > 80 ? "Enter your first and last name (80 characters at most)." : null;
 
 /** The cleaned values of a student an admin adds by hand, or throws 422 { fields }. */

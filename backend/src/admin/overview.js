@@ -9,12 +9,12 @@
 import { Router } from "express";
 import { query, queryOne } from "../db.js";
 import { HttpError } from "../http.js";
-import { requireAdmin, requireAuth } from "../auth/middleware.js";
+import { requireAuth, requirePermission } from "../auth/middleware.js";
 import { TIME_ZONE } from "../sessions/attendance.js";
 
 export const adminOverviewRouter = Router();
 // Per route, not router.use(): this router is mounted on /admin, which other routers share.
-const adminOnly = [requireAuth, requireAdmin];
+const perm = (...keys) => [requireAuth, requirePermission(...keys)];
 
 const RANGES = ["7", "30", "90"];
 const TASK_ITEMS = 4;
@@ -154,12 +154,12 @@ const notifications = () => {
   return query(`${parts.map(newest).join(" union all ")} order by at desc, id limit ${NOTIFICATION_ITEMS}`);
 };
 
-adminOverviewRouter.get("/notifications", adminOnly, async (req, res) => {
+adminOverviewRouter.get("/notifications", perm("notifications.view"), async (req, res) => {
   const { rows } = await notifications();
   res.json(rows.map((n) => ({ ...n, at: n.at.toISOString() })));
 });
 
-adminOverviewRouter.get("/overview", adminOnly, async (req, res) => {
+adminOverviewRouter.get("/overview", perm("dashboard.view"), async (req, res) => {
   const range = req.query.days ?? "30";
   if (!RANGES.includes(range)) throw new HttpError(400, "BAD_REQUEST", `"days" must be one of ${RANGES.join(", ")}.`);
   const days = Number(range);
@@ -208,6 +208,6 @@ adminOverviewRouter.get("/overview", adminOnly, async (req, res) => {
   });
 });
 
-adminOverviewRouter.get("/counts", adminOnly, async (req, res) => {
+adminOverviewRouter.get("/counts", perm("dashboard.view", "notifications.view", "registrations.review", "sessions.moderate"), async (req, res) => {
   res.json({ ...(await counts()), unresolvedReports: null });
 });

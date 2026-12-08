@@ -21,7 +21,7 @@
 import { Router } from "express";
 import { query, queryOne, transaction } from "../db.js";
 import { HttpError } from "../http.js";
-import { requireAdmin, requireAuth } from "../auth/middleware.js";
+import { requireAdmin, requireAuth, requirePermission } from "../auth/middleware.js";
 import { publicResource } from "./resources.js";
 import { SESSION_MODES, SESSION_TYPES, SESSION_VISIBILITIES, STUDY_LEVELS, validateNewSession } from "./validate.js";
 import { insertSession, resolveReferences, saveSessionEdit } from "./edit.js";
@@ -29,6 +29,8 @@ import { TIME_ZONE } from "./attendance.js";
 
 export const adminSessionsRouter = Router();
 adminSessionsRouter.use(requireAuth, requireAdmin);
+const view = requirePermission("sessions.view");
+const moderate = requirePermission("sessions.moderate");
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const STATUSES = ["pending", "approved", "active", "completed", "cancelled", "rejected"];
@@ -137,7 +139,7 @@ function parseList(input) {
   };
 }
 
-adminSessionsRouter.get("/", async (req, res) => {
+adminSessionsRouter.get("/", view, async (req, res) => {
   const { where, params, order, page, pageSize } = parseList(req.query);
   const [rows, count, facets] = await Promise.all([
     query(`${SELECT} ${FROM} ${where} ${order} limit $${params.length + 1} offset $${params.length + 2}`, [
@@ -250,7 +252,7 @@ async function detail(s) {
   };
 }
 
-adminSessionsRouter.get("/:id", async (req, res) => res.json(await detail(await findForAdmin(req.params.id))));
+adminSessionsRouter.get("/:id", view, async (req, res) => res.json(await detail(await findForAdmin(req.params.id))));
 
 /** review_session() changes the row only while it is still pending, so two admins can't both decide. */
 async function review(req, res, approve, reason) {
@@ -268,9 +270,9 @@ async function review(req, res, approve, reason) {
   res.status(204).end();
 }
 
-adminSessionsRouter.post("/:id/approve", (req, res) => review(req, res, true, null));
+adminSessionsRouter.post("/:id/approve", moderate, (req, res) => review(req, res, true, null));
 
-adminSessionsRouter.post("/:id/reject", (req, res) => {
+adminSessionsRouter.post("/:id/reject", moderate, (req, res) => {
   const raw = req.body?.reason ?? "";
   if (typeof raw !== "string" || raw.trim().length > 500)
     throw new HttpError(422, "VALIDATION_ERROR", "500 characters at most.", { fields: { reason: "500 characters at most." } });
@@ -281,7 +283,7 @@ adminSessionsRouter.post("/:id/reject", (req, res) => {
 // ----- The admin manages the session directly: create, edit, delete, take students out. -----
 
 /** An admin creates a session and hosts it. Published at once (an admin is never reviewed), whatever the settings say. */
-adminSessionsRouter.post("/", async (req, res) => {
+adminSessionsRouter.post("/", moderate, async (req, res) => {
   const input = validateNewSession(req.body ?? {});
   const references = await resolveReferences(input);
   const created = await insertSession(req.user.id, input, references);
@@ -294,7 +296,7 @@ adminSessionsRouter.post("/", async (req, res) => {
 });
 
 /** The admin edits any pending or approved session that hasn't ended: same fields and rules as the host. */
-adminSessionsRouter.patch("/:id", async (req, res) => {
+adminSessionsRouter.patch("/:id", moderate, async (req, res) => {
   const session = await findForAdmin(req.params.id);
   await saveSessionEdit(session, req.body, { mine: false });
   res.json(await detail(await findForAdmin(req.params.id)));
@@ -304,7 +306,7 @@ adminSessionsRouter.patch("/:id", async (req, res) => {
  * Delete = cancel. Nothing is erased (docs/session-management.md, "no hard delete"): the session becomes "cancelled"
  * with the admin's reason, pending join requests are cancelled, and the host and every participant are notified.
  */
-adminSessionsRouter.post("/:id/cancel", async (req, res) => {
+adminSessionsRouter.post("/:id/cancel", moderate, async (req, res) => {
   const reason = req.body?.reason;
   if (typeof reason !== "string" || reason.trim().length < REASON_MIN || reason.trim().length > 500) {
     const message = `Give a reason of ${REASON_MIN} to 500 characters.`;
@@ -333,7 +335,7 @@ adminSessionsRouter.post("/:id/cancel", async (req, res) => {
 });
 
 /** The admin takes a student (public id) out of a session that hasn't ended. */
-adminSessionsRouter.delete("/:id/participants/:userId", async (req, res) => {
+adminSessionsRouter.delete("/:id/participants/:userId", moderate, async (req, res) => {
   const session = await findForAdmin(req.params.id);
   if (!["pending", "approved"].includes(session.status) || session.ends_at <= new Date())
     throw new HttpError(409, "SESSION_IS_CLOSED", "This session is over or cancelled, so its participants can't change.");

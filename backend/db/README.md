@@ -9,7 +9,8 @@ backend/db/
 │   ├── 001_schema.sql     29 tables, constraints, indexes, UMBB faculties  (tanawar_owner)
 │   ├── 002_functions.sql  triggers + atomic functions                       (tanawar_owner)
 │   ├── 003_catalog.sql    session rooms, majors, modules, curriculum (+ small demo data), unique names  (tanawar_owner)
-│   └── 004_study_rooms_admin.sql  Study With Me admin: close/reopen, events, notes, reports  (tanawar_owner)
+│   ├── 004_study_rooms_admin.sql  Study With Me admin: close/reopen, events, notes, reports  (tanawar_owner)
+│   └── 005_operators.sql  operators (role, status, permissions), audit log, super-admin protection  (tanawar_owner)
 ├── seed.sql               development data                                  (tanawar_owner)
 └── tests/concurrency_test.sh   14 checks with parallel connections          (tanawar_app)
 ```
@@ -23,6 +24,7 @@ psql "postgres://tanawar_owner:CHANGE_ME@localhost/tanawar" -f migrations/001_sc
 psql "postgres://tanawar_owner:CHANGE_ME@localhost/tanawar" -f migrations/002_functions.sql
 psql "postgres://tanawar_owner:CHANGE_ME@localhost/tanawar" -f migrations/003_catalog.sql
 psql "postgres://tanawar_owner:CHANGE_ME@localhost/tanawar" -f migrations/004_study_rooms_admin.sql
+psql "postgres://tanawar_owner:CHANGE_ME@localhost/tanawar" -f migrations/005_operators.sql
 psql "postgres://tanawar_owner:CHANGE_ME@localhost/tanawar" -f seed.sql        # dev only
 ```
 

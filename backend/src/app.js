@@ -2,6 +2,8 @@
 import cors from "cors";
 import express from "express";
 import { adminAcademicsRouter, catalogRouter } from "./admin/academics.js";
+import { adminChangelogRouter } from "./admin/changelog.js";
+import { adminOperatorsRouter, operatorInvitationsRouter } from "./admin/operators.js";
 import { adminOverviewRouter } from "./admin/overview.js";
 import { adminRegistrationsRouter } from "./admin/registrations.js";
 import { adminStudentsRouter } from "./admin/students.js";
@@ -41,6 +43,9 @@ api.use("/admin/academics", adminAcademicsRouter);
 api.use("/catalog", catalogRouter);
 api.use("/admin/students", adminStudentsRouter);
 api.use("/admin/registrations", adminRegistrationsRouter);
+api.use("/admin/operators", adminOperatorsRouter);
+api.use("/admin/changelog", adminChangelogRouter);
+api.use("/operator-invitations", operatorInvitationsRouter);
 api.use("/admin", adminOverviewRouter);
 api.use("/join-requests", joinRequestsRouter);
 api.use("/students", accountRouter);
