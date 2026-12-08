@@ -6,6 +6,8 @@ import { requireAuth, requireVerified } from "../auth/middleware.js";
 import { listResources, resourcesRouter } from "./resources.js";
 import { displayStatus, findSession, listVisibleSessions, publicSession } from "./sessions.js";
 import { validateNewSession, validateSessionEdit } from "./validate.js";
+import { FRIENDS_OF, MODULES_OF } from "../students/fragments.js";
+import { recommendSessions } from "./recommend.js";
 
 export const sessionsRouter = Router();
 
@@ -16,6 +18,47 @@ sessionsRouter.use(requireAuth, requireVerified);
 sessionsRouter.get("/", async (req, res) => {
   const rows = await listVisibleSessions(req.user.id);
   res.json(rows.map((s) => publicSession(s, req.user.id)));
+});
+
+/**
+ * GET /sessions/for-you: the "For you" page. The sessions the student may see that are still open (approved and not
+ * over), ranked by recommendSessions() (recommend.js): their own sessions left out, each with reasons[] and score.
+ * → [same fields as GET /sessions + { reasons, score }], best first.
+ * Students only: an admin has no modules, level or friends (403 STUDENTS_ONLY, like /students/me/suggestions).
+ * Declared before GET /:id, otherwise "for-you" would be read as a session id.
+ */
+sessionsRouter.get("/for-you", async (req, res) => {
+  if (req.user.role !== "student") throw new HttpError(403, "STUDENTS_ONLY", "This is for students only.");
+
+  const open = (await listVisibleSessions(req.user.id)).filter((s) => ["approved", "active"].includes(displayStatus(s)));
+  const sessions = open.map((s) => publicSession(s, req.user.id));
+  const hostIds = [...new Set(sessions.map((s) => s.host.id))];
+
+  // What the ranking needs to know about the student, in one query. $2 = the hosts of these sessions.
+  const me = await queryOne(
+    `select p.level,
+            array(select m.name from (${MODULES_OF("$1")}) mine join modules m on m.id = mine.module_id
+                   order by mine.rank) as modules,
+            array(select f_user.public_id::text from (${FRIENDS_OF("$1")}) f join users f_user on f_user.id = f.friend_id)
+              as friend_ids,
+            array(select h.public_id::text from users h
+                   where h.public_id = any($2::uuid[]) and h.id <> $1
+                     and exists (select 1 from (${MODULES_OF("h.id")}) theirs
+                                  where theirs.module_id in (select module_id from (${MODULES_OF("$1")}) mine2)))
+              as shared_host_ids
+       from users me left join user_profiles p on p.user_id = me.id
+      where me.id = $1`,
+    [req.user.id, hostIds],
+  );
+
+  res.json(
+    recommendSessions(sessions, {
+      modules: me.modules,
+      level: me.level ?? "",
+      friendIds: me.friend_ids,
+      sharedHostIds: me.shared_host_ids,
+    }),
+  );
 });
 
 /** POST /sessions: the signed-in student creates a session and becomes its host. */
