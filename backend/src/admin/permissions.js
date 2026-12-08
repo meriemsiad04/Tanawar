@@ -10,7 +10,8 @@ export const PERMISSION_GROUPS = [
     key: "dashboard", label: "Dashboard & analytics",
     permissions: [
       { key: "dashboard.view", label: "View the overview", description: "Admin home: key numbers, tasks and recent activity (GET /admin/overview, /counts)." },
-      { key: "analytics.view", label: "View Study With Me analytics", description: "Usage numbers and charts for Study With Me." },
+      { key: "analytics.view", label: "View analytics", description: "The Analytics page (students, registrations, sessions, attendance, resources, engagement, feedback) and the Study With Me charts." },
+      { key: "analytics.export", label: "Export analytics to CSV", description: "Download the Analytics data as CSV files.", requires: ["analytics.view"] },
       { key: "notifications.view", label: "Receive admin notifications", description: "The notification bell of the admin area." },
     ],
   },
@@ -28,6 +29,15 @@ export const PERMISSION_GROUPS = [
       { key: "sessions.view", label: "View sessions", description: "The session directory and details." },
       { key: "sessions.moderate", label: "Approve and moderate sessions", description: "Approve, reject, create, edit, cancel sessions and remove participants.", requires: ["sessions.view"] },
       { key: "resources.download", label: "Open session resources", description: "Download session files to moderate them." },
+    ],
+  },
+  {
+    key: "communication", label: "Announcements & feedback",
+    permissions: [
+      { key: "announcements.view", label: "View announcements", description: "The announcements list, drafts included." },
+      { key: "announcements.manage", label: "Manage announcements", description: "Create, edit, publish, unpublish and delete announcements.", requires: ["announcements.view"] },
+      { key: "feedback.view", label: "View feedback", description: "Read the feedback, suggestions and bug reports students send." },
+      { key: "feedback.respond", label: "Respond to feedback", description: "Reply to students and update the status of a submission.", requires: ["feedback.view"] },
     ],
   },
   {

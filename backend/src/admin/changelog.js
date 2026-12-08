@@ -10,7 +10,7 @@ import { text } from "../auth/validate.js";
 
 export const adminChangelogRouter = Router();
 
-const CATEGORIES = ["students", "sessions", "operators", "settings"];
+const CATEGORIES = ["students", "sessions", "operators", "settings", "announcements", "feedback", "analytics"];
 const PERIODS = ["1", "7", "30", "90"];
 const MAX_PAGE_SIZE = 100;
 const positive = (value, fallback) => {
