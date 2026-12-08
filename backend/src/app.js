@@ -22,6 +22,7 @@ import { activityRouter } from "./students/activity.js";
 import { accountRouter } from "./students/account.js";
 import { peopleRouter } from "./students/people.js";
 import { profileRouter } from "./students/profile.js";
+import { studentsRouter } from "./students/routes.js";
 import { verificationRouter } from "./students/verification.js";
 
 export const app = express();
@@ -60,6 +61,10 @@ api.use("/students", accountRouter);
 api.use("/students", verificationRouter);
 api.use("/students", attendanceRouter);
 api.use("/students", profileRouter);
+// Suggestions, modules and friends (students/routes.js). Before peopleRouter, which has an earlier version of three of
+// these routes (/me/friends, /me/suggestions, /:id/friend-requests): this complete one answers first. Its "approved
+// student" check is on each of its routes, so the other /students routes (people.js) stay open to admins.
+api.use("/students", studentsRouter);
 api.use("/students", peopleRouter);
 api.use("/", activityRouter);
 app.use("/api", api);

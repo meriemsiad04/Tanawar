@@ -20,7 +20,35 @@ test("students API: profile", { skip: !url && "set TEST_DATABASE_URL to run" }, 
   let server;
   await new Promise((resolve) => (server = app.listen(0, resolve)));
   const base = `http://localhost:${server.address().port}/api`;
+  // Sara's and Yacine's seed profiles are used by other test files (their modules in students.test.js):
+  // saved here, put back in after(), so this file leaves the database as it found it.
+  const SEED_STUDENTS = ["202131012345", "202131012346"];
+  const savedProfiles = (
+    await pool.query(
+      `select u.id, u.full_name, row_to_json(p) as profile,
+              coalesce((select json_agg(json_build_object('position', sm.position, 'module_id', sm.module_id))
+                          from user_strong_modules sm where sm.user_id = u.id), '[]') as modules
+         from users u left join user_profiles p on p.user_id = u.id
+        where u.matricule = any($1)`,
+      [SEED_STUDENTS],
+    )
+  ).rows;
   after(async () => {
+    for (const s of savedProfiles) {
+      await pool.query("update users set full_name = $2 where id = $1", [s.id, s.full_name]);
+      if (s.profile) {
+        await pool.query(
+          `insert into user_profiles (user_id, department_id, level, birthdate, bio, avatar_key) values ($1, $2, $3, $4, $5, $6)
+           on conflict (user_id) do update set department_id = excluded.department_id, level = excluded.level,
+             birthdate = excluded.birthdate, bio = excluded.bio, avatar_key = excluded.avatar_key`,
+          [s.id, s.profile.department_id, s.profile.level, s.profile.birthdate, s.profile.bio, s.profile.avatar_key],
+        );
+      }
+      await pool.query("delete from user_strong_modules where user_id = $1", [s.id]);
+      for (const m of s.modules) {
+        await pool.query("insert into user_strong_modules (user_id, position, module_id) values ($1, $2, $3)", [s.id, m.position, m.module_id]);
+      }
+    }
     server.close();
     await pool.end();
     await rm(uploads, { recursive: true, force: true });
