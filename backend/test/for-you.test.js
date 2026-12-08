@@ -116,7 +116,11 @@ test(
       const client = await owner.connect();
       try {
         await client.query("begin");
-        // Pending: admin approval switched on for this one insert only (back off before the commit).
+        // Pending: admin approval switched on for this one insert only, then off for the next ones, and back to the
+        // database's own setting before the commit.
+        const { require_session_approval: approvalWas } = (
+          await client.query("select require_session_approval from tanawar.platform_settings")
+        ).rows[0];
         await client.query("update tanawar.platform_settings set require_session_approval = true");
         await insert(client, "Excluded pending", 30);
         await client.query("update tanawar.platform_settings set require_session_approval = false");
@@ -132,6 +136,7 @@ test(
           [ended],
         );
         await client.query("alter table tanawar.study_sessions enable trigger user");
+        await client.query("update tanawar.platform_settings set require_session_approval = $1", [approvalWas]);
         await client.query("commit");
       } catch (err) {
         await client.query("rollback");

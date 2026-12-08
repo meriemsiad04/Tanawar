@@ -11,17 +11,24 @@ import { query, queryOne } from "../db.js";
 import { HttpError } from "../http.js";
 import { requireAuth, requireVerified } from "../auth/middleware.js";
 import { FRIENDS_OF, MODULES_OF } from "./fragments.js";
+import { readAvatarUrl } from "./profile.js";
 
 export const studentsRouter = Router();
 
 const SUGGESTIONS_LIMIT = 50;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Approved students only: admins have no profile, modules or friends.
-studentsRouter.use(requireAuth, requireVerified, (req, res, next) => {
-  if (req.user.role !== "student") throw new HttpError(403, "STUDENTS_ONLY", "This is for students only.");
-  next();
-});
+// Approved students only: admins have no profile, modules or friends. Put on each route, not with
+// studentsRouter.use(): that would also run for every other /students request reaching this router (the
+// /students/:id routes of people.js, mounted after it) and refuse them to admins.
+const studentsOnly = [
+  requireAuth,
+  requireVerified,
+  (req, res, next) => {
+    if (req.user.role !== "student") throw new HttpError(403, "STUDENTS_ONLY", "This is for students only.");
+    next();
+  },
+];
 
 /** Average rating (1 decimal) and count, for the student `u`. */
 const RATING = `
@@ -30,7 +37,7 @@ const RATING = `
   ) r`;
 
 /** GET /students/me/modules → [{ code, name, publishedSessions }]. publishedSessions = approved sessions not over yet. */
-studentsRouter.get("/me/modules", async (req, res) => {
+studentsRouter.get("/me/modules", studentsOnly, async (req, res) => {
   const { rows } = await query(
     `select m.code, m.name,
             (select count(*)::int from study_sessions s
@@ -54,12 +61,13 @@ studentsRouter.get("/me/modules", async (req, res) => {
  * mutualFriends = accepted friends we both have.
  * Score (same as rankSuggestions): 10 per shared module, +3 per mutual friend, +4 same major, +2 same level, + rating / 5.
  */
-studentsRouter.get("/me/suggestions", async (req, res) => {
+studentsRouter.get("/me/suggestions", studentsOnly, async (req, res) => {
   const { rows } = await query(
     `with me as (select department_id, level from user_profiles where user_id = $1),
           my_modules as (${MODULES_OF("$1")}),
           my_friends as (${FRIENDS_OF("$1")})
-     select u.public_id, u.full_name, d.name as major, p.level, r.rating, r.rating_count, mods.codes, mods.shared, mf.mutual
+     select u.public_id, u.full_name, d.name as major, p.level, p.avatar_key, r.rating, r.rating_count, mods.codes, mods.shared,
+            mf.mutual
        from users u
        join user_profiles p on p.user_id = u.id
        join departments d on d.id = p.department_id
@@ -97,26 +105,28 @@ studentsRouter.get("/me/suggestions", async (req, res) => {
     [req.user.id],
   );
   res.json(
-    rows.map((r) => ({
-      id: r.public_id,
-      fullName: r.full_name,
-      major: r.major,
-      level: r.level,
-      rating: Number(r.rating ?? 0),
-      ratingCount: r.rating_count,
-      verified: true, // only approved students are suggested
-      avatarUrl: null, // avatars are not served by the API yet
-      modules: r.codes,
-      mutualFriends: r.mutual,
-      friendStatus: "none",
-    })),
+    await Promise.all(
+      rows.map(async (r) => ({
+        id: r.public_id,
+        fullName: r.full_name,
+        major: r.major,
+        level: r.level,
+        rating: Number(r.rating ?? 0),
+        ratingCount: r.rating_count,
+        verified: true, // only approved students are suggested
+        avatarUrl: await readAvatarUrl(r.avatar_key),
+        modules: r.codes,
+        mutualFriends: r.mutual,
+        friendStatus: "none",
+      })),
+    ),
   );
 });
 
 /** GET /students/me/friends → [{ id, fullName, major, level, rating, ratingCount, verified, avatarUrl }], by name. */
-studentsRouter.get("/me/friends", async (req, res) => {
+studentsRouter.get("/me/friends", studentsOnly, async (req, res) => {
   const { rows } = await query(
-    `select u.public_id, u.full_name, d.name as major, p.level, r.rating, r.rating_count,
+    `select u.public_id, u.full_name, d.name as major, p.level, p.avatar_key, r.rating, r.rating_count,
             u.verification_status = 'approved' as verified
        from connections c
        join users u on u.id = case when c.requester_id = $1 then c.addressee_id else c.requester_id end
@@ -129,16 +139,18 @@ studentsRouter.get("/me/friends", async (req, res) => {
     [req.user.id],
   );
   res.json(
-    rows.map((r) => ({
-      id: r.public_id,
-      fullName: r.full_name,
-      major: r.major,
-      level: r.level,
-      rating: Number(r.rating ?? 0),
-      ratingCount: r.rating_count,
-      verified: r.verified,
-      avatarUrl: null,
-    })),
+    await Promise.all(
+      rows.map(async (r) => ({
+        id: r.public_id,
+        fullName: r.full_name,
+        major: r.major,
+        level: r.level,
+        rating: Number(r.rating ?? 0),
+        ratingCount: r.rating_count,
+        verified: r.verified,
+        avatarUrl: await readAvatarUrl(r.avatar_key),
+      })),
+    ),
   );
 });
 
@@ -164,7 +176,7 @@ const friendRequestLimit = rateLimit({
  * If that student had already sent me a request, it is accepted instead (send_connection_request() in 002_functions.sql),
  * which also applies their friend_requests privacy setting and notifies them.
  */
-studentsRouter.post("/:id/friend-requests", friendRequestLimit, async (req, res) => {
+studentsRouter.post("/:id/friend-requests", studentsOnly, friendRequestLimit, async (req, res) => {
   const target =
     UUID.test(req.params.id) &&
     (await queryOne(
