@@ -8,15 +8,23 @@
 import { HttpError } from "../http.js";
 
 /**
- * A room is listed when it is not archived AND someone studied there in the last 24 h (or it is less than 24 h old).
+ * A room is listed when it is not archived, not closed by an admin AND someone studied there in the last 24 h (or it is less than 24 h old, or an admin reopened it less than 24 h ago).
  * Same rule as archive_idle_study_rooms(), applied at read time so no room lingers until the hourly job runs.
  * `r` is the study_rooms alias. Fixed SQL, never user input.
  */
 export const ROOM_IS_LISTED = `
   r.archived_at is null
+  and r.closed_at is null
   and (r.created_at > now() - interval '24 hours'
+       or r.reopened_at > now() - interval '24 hours'
        or exists (select 1 from study_sittings_effective x
                    where x.room_id = r.id and (x.is_open or x.left_at > now() - interval '24 hours')))`;
+
+/**
+ * AdminRoomSummary.status (docs/study-with-me-admin.md): closed by an admin, studying now, or neither.
+ * `r` is study_rooms and `a` the per-room sitting aggregate with active_count (see admin.js). Fixed SQL.
+ */
+export const ROOM_STATUS_SQL = `case when r.closed_at is not null then 'closed' when coalesce(a.active_count, 0) > 0 then 'active' else 'ended' end`;
 
 /** Seconds of a sitting so far (open ones count up to now()). float8 so pg returns a number, not a string. */
 const SITTING_SECONDS = `extract(epoch from coalesce(s.left_at, now()) - s.joined_at)::float8`;

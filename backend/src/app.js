@@ -1,12 +1,14 @@
 /** The Express app, without listening (so tests can start it on any port). */
 import cors from "cors";
 import express from "express";
+import { adminAcademicsRouter, catalogRouter } from "./admin/academics.js";
 import { adminOverviewRouter } from "./admin/overview.js";
 import { adminRegistrationsRouter } from "./admin/registrations.js";
 import { adminStudentsRouter } from "./admin/students.js";
 import { authRouter } from "./auth/routes.js";
 import { config } from "./config.js";
 import { HttpError, errorHandler } from "./http.js";
+import { adminStudyRoomsRouter } from "./studyRooms/admin.js";
 import { studyRoomsRouter } from "./studyRooms/routes.js";
 import { adminSessionsRouter } from "./sessions/admin.js";
 import { attendanceRouter } from "./sessions/attendance.js";
@@ -34,6 +36,9 @@ api.use("/auth", authRouter);
 api.use("/study-rooms", studyRoomsRouter);
 api.use("/sessions", sessionsRouter);
 api.use("/admin/sessions", adminSessionsRouter);
+api.use("/admin/study-rooms", adminStudyRoomsRouter);
+api.use("/admin/academics", adminAcademicsRouter);
+api.use("/catalog", catalogRouter);
 api.use("/admin/students", adminStudentsRouter);
 api.use("/admin/registrations", adminRegistrationsRouter);
 api.use("/admin", adminOverviewRouter);

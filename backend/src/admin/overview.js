@@ -3,8 +3,8 @@
  * Contract: docs/admin-dashboard.md and the header of src/services/adminDashboardService.js.
  *
  * Everything is read from the tables students write to (sign-up, sessions, resources).
- * Reports and Study With Me have no API yet, so nothing can create that data: those fields are null
- * ("not available" in the UI), never 0.
+ * Study With Me numbers come from the sittings. General reports have no API yet, so nothing can create that data:
+ * those fields are null ("not available" in the UI), never 0.
  */
 import { Router } from "express";
 import { query, queryOne } from "../db.js";
@@ -67,6 +67,20 @@ const popularModules = (days) =>
        from study_sessions s join modules m on m.id = s.module_id
       where ${HELD} and s.starts_at >= ${SINCE}
       group by m.id order by sessions desc, m.name limit ${MODULE_ITEMS}`,
+    [days, TIME_ZONE],
+  );
+
+/** Students studying in a Study With Me room right now (the 90 s heartbeat rule is in the view). */
+const studyParticipants = () =>
+  queryOne(`select count(distinct student_id)::int as "studyParticipants" from study_sittings_effective where is_open`);
+
+/** Hours of sittings started that day, one decimal. */
+const studyHoursSeries = (days) =>
+  query(
+    `select ${day("s.joined_at")} as date,
+            round(sum(extract(epoch from coalesce(s.left_at, now()) - s.joined_at)) / 3600, 1)::float8 as value
+       from study_sittings_effective s where s.joined_at >= ${SINCE}
+      group by 1 order by 1`,
     [days, TIME_ZONE],
   );
 
@@ -150,12 +164,14 @@ adminOverviewRouter.get("/overview", adminOnly, async (req, res) => {
   if (!RANGES.includes(range)) throw new HttpError(400, "BAD_REQUEST", `"days" must be one of ${RANGES.join(", ")}.`);
   const days = Number(range);
 
-  const [pending, students, sessions, registrations, held, modules, verifications, approvals, activity] = await Promise.all([
+  const [pending, students, sessions, studying, registrations, held, studyHours, modules, verifications, approvals, activity] = await Promise.all([
     counts(),
     studentStats(),
     activeSessions(),
+    studyParticipants(),
     registrationSeries(days),
     sessionSeries(days),
+    studyHoursSeries(days),
     popularModules(days),
     verificationTasks(),
     sessionTasks(),
@@ -164,8 +180,8 @@ adminOverviewRouter.get("/overview", adminOnly, async (req, res) => {
 
   res.json({
     serverTime: new Date().toISOString(),
-    stats: { ...students, ...sessions, ...pending, unresolvedReports: null, studyParticipants: null },
-    series: { registrations: registrations.rows, sessions: held.rows, studyHours: null },
+    stats: { ...students, ...sessions, ...pending, unresolvedReports: null, ...studying },
+    series: { registrations: registrations.rows, sessions: held.rows, studyHours: studyHours.rows },
     popularModules: modules.rows,
     activity: activity.rows.map((a) => ({ ...a, at: a.at.toISOString() })),
     tasks: {

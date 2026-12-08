@@ -34,7 +34,8 @@ const LIST_LIMIT = 500;
 
 /**
  * What this student may see in lists (docs/session-management.md, "Visibility"): approved and completed sessions are
- * shown to students of the host's field of study (same department), plus the host and the participants. Pending and rejected ones belong to their host, cancelled ones stay visible to the participants (a host who
+ * shown to students of the host's field of study (same department), plus the host and the participants.
+ * Sessions an admin created are shown to every student. Pending and rejected ones belong to their host, cancelled ones stay visible to the participants (a host who
  * deletes a session no longer sees it). Upcoming and running ones first (soonest first), then ended ones (latest first).
  */
 export async function listVisibleSessions(viewerId) {
@@ -43,6 +44,7 @@ export async function listVisibleSessions(viewerId) {
       where (s.status in ('approved', 'completed')
              and (s.host_id = $1
                   or exists (select 1 from session_members sm where sm.session_id = s.id and sm.user_id = $1)
+                  or h.role = 'admin' -- an admin's session is for every student
                   or exists (select 1 from user_profiles hp
                                join user_profiles vp on vp.department_id = hp.department_id
                               where hp.user_id = s.host_id and vp.user_id = $1)))

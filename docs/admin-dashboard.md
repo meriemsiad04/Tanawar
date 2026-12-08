@@ -102,7 +102,7 @@ popular modules have no platform-wide stand-in, so they show **"Not available ye
 | Active sessions, pending approvals, sessions chart, popular modules | real (`study_sessions`) |
 | Activity | registrations, resubmissions, reviews, sessions, session approvals, resources |
 | `unresolvedReports`, `tasks.reports` | `null`: students have no way to report yet |
-| `studyParticipants`, `series.studyHours` | `null`: no Study With Me API yet |
+| `studyParticipants`, `series.studyHours` | real (`study_sittings`: open sittings now, hours of sittings started that day) |
 
 "Sessions held" and popular modules count published sessions (not pending, rejected or cancelled) whose start time has
 passed. Accounts created without a verification document (bulk import) count in the totals and the chart, but have no

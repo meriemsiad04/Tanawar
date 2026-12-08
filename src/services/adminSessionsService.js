@@ -1,7 +1,7 @@
 import { DEMO_MODE } from "../config/demo.js";
 import { ApiError, apiRequest, isApiConfigured } from "./apiClient.js";
 import { getSession } from "./authService.js";
-import { DEMO_SESSION_ADMIN, sessionState } from "./sessionsService.js";
+import { DEMO_SESSION_ADMIN, addResource, sessionState } from "./sessionsService.js";
 import { calculateRelevanceScore } from "../utils/search/calculateRelevanceScore.js";
 
 /**
@@ -20,11 +20,16 @@ import { calculateRelevanceScore } from "../utils/search/calculateRelevanceScore
  *        reports, history, notes }   (each list null when the server can't provide it yet)
  *   POST /admin/sessions/:id/approve  {}                → 204   pending scheduled session, start time not passed
  *   POST /admin/sessions/:id/reject   { reason? }       → 204   pending scheduled session
- *   POST /admin/sessions/:id/cancel   { reason }        → 204   approved session that hasn't ended
+ *   POST /admin/sessions/:id/cancel   { reason }        → 204   pending or approved session that hasn't ended ("Delete")
  *   POST /admin/sessions/:id/remove   { reason }        → 204   any session not removed yet (soft delete)
  *        all four: 409 INVALID_TRANSITION (state changed meanwhile) / SESSION_STARTED (approve too late)
  *   POST /admin/sessions/:id/notes    { text }          → the created note { id, text, by, at }
  *   POST /admin/sessions/:id/reports/:reportId/resolve|dismiss { note? } → 204
+ *
+ *   POST   /admin/sessions            the CreateSessionModal fields → 201 the session (detail shape). The admin hosts it; it is
+ *                                     published at once, whatever the approval setting says.
+ *   PATCH  /admin/sessions/:id        the same fields as the host's edit → the session (detail shape), status unchanged
+ *   DELETE /admin/sessions/:id/participants/:userId → 204   takes a student out of a session that hasn't ended
  *
  * Any list the server can't provide yet is null: the UI shows "Not available yet", never an empty list.
  */
@@ -73,16 +78,16 @@ export const SESSION_ACTIONS = {
     done: (t) => `“${t}” was rejected. The host has been told.`,
   },
   cancel: {
-    from: ["approved", "active"],
-    label: "Cancel",
-    icon: "ban",
-    tone: "warning",
+    from: ["pending", "approved", "active"],
+    label: "Delete",
+    icon: "trash",
+    tone: "danger",
     reason: "required",
-    title: (t) => `Cancel “${t}”?`,
-    message: "The session is called off: it can't be joined or entered any more, and the host and every participant are notified with your reason. Its records are kept.",
-    placeholder: "Why is it cancelled? The host and participants see this.",
-    confirm: "Cancel session",
-    done: (t) => `“${t}” was cancelled. The host and participants have been notified.`,
+    title: (t) => `Delete “${t}”?`,
+    message: "The session is called off: it can't be joined or entered any more, and the host and every participant are notified with your reason. Its records are kept in the history.",
+    placeholder: "Why is it deleted? The host and participants see this.",
+    confirm: "Delete session",
+    done: (t) => `“${t}” was deleted. The host and participants have been notified.`,
   },
   remove: {
     from: Object.keys(SESSION_STATUS),
@@ -106,6 +111,8 @@ export function actionsFor(s, now = Date.now()) {
   if (!s || s.removed) return [];
   return Object.keys(SESSION_ACTIONS).filter((key) => {
     const a = SESSION_ACTIONS[key];
+    // "Remove" (hide from students) has no endpoint yet: deleting a session is the way to take it down.
+    if (key === "remove" && !demoActive()) return false;
     if (!a.from.includes(s.status)) return false;
     if (a.scheduledOnly && s.type !== "scheduled") return false;
     if (key === "approve" && startPassed(s, now)) return false;
@@ -114,6 +121,9 @@ export function actionsFor(s, now = Date.now()) {
 }
 
 /** A pending session whose start time went by without a review can only be rejected. */
+/** An admin can change a session's details and its participants until it has ended, approved or not. */
+export const canEditSession = (s) => Boolean(s) && !s.removed && ["pending", "approved", "active"].includes(s.status);
+
 export const reviewExpired = (s, now = Date.now()) => s.status === "pending" && startPassed(s, now);
 
 /** History entries. Unknown actions are shown generically. */
@@ -244,6 +254,40 @@ export async function moderateSession(session, action, reason = "") {
   }
   if (demoActive()) return demoAct(session.id, action, text);
   await call(`/admin/sessions/${sid(session.id)}/${action}`, { method: "POST", body: def.reason !== "none" && text ? { reason: text } : {} });
+}
+
+const noDemo = () => new ApiError("Creating and editing sessions needs the API: set VITE_API_URL.", { code: "NOT_CONFIGURED" });
+
+/**
+ * An admin creates a session (the admin is its host). `session` has the CreateSessionModal shape, resources included:
+ * the session exists once the first call succeeds, so a resource that fails is reported in `resourceErrors` instead of thrown.
+ */
+export async function createAdminSession(session) {
+  if (demoActive()) throw noDemo();
+  const { resources = [], ...fields } = session;
+  const created = await call("/admin/sessions", { method: "POST", body: fields });
+  const resourceErrors = [];
+  for (const r of resources) {
+    try {
+      await addResource(created.id, r);
+    } catch (err) {
+      resourceErrors.push(`“${r.name}” wasn’t added: ${err?.message || "upload failed."}`);
+    }
+  }
+  return { ...normalizeDetail(created), resourceErrors };
+}
+
+/** An admin edits a session. `changes` has the CreateSessionModal shape. Returns the updated session. */
+export async function updateAdminSession(id, changes) {
+  if (demoActive()) throw noDemo();
+  const body = { ...changes, type: undefined, resources: undefined };
+  return normalizeDetail(await call(`/admin/sessions/${sid(id)}`, { method: "PATCH", body }));
+}
+
+/** An admin takes a student out of a session (the student's public id). */
+export async function removeSessionParticipant(sessionId, userId) {
+  if (demoActive()) throw noDemo();
+  await call(`/admin/sessions/${sid(sessionId)}/participants/${sid(userId)}`, { method: "DELETE" });
 }
 
 export async function addSessionNote(id, text) {

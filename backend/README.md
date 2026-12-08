@@ -46,6 +46,13 @@ Delete `.env.local` to go back to the in-browser demo.
 | `GET /api/students/me/attendance?from=YYYY-MM-DD` | sessions you attended per day (profile heatmap) → `[{ date, count, minutes, sessions: [{ id, title }] }]` |
 | `GET /api/admin/overview?days=7\|30\|90` | admin only: the dashboard statistics, charts, pending work and recent activity (`docs/admin-dashboard.md`) |
 | `GET /api/admin/counts` | admin only: pending registrations and session approvals (navbar badges) |
+| `GET /api/admin/study-rooms/overview` · `/analytics?days=` · `/reports?status=` · `/` · `/:id` | admin only: Study With Me rooms, reports and charts (`docs/study-with-me-admin.md`) |
+| `POST /api/admin/study-rooms/:id/close` · `reopen` · `notes` | admins: close a room (ends every sitting) / reopen it / add an internal note |
+| `POST /api/admin/study-rooms/:id/participants/:studentId/remove` · `warn` | admins: remove a student from the room / warn them (`{ reason }`) |
+| `GET /api/admin/academics` · `POST/PATCH/DELETE /api/admin/academics/{faculties,departments,modules,locations}` · `PUT .../curriculum` | admin only: faculties, majors, modules + levels, curriculum, rooms (`docs/academic-management.md`) |
+| `GET /api/catalog` | any signed-in user: the active majors, modules per level, curriculum and rooms the forms offer |
+| `POST /api/admin/study-rooms/:id/reports/:reportId/resolve` · `dismiss` | admins: decide a report (`{ note? }`) |
+| `POST /api/study-rooms/:id/report` | students: report a room or one of its students (`{ reason, details?, studentId? }`) |
 | `GET /api/students/me/verification` · `POST` | your verification status · resubmit after a rejection (multipart, as sign-up) |
 | `DELETE /api/students/me` | delete your account (`{ currentPassword, confirm: "DELETE" }`); the matricule and email become free |
 | `POST /api/admin/students/:id/suspend` · `ban` · `reinstate` | admins: block or unblock a student (`{ reason }`) |
