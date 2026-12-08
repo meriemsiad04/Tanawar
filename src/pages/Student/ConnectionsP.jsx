@@ -5,7 +5,7 @@ import { fieldShell } from "../../Components/uiC/fieldShell.js";
 import StudentCard from "../../Components/sharedC/StudentCard.jsx";
 import SuggestedStudentCard from "../../Components/sharedC/SuggestedStudentCard.jsx";
 import { useAsync } from "../../hooks/useAsync.js";
-import { getFriends, getModules, getSuggestedStudents, sendFriendRequest } from "../../services/studentsService.js";
+import { friendRequestError, getFriends, getModules, getSuggestedStudents, sendFriendRequest } from "../../services/studentsService.js";
 
 const Note = ({ children }) => (
   <div className="flex flex-col items-start gap-3 rounded-[18px] border border-line bg-surface p-5 text-[13px] leading-[19px] text-fg-2">{children}</div>
@@ -37,9 +37,9 @@ export default function ConnectionsP() {
     try {
       await sendFriendRequest(id);
       setFriend((f) => ({ ...f, [id]: "sent" }));
-    } catch {
+    } catch (err) {
       setFriend((f) => Object.fromEntries(Object.entries(f).filter(([k]) => k !== id)));
-      setFriendError("Couldn’t send the friend request. Please try again.");
+      setFriendError(friendRequestError(err));
     }
   };
 

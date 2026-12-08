@@ -15,6 +15,9 @@ import { calculateRelevanceScore } from "../utils/search/calculateRelevanceScore
  *                               (myStatus = the signed-in student's relation to the session.
  *                                Moderation (docs/session-management.md): approved sessions are listed to everyone; pending,
  *                                rejected and removed ones only to their host; cancelled ones to the host and participants.)
+ *   GET  /sessions/for-you    → the open sessions (approved, not over) except the student's own, ranked for them:
+ *                               list item fields + reasons[] + score (same signals as recommendSessions, plus
+ *                               "Shares your modules": the host has a module in common with the student).
  *   POST /sessions            body: the CreateSessionModal session without its resources → the created session (same
  *                               shape as a list item). The resources are then added one by one (below).
  *                               Instant sessions are published at once (status "approved"); scheduled ones are created
@@ -68,6 +71,16 @@ export const isPublished = (s) => publicationOf(s) === "published";
 export async function listSessions() {
   if (isDemo()) return demoSessions();
   return call("/sessions");
+}
+
+/**
+ * "For you": the open sessions ranked by the server (GET /sessions/for-you), which also knows the hosts' modules
+ * ("Shares your modules"). The dev demo has no server, so it ranks here with recommendSessions instead.
+ * `modules` are module names and `friends` student ids, used by the demo only.
+ */
+export async function getForYouSessions({ modules = [], level = "", friends = [] } = {}) {
+  if (isDemo()) return recommendSessions(demoSessions(), { modules, level, friends });
+  return call("/sessions/for-you");
 }
 
 /**
