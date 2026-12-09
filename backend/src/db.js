@@ -2,7 +2,14 @@
 import pg from "pg";
 import { config } from "./config.js";
 
-export const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 10 });
+// Hosted databases (Supabase): DATABASE_CA_CERT holds the provider's CA certificate (PEM), so the connection is
+// encrypted AND the server's identity is checked. Leave it out for a local database. Don't put sslmode in DATABASE_URL then.
+const ca = process.env.DATABASE_CA_CERT?.replace(/\\n/g, "\n").trim();
+export const pool = new pg.Pool({
+  connectionString: config.databaseUrl,
+  max: 10,
+  ...(ca && { ssl: { ca, rejectUnauthorized: true } }),
+});
 
 // An idle connection can be closed by the server (PostgreSQL restarted, database recreated, admin command). Without a
 // listener, pg turns that into an uncaught error and the whole API stops. The pool drops that connection and opens a new

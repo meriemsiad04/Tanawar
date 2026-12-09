@@ -13,12 +13,10 @@
  * 409 INVALID_TRANSITION when it isn't pending anymore. Every decision is in the change log.
  * Files are downloaded with the session route (GET /sessions/:id/resources/:rid/file, permission resources.download).
  */
-import { rm } from "node:fs/promises";
-import path from "node:path";
 import { Router } from "express";
-import { config } from "../config.js";
 import { query, queryOne, transaction } from "../db.js";
 import { HttpError } from "../http.js";
+import { removeFile } from "../storage.js";
 import { requireAuth, requirePermission } from "../auth/middleware.js";
 import { text } from "../auth/validate.js";
 import { audit } from "../admin/audit.js";
@@ -149,6 +147,6 @@ adminResourcesRouter.delete("/:id", moderate, async (req, res) => {
     return r.storage_key;
   });
   // After the commit: a file that can't be deleted must not undo the removal.
-  if (storageKey && !storageKey.includes("..")) await rm(path.join(config.uploadDir, storageKey), { force: true }).catch(console.error);
+  if (storageKey) await removeFile(storageKey).catch(console.error);
   res.status(204).end();
 });

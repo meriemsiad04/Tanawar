@@ -4,11 +4,10 @@
  * file's first bytes ("magic bytes"), never by its name or the browser's Content-Type.
  */
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import multer from "multer";
-import { config } from "../config.js";
 import { HttpError } from "../http.js";
+import { putFile, removeFile } from "../storage.js";
 import { platformSettings } from "../system/settings.js";
 
 // The largest "Maximum document size" an admin can choose (Admin > Settings). The setting itself is checked below.
@@ -64,9 +63,7 @@ export async function storeDocument(file, documentType) {
   if (!type) throw new HttpError(415, "UNSUPPORTED_FILE", "Upload a JPG, PNG, WEBP or PDF file.");
 
   const storageKey = `verification/${randomUUID()}.${type.ext}`;
-  const target = path.join(config.uploadDir, storageKey);
-  await mkdir(path.dirname(target), { recursive: true });
-  await writeFile(target, file.buffer, { mode: 0o600, flag: "wx" });
+  await putFile(storageKey, file.buffer);
 
   return {
     storageKey,
@@ -77,4 +74,4 @@ export async function storeDocument(file, documentType) {
   };
 }
 
-export const removeDocument = (storageKey) => rm(path.join(config.uploadDir, storageKey), { force: true });
+export const removeDocument = (storageKey) => removeFile(storageKey);

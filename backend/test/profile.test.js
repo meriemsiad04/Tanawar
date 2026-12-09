@@ -82,7 +82,7 @@ test("students API: profile", { skip: !url && "set TEST_DATABASE_URL to run" }, 
 
   await t.test("saves the signed-in student's profile and returns it", async () => {
     const other = (await pool.query("select p.* from user_profiles p join users u on u.id = p.user_id where u.matricule = '202131012346'")).rows[0];
-    const { status, data } = await put({ ...valid, id: "someone-else", userId: 1 }, sara);
+    const { status, data } = await put({ ...valid, spokenLanguages: [], id: "someone-else", userId: 1 }, sara);
     assert.equal(status, 200);
     const { memberSince, ...rest } = data;
     assert.match(memberSince, /^\d{4}-\d{2}-\d{2}$/);

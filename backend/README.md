@@ -251,6 +251,17 @@ They create accounts, so run them on a throwaway database with the migrations an
 TEST_DATABASE_URL=postgres://tanawar_app:PASSWORD@localhost:5432/tanawar_test npm test
 ```
 
+## Hosting (free: Render + Supabase)
+
+- **Database:** a Supabase project. Create the roles and schema as in `000_setup.sql` (as `postgres`, plus
+  `grant tanawar_owner to postgres`), then run migrations 001–010 with `psql` as `tanawar_owner` through the session
+  pooler (`aws-1-<region>.pooler.supabase.com:5432`, user `tanawar_owner.<project-ref>`). No `seed.sql` in production.
+- **API and website:** `render.yaml` (Render → New → Blueprint). The API runs with `FILE_STORAGE=database` (no disk on
+  the free plan), `TRUST_PROXY=1`, and `DATABASE_CA_CERT` = Supabase's CA certificate (verified TLS).
+- **First admin:** `ADMIN_MATRICULE=… ADMIN_NAME=… ADMIN_EMAIL=… ADMIN_PASSWORD=… DATABASE_URL=… DATABASE_CA_CERT="$(cat prod-ca-2021.crt)" node scripts/create-admin.js`
+- The free API sleeps after 15 minutes without visits; the first request then takes about a minute. Open the site a
+  few minutes before a demo. A Supabase free project pauses after 7 days without any request; resume it from the dashboard.
+
 ## Not done yet
 
 Re-encoding uploaded images (to strip EXIF/GPS data). Translations (the UI is English only).

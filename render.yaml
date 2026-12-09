@@ -1,0 +1,67 @@
+# Render blueprint: the TANAWAR API and website, both on Render's free plan (no time limit).
+# The database is a free Supabase project (Postgres, migrations 001-010 applied as tanawar_owner).
+# In Render: New → Blueprint → this repository → branch "integration", then fill in the values marked sync: false.
+services:
+  - type: web
+    name: tanawar-api
+    runtime: node
+    plan: free
+    region: frankfurt
+    rootDir: backend
+    buildCommand: npm ci --omit=dev
+    startCommand: node src/server.js
+    healthCheckPath: /api/platform/status
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      # Render puts one proxy in front of the app: rate limits must see each visitor's own IP.
+      - key: TRUST_PROXY
+        value: "1"
+      # No persistent disk on the free plan: uploaded files are kept in the database (migration 010).
+      - key: FILE_STORAGE
+        value: database
+      # postgres://tanawar_app.<project-ref>:<password>@aws-1-eu-west-3.pooler.supabase.com:5432/postgres
+      - key: DATABASE_URL
+        sync: false
+      # Supabase → Project Settings → Database → SSL configuration → download the certificate, paste its contents.
+      - key: DATABASE_CA_CERT
+        sync: false
+      - key: APP_SECRET
+        generateValue: true
+      # The website's address (Render shows it on the tanawar service), e.g. https://tanawar.onrender.com
+      - key: CORS_ORIGIN
+        sync: false
+      - key: APP_URL
+        sync: false
+      # Optional: e-mails (verification, password reset). E.g. smtps://you%40gmail.com:app-password@smtp.gmail.com:465
+      - key: SMTP_URL
+        sync: false
+      - key: MAIL_FROM
+        value: TANAWAR <no-reply@tanawar.app>
+
+  - type: web
+    name: tanawar
+    runtime: static
+    rootDir: .
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    autoDeploy: true
+    envVars:
+      # The API's address + /api, e.g. https://tanawar-api.onrender.com/api
+      - key: VITE_API_URL
+        sync: false
+    # No router: the app reads the path itself, so every path serves index.html.
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable
