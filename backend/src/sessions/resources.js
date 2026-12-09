@@ -10,15 +10,14 @@
  * bytes. The database checks the size limit and the number of resources per session (platform_settings).
  */
 import { randomUUID } from "node:crypto";
-import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Router } from "express";
 import multer from "multer";
 import { detectType } from "../auth/documents.js";
-import { config } from "../config.js";
 import { query, queryOne } from "../db.js";
 import { hasPermission } from "../auth/middleware.js";
 import { HttpError } from "../http.js";
+import { putFile, removeFile, getFile } from "../storage.js";
 import { findSession } from "./sessions.js";
 
 // The largest "Maximum file size" an admin can choose (Admin > Settings); the setting itself is checked by the
@@ -39,7 +38,6 @@ const DB_ERRORS = {
   NOT_A_PARTICIPANT: [403, "Join this session before sharing resources in it."],
 };
 
-const filePath = (storageKey) => path.join(config.uploadDir, storageKey);
 
 /** What the frontend gets. A file's url is the API path to download it (it needs the Bearer token). */
 export const publicResource = (r, sessionPublicId) => ({
@@ -99,8 +97,7 @@ async function storeFile(file) {
   const type = file.size ? detectType(file.buffer) : null;
   if (!type || !ALLOWED.includes(type.mimeType)) throw new HttpError(415, "UNSUPPORTED_FILE", "Upload a PDF, PNG or JPG file.");
   const storageKey = `resources/${randomUUID()}.${type.ext}`;
-  await mkdir(path.dirname(filePath(storageKey)), { recursive: true });
-  await writeFile(filePath(storageKey), file.buffer, { mode: 0o600, flag: "wx" });
+  await putFile(storageKey, file.buffer);
   const name = path.basename(file.originalname).trim().slice(0, 150) || `resource.${type.ext}`;
   return { storageKey, mimeType: type.mimeType, size: file.size, name };
 }
@@ -120,7 +117,7 @@ resourcesRouter.post("/", loadSession, assertMayShare, upload, async (req, res) 
       ],
     );
   } catch (err) {
-    if (file) await rm(filePath(file.storageKey), { force: true }); // not recorded, so don't keep it
+    if (file) await removeFile(file.storageKey); // not recorded, so don't keep it
     const known = String(err.code).startsWith("TW") && DB_ERRORS[err.message];
     if (known) throw new HttpError(known[0], err.message, known[1]);
     throw err;
@@ -148,10 +145,12 @@ resourcesRouter.get("/:resourceId/file", loadSession, async (req, res, next) => 
   const resource = await findResource(req);
   const visible = admin || resource.status === "approved" || String(resource.uploader_id) === String(req.user.id);
   if (resource.kind !== "file" || !visible) throw new HttpError(404, "RESOURCE_NOT_FOUND", "This resource does not exist.");
+  const data = await getFile(resource.storage_key);
+  if (!data) return next(new HttpError(404, "RESOURCE_NOT_FOUND", "This file is no longer available."));
   res.set("X-Content-Type-Options", "nosniff");
-  res.download(filePath(resource.storage_key), resource.title, { dotfiles: "allow" }, (err) => {
-    if (err && !res.headersSent) next(new HttpError(404, "RESOURCE_NOT_FOUND", "This file is no longer available."));
-  });
+  res.attachment(resource.title);
+  res.type(resource.mime_type || "application/octet-stream");
+  res.end(data);
 });
 
 resourcesRouter.delete("/:resourceId", loadSession, async (req, res) => {
@@ -161,6 +160,6 @@ resourcesRouter.delete("/:resourceId", loadSession, async (req, res) => {
     throw new HttpError(409, "SESSION_IS_CLOSED", "This session is over or cancelled, so it can't be changed.");
   const resource = await findResource(req);
   await query(`delete from resources where id = $1`, [resource.id]);
-  if (resource.storage_key) await rm(filePath(resource.storage_key), { force: true });
+  if (resource.storage_key) await removeFile(resource.storage_key);
   res.status(204).end();
 });

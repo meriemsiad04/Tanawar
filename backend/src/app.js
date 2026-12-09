@@ -33,6 +33,9 @@ import { systemRouter } from "./system/index.js";
 import { verificationRouter } from "./students/verification.js";
 
 export const app = express();
+// Behind a hosting proxy (Render, Railway, nginx…) set TRUST_PROXY to the number of proxies in front of the API (1 on
+// Render), so rate limits and sign-in records see each visitor's own IP instead of the proxy's.
+if (process.env.TRUST_PROXY) app.set("trust proxy", /^\d+$/.test(process.env.TRUST_PROXY) ? Number(process.env.TRUST_PROXY) : process.env.TRUST_PROXY);
 
 app.disable("x-powered-by");
 app.use(cors({ origin: config.corsOrigins }));

@@ -11,15 +11,13 @@
  * The picture is stored as a file under UPLOAD_DIR (user_profiles.avatar_key) and returned as a data URL.
  */
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import path from "node:path";
 import { Router } from "express";
 import { detectType } from "../auth/documents.js";
 import { requireAuth, requireVerified } from "../auth/middleware.js";
 import { text } from "../auth/validate.js";
-import { config } from "../config.js";
 import { pool } from "../db.js";
 import { HttpError } from "../http.js";
+import { getFile, putFile, removeFile } from "../storage.js";
 
 // Same values as the study_level enum and the frontend's LEVELS.
 const LEVELS = ["L1", "L2", "L3", "M1", "M2", "ING1", "ING2", "ING3", "ING4", "ING5"];
@@ -127,24 +125,14 @@ export function validateProfile(body = {}) {
   return { fullName, major, level, birthdate, bio: bio || null, strongModules, spokenLanguages, avatar };
 }
 
-const avatarPath = (key) => path.join(config.uploadDir, key);
-const removeAvatar = (key) => rm(avatarPath(key), { force: true });
+const removeAvatar = (key) => removeFile(key);
 
 /** The stored picture's bytes, or null if there is none (or the file is gone). */
-async function readAvatar(key) {
-  if (!key) return null;
-  try {
-    return await readFile(avatarPath(key));
-  } catch (err) {
-    if (err.code === "ENOENT") return null;
-    throw err;
-  }
-}
+const readAvatar = (key) => getFile(key);
 
 async function storeAvatar({ buffer, ext }) {
   const key = `avatars/${randomUUID()}.${ext}`;
-  await mkdir(path.dirname(avatarPath(key)), { recursive: true });
-  await writeFile(avatarPath(key), buffer, { mode: 0o600, flag: "wx" });
+  await putFile(key, buffer);
   return key;
 }
 

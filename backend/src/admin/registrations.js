@@ -2,13 +2,10 @@
  * /admin/registrations/:id: open the submitted document, then approve or reject. A rejection e-mails the student.
  * `:id` is the verification submission. Contract and security rules: docs/registration-verification.md.
  */
-import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
-import path from "node:path";
 import { Router } from "express";
-import { config } from "../config.js";
 import { pool, queryOne } from "../db.js";
 import { HttpError } from "../http.js";
+import { getFile } from "../storage.js";
 import { requireAuth, requirePermission } from "../auth/middleware.js";
 import { text } from "../auth/validate.js";
 import { sendRejectionEmail } from "./rejectionEmail.js";
@@ -27,16 +24,15 @@ adminRegistrationsRouter.get("/:id/document", reviewers, async (req, res) => {
   // Records who opened the document, before a single byte is sent.
   const { key } = await queryOne("select log_document_access($1, $2) as key", [id, req.user.id]);
   const { mime_type: mimeType } = await queryOne("select mime_type from verification_submissions where id = $1", [id]);
-  const file = path.join(config.uploadDir, key);
-  const info = await stat(file).catch(() => null);
-  if (!info) throw new HttpError(404, "DOCUMENT_MISSING", "The document file is missing from the server.");
+  const file = await getFile(key);
+  if (!file) throw new HttpError(404, "DOCUMENT_MISSING", "The document file is missing from the server.");
   res.set({
     "Content-Type": mimeType,
-    "Content-Length": info.size,
+    "Content-Length": file.length,
     "Content-Disposition": "inline",
     "X-Content-Type-Options": "nosniff",
   });
-  createReadStream(file).on("error", () => res.destroy()).pipe(res);
+  res.end(file);
 });
 
 /** Approves or rejects one pending submission, all or nothing. Reviewed already → 409 ALREADY_REVIEWED. */
