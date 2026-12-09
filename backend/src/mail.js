@@ -2,7 +2,11 @@
 import nodemailer from "nodemailer";
 import { config } from "./config.js";
 
-const transport = config.smtpUrl ? nodemailer.createTransport(config.smtpUrl) : null;
+// Only a real smtp:// or smtps:// address: anything else (a typo, a placeholder) is ignored with a warning, so a bad
+// setting can never stop the API from starting.
+const smtpUrl = /^smtps?:\/\/\S+$/.test(config.smtpUrl ?? "") ? config.smtpUrl : null;
+if (config.smtpUrl && !smtpUrl) console.warn("SMTP_URL is not an smtp:// or smtps:// address: e-mails are disabled.");
+const transport = smtpUrl ? nodemailer.createTransport(smtpUrl) : null;
 
 export const mailer = {
   /** false = SMTP_URL is empty: nothing really leaves the server. */
