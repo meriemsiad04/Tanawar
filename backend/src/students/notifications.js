@@ -65,7 +65,9 @@ export function toNotification(row) {
       const time = row.session_starts_at
         ? new Date(row.session_starts_at).toLocaleTimeString("en-GB", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit" })
         : null;
-      return { ...base, kind: "reminder", text: `${session} starts${time ? ` at ${time}` : " soon"}.`, href: sessionHref };
+      const when = time ? ` at ${time}` : " soon";
+      const text = row.is_host ? `Your session ${session} starts${when}.` : `${session} starts${when}.`;
+      return { ...base, kind: "reminder", text, href: sessionHref };
     }
     case "connection_request_received":
       return { ...base, kind: "request", text: `${actor} sent you a friend request.`, href: "/app/connections" };
@@ -106,6 +108,7 @@ export async function listNotifications(userId, limit = NOTIFICATIONS_LIMIT) {
             s.title      as session_title,
             s.public_id  as session_public_id,
             s.starts_at  as session_starts_at,
+            (s.host_id = n.recipient_id) as is_host,
             jr.status    as request_status,
             r.title      as resource_title,
             sr.value     as rating_value
