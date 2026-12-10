@@ -17,7 +17,7 @@ export default function Switch({ checked, onChange, disabled = false, className 
     >
       <span
         aria-hidden="true"
-        className={`absolute top-1/2 size-[18px] -translate-y-1/2 rounded-full bg-white shadow-sm transition-[left] duration-200 ${checked ? "left-[22px]" : "left-[2px]"}`}
+        className={`absolute top-1/2 size-[18px] -translate-y-1/2 rounded-full bg-white shadow-sm transition-[inset-inline-start] duration-200 ${checked ? "start-[22px]" : "start-[2px]"}`}
       />
     </button>
   );

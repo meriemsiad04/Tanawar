@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import Icon from "../../Components/uiC/Icon.jsx";
 import { usePlatformStatus } from "../../hooks/usePlatformStatus.js";
 import { FEEDBACK_STATUSES, FEEDBACK_TYPES, labelOf, myFeedback, sendFeedback } from "../../services/communicationService.js";
+import { dateLocale } from "../../i18n/translate.js";
 
 // Frequently asked questions about how TANAWAR works (placeholder copy until the help content is written).
 const FAQ = [
@@ -65,7 +66,7 @@ export default function HelpP() {
 }
 
 const EMPTY = { type: "feedback", subject: "", message: "" };
-const fmtDate = (iso) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+const fmtDate = (iso) => new Date(iso).toLocaleDateString(dateLocale(), { day: "numeric", month: "short", year: "numeric" });
 
 /**
  * "Still stuck?": sends feedback, a suggestion or a bug report to the team (POST /feedback, read in Admin >

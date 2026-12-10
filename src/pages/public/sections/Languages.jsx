@@ -1,8 +1,17 @@
 import SectionTitle from "../../../Components/uiC/SectionTitle.jsx";
 import LangCard from "../../../Components/sharedC/LangCard.jsx";
 import Icon from "../../../Components/uiC/Icon.jsx";
+import { useI18n } from "../../../hooks/useI18n.js";
+
+// Each language presents itself in its own words (not translated). Picking one switches the site to it.
+const LANGS = [
+  { code: "AR", lang: "ar", language: "العربية", tagline: "نتعلّم معًا. نتشارك ما نعرفه." },
+  { code: "FR", lang: "fr", language: "Français", tagline: "Apprenons ensemble. Partagez ce que vous savez." },
+  { code: "EN", lang: "en", language: "English", tagline: "Learn together. Share what you know." },
+];
 
 export default function Languages() {
+  const { lang, setLang } = useI18n();
   return (
     <section
       id="languages"
@@ -24,17 +33,9 @@ export default function Languages() {
       </div>
 
       <div className="flex min-w-0 flex-1 flex-col gap-3.5">
-        <LangCard
-          code="FR"
-          language="Français"
-          tagline="Apprenons ensemble. Partagez ce que vous savez."
-        />
-        <LangCard
-          code="EN"
-          language="English"
-          tagline="Learn together. Share what you know."
-          selected
-        />
+        {LANGS.map((l) => (
+          <LangCard key={l.code} {...l} selected={l.lang === lang} onSelect={() => setLang(l.lang)} />
+        ))}
       </div>
     </section>
   );

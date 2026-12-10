@@ -33,7 +33,7 @@ export default function SessionPreviewCard({ session, host }) {
       <div className="flex flex-col gap-3.5 p-5">
         <div>
           <SessionStatusBadge tone={instant ? "joined" : "clay"}>
-            <Icon name={instant ? "bolt" : "calendar"} size="sm" className="mr-1 !size-3.5" />
+            <Icon name={instant ? "bolt" : "calendar"} size="sm" className="me-1 !size-3.5" />
             {instant ? "Instant" : "Scheduled"}
           </SessionStatusBadge>
         </div>

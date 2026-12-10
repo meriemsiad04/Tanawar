@@ -12,6 +12,7 @@ import { useAsync } from "../../hooks/useAsync.js";
 import { useSessionActions } from "../../hooks/useSessionActions.js";
 import { studentPath } from "../../services/studentsService.js";
 import { canManage, deleteResource, downloadResource, getClassroom, isProtectedFile, uploadResource } from "../../services/sessionsService.js";
+import { dateLocale } from "../../i18n/translate.js";
 
 const initialsOf = (n = "") => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
 const pad = (n) => String(n).padStart(2, "0");
@@ -213,7 +214,7 @@ function Room({ s: loaded }) {
   // Embeddable providers (Jitsi) render inside the page; others (Google Meet blocks iframes) open in a new tab.
   const embedded = started && online && isEmbeddable(s.meetingLink);
 
-  const when = new Date(s.startsAt).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const when = new Date(s.startsAt).toLocaleString(dateLocale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
   return (
     <div className="mx-auto flex w-full max-w-[860px] flex-col gap-5">

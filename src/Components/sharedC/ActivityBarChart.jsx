@@ -48,19 +48,19 @@ export default function ActivityBarChart({ data, title, format = (v) => String(v
 
       {asTable ? (
         <div id={tableId} className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="w-full text-start text-sm">
             <caption className="sr-only">{title}</caption>
             <thead>
               <tr className="border-b border-line text-xs text-fg-3">
-                <th scope="col" className="py-2 pr-4 font-semibold">Period</th>
-                <th scope="col" className="py-2 text-right font-semibold">Value</th>
+                <th scope="col" className="py-2 pe-4 font-semibold">Period</th>
+                <th scope="col" className="py-2 text-end font-semibold">Value</th>
               </tr>
             </thead>
             <tbody>
               {data.map((d) => (
                 <tr key={d.long} className="border-b border-line last:border-b-0">
-                  <th scope="row" className="py-2 pr-4 font-normal text-fg-2">{d.long}</th>
-                  <td className="py-2 text-right font-bold tabular-nums text-fg">{format(d.value)}</td>
+                  <th scope="row" className="py-2 pe-4 font-normal text-fg-2">{d.long}</th>
+                  <td className="py-2 text-end font-bold tabular-nums text-fg">{format(d.value)}</td>
                 </tr>
               ))}
             </tbody>
@@ -69,7 +69,7 @@ export default function ActivityBarChart({ data, title, format = (v) => String(v
       ) : (
         <div className="flex gap-2">
           {/* Y axis */}
-          <div aria-hidden="true" className="flex flex-col justify-between pb-6 text-right text-[11px] leading-none tabular-nums text-fg-3" style={{ height: height + 24 }}>
+          <div aria-hidden="true" className="flex flex-col justify-between pb-6 text-end text-[11px] leading-none tabular-nums text-fg-3" style={{ height: height + 24 }}>
             {ticks.map((t) => (
               <span key={t}>{format(Math.round(t * 10) / 10)}</span>
             ))}

@@ -1,3 +1,5 @@
+import { getLang } from "../i18n/translate.js";
+
 /**
  * Thin fetch wrapper for the TANAWAR backend.
  *
@@ -62,6 +64,7 @@ export async function apiRequest(path, { method = "GET", body, token, signal, re
       method,
       headers: {
         Accept: "application/json",
+        "Accept-Language": getLang(), // notifications come back in the student's language
         ...(body !== undefined && !isForm && { "Content-Type": "application/json" }),
         ...(token && { Authorization: `Bearer ${token}` }),
       },

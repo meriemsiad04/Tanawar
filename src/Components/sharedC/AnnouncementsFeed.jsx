@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import Icon from "../uiC/Icon.jsx";
 import { ANNOUNCEMENT_CATEGORIES, labelOf, myAnnouncements } from "../../services/communicationService.js";
+import { dateLocale } from "../../i18n/translate.js";
 
 const DISMISSED_KEY = "tanawar.dismissedAnnouncements";
 const readDismissed = () => {
@@ -66,7 +67,7 @@ export default function AnnouncementsFeed() {
               <p className="flex flex-wrap items-baseline gap-x-2 text-[15px] font-bold leading-5 text-fg">
                 {a.title}
                 <span className="text-xs font-semibold text-fg-3">
-                  {labelOf(ANNOUNCEMENT_CATEGORIES, a.category)} · {new Date(a.publishedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+                  {labelOf(ANNOUNCEMENT_CATEGORIES, a.category)} · {new Date(a.publishedAt).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" })}
                 </span>
               </p>
               <p className={`whitespace-pre-line text-[13px] leading-5 text-fg-2 ${long && !open ? "line-clamp-2" : ""}`}>{a.body}</p>

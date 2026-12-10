@@ -52,7 +52,7 @@ function ModulePicker({ value, onChange, changed, error }) {
                   type="button"
                   onClick={() => toggle(m)}
                   aria-label={`Remove ${m}`}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-primary bg-primary-soft py-1.5 pl-3 pr-2 text-xs font-semibold text-primary-text focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-primary bg-primary-soft py-1.5 ps-3 pe-2 text-xs font-semibold text-primary-text focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30"
                 >
                   {m} <Icon name="close" size="sm" className="!size-3.5" />
                 </button>
@@ -98,7 +98,7 @@ function GoalsEditor({ value, onChange, changed, error }) {
         {value.length > 0 && (
           <ol className="flex flex-col gap-2">
             {value.map((g, i) => (
-              <li key={`${i}-${g}`} className="flex items-center gap-2.5 rounded-xl border border-line bg-surface-2 py-2 pl-3 pr-1.5">
+              <li key={`${i}-${g}`} className="flex items-center gap-2.5 rounded-xl border border-line bg-surface-2 py-2 ps-3 pe-1.5">
                 <Icon name="target" size="sm" className="!size-4 text-primary-text" />
                 <span className="min-w-0 flex-1 text-sm text-fg [overflow-wrap:anywhere]">{g}</span>
                 <button
@@ -154,7 +154,7 @@ function StudyTimes({ value, onChange, changed }) {
               type="button"
               aria-pressed={on}
               onClick={() => toggle(t.value)}
-              className={`flex cursor-pointer flex-col items-start rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30 ${
+              className={`flex cursor-pointer flex-col items-start rounded-xl border px-3 py-2.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30 ${
                 on ? "border-primary bg-primary-soft" : "border-line-strong bg-surface hover:bg-surface-2"
               }`}
             >
@@ -252,7 +252,7 @@ export default function PreferencesTab({ value, set, changed, errors }) {
           <Row stack label="Theme" changed={changed("appearance.theme")} hint="System follows your device’s light or dark setting.">
             <Segmented label="Theme" value={a.theme} options={THEME_OPTIONS} onChange={(v) => set("appearance.theme", v)} />
           </Row>
-          <Row stack label="Language" changed={changed("language")} hint="The public pages are translated; the student app is in English for now and will follow this choice as translations land.">
+          <Row stack label="Language" changed={changed("language")} hint="Changes the language of TANAWAR on all your devices.">
             <Segmented label="Language" value={value.language} options={LANGUAGES.map((o) => ({ ...o, lang: o.value }))} onChange={(v) => set("language", v)} />
           </Row>
           <Row stack label="Text size" changed={changed("appearance.fontSize")} hint="Scales text and spacing across TANAWAR.">

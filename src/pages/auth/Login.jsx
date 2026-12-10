@@ -180,7 +180,7 @@ export default function Login({ open, onClose, onSuccess, onCreateAccount, onFor
               aria-label={showPassword ? "Hide password" : "Show password"}
               aria-pressed={showPassword}
               disabled={loading}
-              className="-mr-1 inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-fg-3 transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed"
+              className="-me-1 inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-fg-3 transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed"
             >
               <Icon name={showPassword ? "eyeOff" : "eye"} size="sm" />
             </button>

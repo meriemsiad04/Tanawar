@@ -269,7 +269,7 @@ function DangerDialog({ mode, google, onClose }) {
             {del ? "Delete your account for good?" : "Deactivate your account?"}
           </h2>
           {del ? (
-            <ul className="list-disc pl-5 text-sm leading-5 text-fg-2">
+            <ul className="list-disc ps-5 text-sm leading-5 text-fg-2">
               <li>Your profile, connections, bookings, study time and settings are erased.</li>
               <li>Sessions you host are cancelled and their participants are told.</li>
               <li>This can’t be undone. Download your data first if you want a copy.</li>

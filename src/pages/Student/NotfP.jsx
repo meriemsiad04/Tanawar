@@ -3,6 +3,7 @@ import Button from "../../Components/uiC/Button.jsx";
 import Icon from "../../Components/uiC/Icon.jsx";
 import JoinRequestActions from "../../Components/sharedC/JoinRequestActions.jsx";
 import { NOTIFICATION_ICON, timeAgo, useNotifications } from "../../hooks/useNotifications.js";
+import { dateLocale } from "../../i18n/translate.js";
 
 /** Per-type label + icon tile colours (design tokens only, so dark mode follows). */
 const KINDS = {
@@ -25,7 +26,7 @@ function groupOf(iso) {
 const GROUPS = ["Today", "Yesterday", "Earlier"];
 
 const fullDate = (iso) =>
-  new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  new Date(iso).toLocaleString(dateLocale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /** Big round icon + text, for empty / error states inside the panel. */
 function PanelState({ icon, title, children }) {
@@ -186,18 +187,18 @@ export default function NotfP() {
                         }`}
                       >
                         {/* Unread accent bar */}
-                        {!n.read && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-primary" />}
+                        {!n.read && <span aria-hidden="true" className="absolute inset-y-0 start-0 w-[3px] bg-primary" />}
 
                         <div className="flex min-w-0 flex-1 flex-col">
                           <button
                             type="button"
                             onClick={() => open(n)}
-                            className={`flex min-w-0 cursor-pointer items-start gap-3.5 pl-5 pt-4 text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-primary/30 ${n.request ? "pb-2.5" : "pb-4"}`}
+                            className={`flex min-w-0 cursor-pointer items-start gap-3.5 ps-5 pt-4 text-start focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-inset focus-visible:ring-primary/30 ${n.request ? "pb-2.5" : "pb-4"}`}
                           >
                             <span className={`relative flex size-10 shrink-0 items-center justify-center rounded-xl ${kind.tile}`}>
                               <Icon name={NOTIFICATION_ICON[n.kind] ?? "bell"} size="sm" />
                               {!n.read && (
-                                <span aria-label="Unread" className="absolute -right-0.5 -top-0.5 size-2.5 rounded-full border-2 border-surface bg-live" />
+                                <span aria-label="Unread" className="absolute -end-0.5 -top-0.5 size-2.5 rounded-full border-2 border-surface bg-live" />
                               )}
                             </span>
                             <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -214,14 +215,14 @@ export default function NotfP() {
 
                           {/* Join request: answer right here (outside the button so the actions stay separate). */}
                           {n.request && (
-                            <div className="pb-4 pl-[74px] pr-2">
+                            <div className="pb-4 ps-[74px] pe-2">
                               <JoinRequestActions request={n.request} onRespond={(decision) => respond(n.id, decision)} />
                             </div>
                           )}
                         </div>
 
                         {/* Row actions: always visible on touch screens, on hover / focus with a mouse. */}
-                        <div className="flex shrink-0 items-center gap-1 py-3.5 pr-3 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100">
+                        <div className="flex shrink-0 items-center gap-1 py-3.5 pe-3 transition-opacity [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-focus-within:opacity-100">
                           {!n.read && (
                             <button
                               type="button"
@@ -289,14 +290,14 @@ export default function NotfP() {
                     <button
                       type="button"
                       onClick={() => setFilter(k)}
-                      className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${filter === k ? "bg-surface-2" : ""}`}
+                      className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-2.5 py-2 text-start transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${filter === k ? "bg-surface-2" : ""}`}
                     >
                       <span className={`flex size-8 items-center justify-center rounded-lg ${KINDS[k].tile}`}>
                         <Icon name={NOTIFICATION_ICON[k]} size="sm" className="!size-4" />
                       </span>
                       <span className="flex-1 text-sm font-semibold text-fg">{KINDS[k].plural}</span>
                       {newCount > 0 && <span className="rounded-full bg-live px-1.5 text-[11px] font-bold leading-4 text-white">{newCount} new</span>}
-                      <span className="w-5 text-right text-sm font-bold text-fg-3">{list.length}</span>
+                      <span className="w-5 text-end text-sm font-bold text-fg-3">{list.length}</span>
                     </button>
                   </li>
                 );

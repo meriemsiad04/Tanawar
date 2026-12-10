@@ -115,7 +115,7 @@ export default function GlobalSearchBar({ role, loadItems = collectSearchItems, 
       </label>
 
       {showPanel && (
-        <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-40 max-h-[70vh] overflow-y-auto rounded-[20px] border border-line bg-surface p-3 shadow-pop">
+        <div className="absolute start-0 end-0 top-[calc(100%+8px)] z-40 max-h-[70vh] overflow-y-auto rounded-[20px] border border-line bg-surface p-3 shadow-pop">
           {showResults ? (
             <div id={listId} role="listbox" aria-label="Search results" className="flex flex-col gap-2">
               {results.map((result, index) => (

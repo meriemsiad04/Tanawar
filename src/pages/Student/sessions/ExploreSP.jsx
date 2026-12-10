@@ -181,7 +181,7 @@ export default function ExploreSP({ user }) {
           <FilterGroup label="Access">
             <Chips label="Visibility" value={filters.visibility} options={VISIBILITY_OPTIONS} onChange={setFilter("visibility")} />
           </FilterGroup>
-          <label className="ml-auto inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-fg">
+          <label className="ms-auto inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-fg">
             <input
               type="checkbox"
               checked={filters.availableOnly}

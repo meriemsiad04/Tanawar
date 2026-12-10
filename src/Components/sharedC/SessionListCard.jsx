@@ -5,13 +5,14 @@ import SessionStatusBadge from "./SessionStatusBadge.jsx";
 import OwnerActions from "./OwnerActions.jsx";
 import { canManage, publicationOf, sessionPlace, sessionState } from "../../services/sessionsService.js";
 import { studentPath } from "../../services/studentsService.js";
+import { dateLocale } from "../../i18n/translate.js";
 
 const initialsOf = (n = "") => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
 
 /** "Wed 25 Nov, 18:00" */
 const formatWhen = (iso) => {
   const d = new Date(iso);
-  return `${d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}, ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+  return `${d.toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric", month: "short" })}, ${d.toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" })}`;
 };
 
 /** Badge with a leading icon (mode / visibility). */

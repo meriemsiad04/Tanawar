@@ -255,7 +255,7 @@ export default function ProfileForm({ initial, submitLabel, onSubmit, onCancel, 
         {values.spokenLanguages.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {values.spokenLanguages.map((language) => (
-              <span key={language} className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface-2 py-1.5 pl-3 pr-2 text-xs font-semibold text-fg">
+              <span key={language} className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface-2 py-1.5 ps-3 pe-2 text-xs font-semibold text-fg">
                 {language}
                 <button
                   type="button"

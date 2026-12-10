@@ -78,7 +78,7 @@ function Toast({ toast, raised }) {
   return (
     <div
       role={ok ? "status" : "alert"}
-      className={`animate-dialog-in fixed inset-x-4 z-[90] mx-auto flex max-w-[440px] items-start gap-2.5 rounded-2xl border px-4 py-3 text-sm font-semibold shadow-pop sm:inset-x-auto sm:right-6 ${
+      className={`animate-dialog-in fixed inset-x-4 z-[90] mx-auto flex max-w-[440px] items-start gap-2.5 rounded-2xl border px-4 py-3 text-sm font-semibold shadow-pop sm:inset-x-auto sm:end-6 ${
         raised ? "bottom-28 sm:bottom-24" : "bottom-6"
       } ${ok ? "border-line bg-surface text-fg" : "border-live/40 bg-danger-soft text-live"}`}
     >
@@ -259,7 +259,7 @@ export default function SettingP() {
                     aria-selected={on}
                     aria-controls={`panel-${t.id}`}
                     onClick={() => openTab(t.id)}
-                    className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30 ${
+                    className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl border px-3.5 py-3 text-start transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30 ${
                       on ? "border-primary bg-primary-soft" : "border-line bg-surface hover:bg-surface-2"
                     }`}
                   >
@@ -281,7 +281,7 @@ export default function SettingP() {
               );
             })}
           </ul>
-          <ul aria-label={`${active.label} sections`} className="mt-3 hidden flex-col border-l border-line pl-3 lg:flex">
+          <ul aria-label={`${active.label} sections`} className="mt-3 hidden flex-col border-s border-line ps-3 lg:flex">
             {active.sections.map(([id, label]) => (
               <li key={id}>
                 <a href={`#${id}`} className={`block rounded-lg px-2.5 py-1.5 text-[13px] font-semibold hover:bg-surface-2 hover:text-fg ${id === "danger-zone" ? "text-live" : "text-fg-2"}`}>

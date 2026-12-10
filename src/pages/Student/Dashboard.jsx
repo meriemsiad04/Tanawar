@@ -29,6 +29,7 @@ import { useAsync } from "../../hooks/useAsync.js";
 import { useLiveQuery } from "../../hooks/useLiveQuery.js";
 import { useSessionActions } from "../../hooks/useSessionActions.js";
 import { friendRequestError, getModules, getSuggestedStudents, sendFriendRequest } from "../../services/studentsService.js";
+import { dateLocale } from "../../i18n/translate.js";
 
 function greeting(date = new Date()) {
   const h = date.getHours();
@@ -153,11 +154,11 @@ const UPCOMING_SHOWN = 5;
 const RECOMMENDED_SHOWN = 3;
 const REFRESH_MS = 60_000;
 
-const hhmm = (d) => d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+const hhmm = (d) => d.toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" });
 const isToday = (iso) => new Date(iso).toDateString() === new Date().toDateString();
 const whenLabel = (iso) => {
   const d = new Date(iso);
-  return `${isToday(iso) ? "Today" : d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })} · ${hhmm(d)}`;
+  return `${isToday(iso) ? "Today" : d.toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric", month: "short" })} · ${hhmm(d)}`;
 };
 const endOf = (s) => new Date(new Date(s.startsAt).getTime() + (s.durationMin || 60) * 60000);
 const placeOf = (s) => (s.mode === "online" ? "Online" : s.location);
@@ -280,7 +281,7 @@ function HappeningNow({ session: s, busy, onJoin }) {
           <div className="flex flex-wrap items-center gap-3.5">
             {mine ? (
               <Button variant="amber" size="m" onClick={() => enterClassroom(s)}>
-                Enter classroom <span aria-hidden="true">→</span>
+                Enter classroom <span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span>
               </Button>
             ) : s.myStatus === "pending" ? (
               <Button variant="amber" size="m" disabled>
@@ -323,7 +324,7 @@ function upcomingRow(s, { enter, leave, cancelRequest, edit }) {
           ? ["Manage", () => edit(s)]
           : ["Leave", () => leave(s)];
   return {
-    day: isToday(s.startsAt) ? "TODAY" : new Date(s.startsAt).toLocaleDateString("en-GB", { weekday: "short" }).toUpperCase(),
+    day: isToday(s.startsAt) ? "TODAY" : new Date(s.startsAt).toLocaleDateString(dateLocale(), { weekday: "short" }).toUpperCase(),
     time: hhmm(new Date(s.startsAt)),
     today: isToday(s.startsAt),
     title: s.title,

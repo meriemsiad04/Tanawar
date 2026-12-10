@@ -188,7 +188,7 @@ export function PasswordInput({ shown, onToggle, ...rest }) {
           onClick={onToggle}
           aria-label={shown ? "Hide password" : "Show password"}
           aria-pressed={shown}
-          className="-mr-1 inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-fg-3 transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          className="-me-1 inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-fg-3 transition-colors hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
           <Icon name={shown ? "eyeOff" : "eye"} size="sm" />
         </button>

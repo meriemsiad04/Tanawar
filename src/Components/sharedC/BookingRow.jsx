@@ -2,11 +2,12 @@ import Button from "../uiC/Button.jsx";
 import Icon from "../uiC/Icon.jsx";
 import SessionStatusBadge from "./SessionStatusBadge.jsx";
 import { publicationOf } from "../../services/sessionsService.js";
+import { dateLocale } from "../../i18n/translate.js";
 
 /** "Sat 28 Nov, 10:00" */
 const formatWhen = (iso) => {
   const d = new Date(iso);
-  return `${d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" })}, ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+  return `${d.toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric", month: "short" })}, ${d.toLocaleTimeString(dateLocale(), { hour: "2-digit", minute: "2-digit" })}`;
 };
 
 /**

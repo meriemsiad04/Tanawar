@@ -7,7 +7,8 @@
  *
  * The database stores references (type + ids), never text (db/README.md), and creates the rows itself:
  * join requests, approvals, cancellations, ratings, friend requests... (db/migrations/002_functions.sql).
- * It also skips the ones the student turned off in their settings. Here we only read them and write the text.
+ * It also skips the ones the student turned off in their settings. Here we only read them and write the text,
+ * in English, French or Arabic: the frontend sends the student's language as Accept-Language.
  *
  * kind: "request" | "approved" | "declined" | "reminder" | "rating" | "info". The frontend has icons for
  * request, approved, reminder and rating; any other kind falls back to the bell icon.
@@ -28,13 +29,105 @@ export const NOTIFICATIONS_LIMIT = 50;
 
 const REQUEST_STATUS = { pending: "pending", accepted: "approved", rejected: "declined" };
 
-const quote = (title) => `“${title ?? "a session"}”`;
-const someone = (name) => name ?? "Someone";
+/** The languages a student can pick (Settings → Language). The frontend sends its current one as Accept-Language. */
+export const LANGUAGES = ["en", "fr", "ar"];
+export const languageOf = (header) => {
+  const code = String(header ?? "").trim().slice(0, 2).toLowerCase();
+  return LANGUAGES.includes(code) ? code : "en";
+};
 
-/** One database row → what the frontend shows. */
-export function toNotification(row) {
-  const actor = someone(row.actor_name);
-  const session = quote(row.session_title);
+/** Notification texts per language. {actor} {session} {resource} {time} {value} are filled in by toNotification. */
+const TEXTS = {
+  en: {
+    aSession: "a session",
+    someone: "Someone",
+    quote: (t) => `“${t}”`,
+    requestReceived: "{actor} asked to join your session {session}.",
+    requestCancelled: "{actor} asked to join your session {session}, then cancelled the request.",
+    requestAccepted: "{actor} approved your request to join {session}.",
+    requestRejected: "{actor} declined your request to join {session}.",
+    sessionApproved: "Your session {session} was approved.",
+    sessionRejected: "Your session {session} was not approved.",
+    sessionCancelled: "{actor} cancelled the session {session}.",
+    reminderAt: "{session} starts at {time}.",
+    hostReminderAt: "Your session {session} starts at {time}.",
+    hostReminderSoon: "Your session {session} starts soon.",
+    reminderSoon: "{session} starts soon.",
+    friendRequest: "{actor} sent you a friend request.",
+    friendAccepted: "{actor} accepted your friend request.",
+    resourceApproved: "Your resource {resource} was approved.",
+    resourceRejected: "Your resource {resource} was not approved.",
+    ratedValue: "{actor} rated you {value}★.",
+    rated: "{actor} rated you.",
+    verificationApproved: "Your registration was approved. Welcome to Tanawar!",
+    verificationRejected: "Your registration was not approved.",
+    warning: "You received a warning from the moderators. Please review the community rules.",
+    other: "You have a new notification.",
+  },
+  fr: {
+    aSession: "une séance",
+    someone: "Quelqu'un",
+    quote: (t) => `« ${t} »`,
+    requestReceived: "{actor} demande à rejoindre votre séance {session}.",
+    requestCancelled: "{actor} a demandé à rejoindre votre séance {session}, puis a annulé sa demande.",
+    requestAccepted: "{actor} a accepté votre demande pour rejoindre {session}.",
+    requestRejected: "{actor} a refusé votre demande pour rejoindre {session}.",
+    sessionApproved: "Votre séance {session} a été validée.",
+    sessionRejected: "Votre séance {session} n'a pas été validée.",
+    sessionCancelled: "{actor} a annulé la séance {session}.",
+    reminderAt: "{session} commence à {time}.",
+    hostReminderAt: "Votre séance {session} commence à {time}.",
+    hostReminderSoon: "Votre séance {session} commence bientôt.",
+    reminderSoon: "{session} commence bientôt.",
+    friendRequest: "{actor} vous a envoyé une demande d'ami.",
+    friendAccepted: "{actor} a accepté votre demande d'ami.",
+    resourceApproved: "Votre ressource {resource} a été validée.",
+    resourceRejected: "Votre ressource {resource} n'a pas été validée.",
+    ratedValue: "{actor} vous a donné {value}★.",
+    rated: "{actor} vous a noté.",
+    verificationApproved: "Votre inscription a été validée. Bienvenue sur Tanawar !",
+    verificationRejected: "Votre inscription n'a pas été validée.",
+    warning: "Vous avez reçu un avertissement des modérateurs. Merci de relire les règles de la communauté.",
+    other: "Vous avez une nouvelle notification.",
+  },
+  ar: {
+    aSession: "جلسة",
+    someone: "شخص ما",
+    quote: (t) => `«${t}»`,
+    requestReceived: "طلب {actor} الانضمام إلى جلستك {session}.",
+    requestCancelled: "طلب {actor} الانضمام إلى جلستك {session}، ثم ألغى الطلب.",
+    requestAccepted: "قبل {actor} طلب انضمامك إلى {session}.",
+    requestRejected: "رفض {actor} طلب انضمامك إلى {session}.",
+    sessionApproved: "تمت الموافقة على جلستك {session}.",
+    sessionRejected: "لم تتم الموافقة على جلستك {session}.",
+    sessionCancelled: "ألغى {actor} الجلسة {session}.",
+    reminderAt: "تبدأ {session} على الساعة {time}.",
+    hostReminderAt: "تبدأ جلستك {session} على الساعة {time}.",
+    hostReminderSoon: "تبدأ جلستك {session} قريبًا.",
+    reminderSoon: "تبدأ {session} قريبًا.",
+    friendRequest: "أرسل إليك {actor} طلب صداقة.",
+    friendAccepted: "قبل {actor} طلب صداقتك.",
+    resourceApproved: "تمت الموافقة على موردك {resource}.",
+    resourceRejected: "لم تتم الموافقة على موردك {resource}.",
+    ratedValue: "قيّمك {actor} بـ {value}★.",
+    rated: "قيّمك {actor}.",
+    verificationApproved: "تمت الموافقة على تسجيلك. مرحبًا بك في Tanawar!",
+    verificationRejected: "لم تتم الموافقة على تسجيلك.",
+    warning: "تلقيت تحذيرًا من المراقبين. يرجى مراجعة قواعد المجتمع.",
+    other: "لديك إشعار جديد.",
+  },
+};
+
+/** One database row → what the frontend shows, written in `lang` (en, fr or ar). */
+export function toNotification(row, lang = "en") {
+  const T = TEXTS[lang] ?? TEXTS.en;
+  const vars = {
+    actor: row.actor_name ?? T.someone,
+    session: T.quote(row.session_title ?? T.aSession),
+    resource: T.quote(row.resource_title ?? ""),
+    value: row.rating_value,
+  };
+  const say = (key, more) => T[key].replace(/\{(\w+)\}/g, (m, k) => String({ ...vars, ...more }[k] ?? m));
   const sessionHref = row.session_public_id ? `/app/classroom/${row.session_public_id}` : "/app/bookings";
   const base = { id: String(row.id), createdAt: new Date(row.created_at).toISOString(), read: row.read_at !== null };
 
@@ -44,63 +137,55 @@ export function toNotification(row) {
       return {
         ...base,
         kind: "request",
-        text: status
-          ? `${actor} asked to join your session ${session}.`
-          : `${actor} asked to join your session ${session}, then cancelled the request.`,
+        text: say(status ? "requestReceived" : "requestCancelled"),
         href: sessionHref,
         ...(status && { request: { id: String(row.join_request_id), status } }),
       };
     }
     case "join_request_accepted":
-      return { ...base, kind: "approved", text: `${actor} approved your request to join ${session}.`, href: sessionHref };
+      return { ...base, kind: "approved", text: say("requestAccepted"), href: sessionHref };
     case "join_request_rejected":
-      return { ...base, kind: "declined", text: `${actor} declined your request to join ${session}.`, href: "/app/sessions" };
+      return { ...base, kind: "declined", text: say("requestRejected"), href: "/app/sessions" };
     case "session_approved":
-      return { ...base, kind: "approved", text: `Your session ${session} was approved.`, href: sessionHref };
+      return { ...base, kind: "approved", text: say("sessionApproved"), href: sessionHref };
     case "session_rejected":
-      return { ...base, kind: "declined", text: `Your session ${session} was not approved.`, href: "/app/bookings" };
+      return { ...base, kind: "declined", text: say("sessionRejected"), href: "/app/bookings" };
     case "session_cancelled":
-      return { ...base, kind: "declined", text: `${actor} cancelled the session ${session}.`, href: "/app/sessions" };
+      return { ...base, kind: "declined", text: say("sessionCancelled"), href: "/app/sessions" };
     case "session_reminder": {
       const time = row.session_starts_at
         ? new Date(row.session_starts_at).toLocaleTimeString("en-GB", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit" })
         : null;
-      const when = time ? ` at ${time}` : " soon";
-      const text = row.is_host ? `Your session ${session} starts${when}.` : `${session} starts${when}.`;
-      return { ...base, kind: "reminder", text, href: sessionHref };
+      const key = (row.is_host ? "hostReminder" : "reminder") + (time ? "At" : "Soon");
+      return { ...base, kind: "reminder", text: say(key, { time }), href: sessionHref };
     }
     case "connection_request_received":
-      return { ...base, kind: "request", text: `${actor} sent you a friend request.`, href: "/app/connections" };
+      return { ...base, kind: "request", text: say("friendRequest"), href: "/app/connections" };
     case "connection_request_accepted":
       return {
         ...base,
         kind: "approved",
-        text: `${actor} accepted your friend request.`,
+        text: say("friendAccepted"),
         href: row.actor_public_id ? `/app/students/${row.actor_public_id}` : "/app/connections",
       };
     case "resource_approved":
-      return { ...base, kind: "approved", text: `Your resource ${quote(row.resource_title)} was approved.`, href: "/app/resources" };
+      return { ...base, kind: "approved", text: say("resourceApproved"), href: "/app/resources" };
     case "resource_rejected":
-      return { ...base, kind: "declined", text: `Your resource ${quote(row.resource_title)} was not approved.`, href: "/app/resources" };
+      return { ...base, kind: "declined", text: say("resourceRejected"), href: "/app/resources" };
     case "rating_received":
-      return {
-        ...base,
-        kind: "rating",
-        text: row.rating_value ? `${actor} rated you ${row.rating_value}★.` : `${actor} rated you.`,
-        href: "/app/profile",
-      };
+      return { ...base, kind: "rating", text: say(row.rating_value ? "ratedValue" : "rated"), href: "/app/profile" };
     case "verification_approved":
-      return { ...base, kind: "approved", text: "Your registration was approved. Welcome to Tanawar!", href: "/app" };
+      return { ...base, kind: "approved", text: say("verificationApproved"), href: "/app" };
     case "verification_rejected":
-      return { ...base, kind: "declined", text: "Your registration was not approved." };
+      return { ...base, kind: "declined", text: say("verificationRejected") };
     case "account_warning":
-      return { ...base, kind: "info", text: "You received a warning from the moderators. Please review the community rules.", href: "/app/help" };
+      return { ...base, kind: "info", text: say("warning"), href: "/app/help" };
     default:
-      return { ...base, kind: "info", text: "You have a new notification." };
+      return { ...base, kind: "info", text: say("other") };
   }
 }
 
-export async function listNotifications(userId, limit = NOTIFICATIONS_LIMIT) {
+export async function listNotifications(userId, limit = NOTIFICATIONS_LIMIT, lang = "en") {
   const { rows } = await query(
     `select n.id, n.type, n.read_at, n.created_at, n.join_request_id,
             a.full_name  as actor_name,
@@ -123,12 +208,12 @@ export async function listNotifications(userId, limit = NOTIFICATIONS_LIMIT) {
       limit $2`,
     [userId, limit],
   );
-  return rows.map(toNotification);
+  return rows.map((row) => toNotification(row, lang));
 }
 
-/** GET /notifications → newest first, at most NOTIFICATIONS_LIMIT. */
+/** GET /notifications → newest first, at most NOTIFICATIONS_LIMIT, in the language of the Accept-Language header. */
 notificationsRouter.get("/", async (req, res) => {
-  res.json(await listNotifications(req.user.id));
+  res.json(await listNotifications(req.user.id, NOTIFICATIONS_LIMIT, languageOf(req.get("Accept-Language"))));
 });
 
 /** POST /notifications/read-all → 204. Must come before /:id/read. */

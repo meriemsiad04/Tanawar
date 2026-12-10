@@ -89,7 +89,7 @@ export default function DocumentDropzone({ label, file, onChange, onBlur, error,
             if (!disabled) pick(e.dataTransfer.files);
           }}
           className={[
-            "flex w-full cursor-pointer items-center gap-3 rounded-xl border border-dashed px-4 py-4 text-left transition-colors",
+            "flex w-full cursor-pointer items-center gap-3 rounded-xl border border-dashed px-4 py-4 text-start transition-colors",
             "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/15 disabled:cursor-not-allowed disabled:opacity-60",
             dragging ? "border-primary bg-primary-soft" : error ? "border-live bg-danger-soft/40" : "border-line-strong bg-surface-2/50 hover:border-fg-3",
           ].join(" ")}

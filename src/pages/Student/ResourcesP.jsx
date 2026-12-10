@@ -127,7 +127,7 @@ export default function ResourcesP() {
             <button
               type="button"
               onClick={clear}
-              className="ml-auto cursor-pointer rounded-md text-[13px] font-bold text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="ms-auto cursor-pointer rounded-md text-[13px] font-bold text-primary-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             >
               Clear filters
             </button>

@@ -40,6 +40,7 @@ import AnalyticsP from "./pages/admin/AnalyticsP.jsx";
 import ChangelogP from "./pages/admin/ChangelogP.jsx";
 import OperatorsP from "./pages/admin/OperatorsP.jsx";
 import LoginsP from "./pages/admin/LoginsP.jsx";
+import { forceLang } from "./i18n/translate.js";
 import { HOME_BY_ROLE, VERIFY_PATH, clearSession, enforceAccountAccess, getSession, isVerified } from "./services/authService.js";
 
 const SETUP_PATH = "/app/profile/setup";
@@ -87,6 +88,8 @@ export default function App() {
 function Routes() {
   const session = getSession();
   const path = window.location.pathname.replace(/\/+$/, "") || "/";
+  // The admin area is in English only; every other page follows the chosen language.
+  forceLang(path.startsWith("/admin") ? "en" : null);
   const role = session?.user?.role;
 
   // Opened from an e-mail link, signed in or not.

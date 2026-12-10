@@ -188,7 +188,7 @@ export default function Dropdown({
         }}
         className={[
           fieldShell(error),
-          "relative h-11 w-full cursor-pointer text-left text-sm outline-none",
+          "relative h-11 w-full cursor-pointer text-start text-sm outline-none",
           "disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-line-strong",
           open && !error ? "!border-primary ring-4 ring-primary/15" : "",
           className,
