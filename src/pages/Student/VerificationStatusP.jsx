@@ -12,9 +12,10 @@ import {
   validateVerification,
 } from "../../services/verificationService.js";
 import { getSession, refreshSessionUser, resendVerificationEmail } from "../../services/authService.js";
+import { dateLocale } from "../../i18n/translate.js";
 
 const POLL_MS = 30_000;
-const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : null);
+const fmt = (iso) => (iso ? new Date(iso).toLocaleDateString(dateLocale(), { day: "numeric", month: "long", year: "numeric" }) : null);
 
 /**
  * Shown instead of the platform to students whose registration isn't approved (App.jsx gate at /app/verification).

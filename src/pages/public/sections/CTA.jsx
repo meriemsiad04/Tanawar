@@ -9,7 +9,7 @@ export default function CTA() {
       <div className="relative flex flex-col items-center gap-[18px] overflow-hidden rounded-[32px] bg-ink px-6 py-[72px] text-center">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-[61%] top-[260px] hidden h-[320px] w-[700px] lg:block"
+          className="pointer-events-none absolute start-[61%] top-[260px] hidden h-[320px] w-[700px] lg:block"
         >
           <img
             src={ctaGlow}

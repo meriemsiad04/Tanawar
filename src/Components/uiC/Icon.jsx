@@ -237,6 +237,9 @@ const STROKE_WIDTH = 1.8;
  * Colour comes from the text colour: pass e.g. className="text-primary".
  * Decorative by default; pass `label` to expose it to screen readers.
  */
+/** Icons that point along the reading direction: mirrored in right-to-left languages (Arabic). */
+const DIRECTIONAL = new Set(["chevronRight", "chevronLeft", "arrowUpRight", "external", "logout", "send", "arrowRight", "arrowLeft", "arrow"]);
+
 export default function Icon({ name, size = "md", className = "", label }) {
   const Glyph = ICONS[name];
   if (!Glyph) return null;
@@ -247,7 +250,7 @@ export default function Icon({ name, size = "md", className = "", label }) {
       width={px}
       height={px}
       strokeWidth={STROKE_WIDTH}
-      className={`shrink-0 ${className}`}
+      className={`shrink-0 ${DIRECTIONAL.has(name) ? "rtl:-scale-x-100 " : ""}${className}`}
       aria-hidden={label ? undefined : true}
       aria-label={label}
       role={label ? "img" : undefined}

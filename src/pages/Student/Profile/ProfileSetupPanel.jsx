@@ -22,7 +22,7 @@ export default function ProfileSetupPanel({ profile }) {
 
   return (
     <aside className="relative flex w-full max-w-[720px] flex-col gap-6 overflow-hidden rounded-[24px] bg-gradient-to-br from-ink via-ink-2 to-primary p-6 text-white lg:sticky lg:top-6 lg:w-[340px] lg:shrink-0">
-      <img src={logoMark} alt="" className="pointer-events-none absolute -right-6 -top-4 h-44 w-auto opacity-20" />
+      <img src={logoMark} alt="" className="pointer-events-none absolute -end-6 -top-4 h-44 w-auto opacity-20" />
 
       <div className="relative flex flex-col gap-2">
         <p className="flex items-center gap-1.5 text-[13px] font-bold text-highlight">

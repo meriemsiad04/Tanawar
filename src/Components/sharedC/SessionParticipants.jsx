@@ -4,10 +4,11 @@ import Icon from "../uiC/Icon.jsx";
 import ConfirmDialog from "./ConfirmDialog.jsx";
 import { useAsync } from "../../hooks/useAsync.js";
 import { listParticipants, removeParticipant } from "../../services/sessionsService.js";
+import { dateLocale } from "../../i18n/translate.js";
 
 const initialsOf = (n = "") => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
 const joinedLabel = (iso) =>
-  new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  new Date(iso).toLocaleString(dateLocale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 /**
  * Classroom, host only: the students in the session, with Remove (asks first).

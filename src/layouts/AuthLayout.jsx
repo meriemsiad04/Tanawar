@@ -104,7 +104,7 @@ export default function AuthLayout({ open, onClose, title, subtitle, busy = fals
             onClick={requestClose}
             disabled={busy}
             aria-label="Close"
-            className="-mr-1.5 -mt-0.5 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-fg-3 transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
+            className="-me-1.5 -mt-0.5 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-lg text-fg-3 transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Icon name="close" size="sm" />
           </button>

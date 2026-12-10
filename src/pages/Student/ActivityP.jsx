@@ -8,12 +8,13 @@ import ActivityBarChart from "../../Components/sharedC/ActivityBarChart.jsx";
 import RatingStars from "../../Components/sharedC/RatingStars.jsx";
 import { useAsync } from "../../hooks/useAsync.js";
 import { getActivity } from "../../services/activityService.js";
+import { dateLocale } from "../../i18n/translate.js";
 
 const loadActivity = () => getActivity();
 
 const SOURCE_NAMES = { attendance: "attendance", hosted: "hosted sessions", rating: "reviews", resources: "resources" };
 const fmtHours = (h) => (Number.isInteger(h) ? `${h} h` : `${h.toFixed(1)} h`);
-const fmtDay = (iso) => new Date(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+const fmtDay = (iso) => new Date(iso).toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric", month: "short" });
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 function Panel({ title, subtitle, action, children, className = "" }) {
@@ -47,7 +48,7 @@ function StreakCard({ streaks }) {
         : "Be active today to keep your streak alive.";
   return (
     <section aria-label="Consistency streak" className="relative flex flex-col gap-5 overflow-hidden rounded-[22px] bg-ink p-6 text-white">
-      <span aria-hidden="true" className="absolute -right-16 -top-16 size-48 rounded-full bg-highlight/25 blur-3xl" />
+      <span aria-hidden="true" className="absolute -end-16 -top-16 size-48 rounded-full bg-highlight/25 blur-3xl" />
       <div className="relative flex items-center gap-2 text-xs font-extrabold uppercase leading-4 tracking-[0.14em] text-on-dark-2">
         <Icon name="flame" size="sm" className="!size-4 text-highlight" /> Consistency streak
       </div>
@@ -131,7 +132,7 @@ function Timeline({ events }) {
   // Month headers keep a long history readable.
   const groups = [];
   for (const e of list.slice(0, shown)) {
-    const month = new Date(e.at).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+    const month = new Date(e.at).toLocaleDateString(dateLocale(), { month: "long", year: "numeric" });
     if (groups.at(-1)?.month !== month) groups.push({ month, items: [] });
     groups.at(-1).items.push(e);
   }
@@ -148,7 +149,7 @@ function Timeline({ events }) {
           {groups.map((g) => (
             <div key={g.month} className="flex flex-col gap-2">
               <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-fg-3">{g.month}</p>
-              <ol className="relative flex flex-col gap-3 before:absolute before:bottom-2 before:left-[17px] before:top-2 before:w-px before:bg-line">
+              <ol className="relative flex flex-col gap-3 before:absolute before:bottom-2 before:start-[17px] before:top-2 before:w-px before:bg-line">
                 {g.items.map((e) => {
                   const s = EVENT_STYLE[e.type];
                   return (
@@ -334,7 +335,7 @@ export default function ActivityP() {
                 summary="in the last year"
                 describe={(cell) => {
                   const d = data.days.get(cell.key);
-                  const when = cell.date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+                  const when = cell.date.toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric", month: "short", year: "numeric" });
                   if (!d) return `No activity · ${when}`;
                   const parts = [d.attended && plural(d.attended, "attended", "attended"), d.hosted && plural(d.hosted, "hosted", "hosted"), d.shared && plural(d.shared, "shared", "shared")].filter(Boolean);
                   return `${parts.join(" · ")} · ${when}`;

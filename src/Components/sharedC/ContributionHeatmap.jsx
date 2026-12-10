@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { dateLocale } from "../../i18n/translate.js";
 
 const pad = (n) => String(n).padStart(2, "0");
 const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -58,7 +59,7 @@ export default function ContributionHeatmap({
       // Month label above the first full week of each month.
       const first = col[0];
       if (first && first.date.getDate() <= 7)
-        labels.push({ w, label: first.date.toLocaleDateString("en-GB", { month: "short" }) });
+        labels.push({ w, label: first.date.toLocaleDateString(dateLocale(), { month: "short" }) });
       cols.push(col);
     }
     return { columns: cols, months: labels, total: sum };
@@ -97,7 +98,7 @@ export default function ContributionHeatmap({
                         key={cell.key}
                         title={
                           describe?.(cell) ??
-                          `${cell.count} ${cell.count === 1 ? unit : unitPlural}${cell.minutes ? ` · ${formatMinutes(cell.minutes)}` : ""} · ${cell.date.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}`
+                          `${cell.count} ${cell.count === 1 ? unit : unitPlural}${cell.minutes ? ` · ${formatMinutes(cell.minutes)}` : ""} · ${cell.date.toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric", month: "short", year: "numeric" })}`
                         }
                         className={`rounded-[3px] ${LEVEL_CLASS[levelOfCell(cell)]}`}
                         style={{ width: CELL, height: CELL }}

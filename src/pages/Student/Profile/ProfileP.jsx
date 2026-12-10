@@ -10,9 +10,10 @@ import { useAsync } from "../../../hooks/useAsync.js";
 import { getSession } from "../../../services/authService.js";
 import { getAttendance, getHostedSessions, getProfile, getRating } from "../../../services/profileService.js";
 import { getFriends, getModules, studentPath } from "../../../services/studentsService.js";
+import { dateLocale } from "../../../i18n/translate.js";
 
 const initialsOf = (name = "") => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
-const fmtDate = (iso, opts) => (iso ? new Date(iso).toLocaleDateString("en-GB", opts) : "");
+const fmtDate = (iso, opts) => (iso ? new Date(iso).toLocaleDateString(dateLocale(), opts) : "");
 const pad = (n) => String(n).padStart(2, "0");
 const SESSION_TONE = { live: "live", scheduled: "clay", upcoming: "clay", ended: "neutral", completed: "neutral", cancelled: "warn" };
 const UPCOMING = new Set(["live", "scheduled", "upcoming"]);
@@ -135,11 +136,11 @@ function RatingBreakdown({ rating }) {
       <ul className="flex flex-1 flex-col gap-1.5">
         {[5, 4, 3, 2, 1].map((star) => (
           <li key={star} className="flex items-center gap-2 text-xs text-fg-2">
-            <span className="w-6 text-right font-bold">{star}★</span>
+            <span className="w-6 text-end font-bold">{star}★</span>
             <span className="h-2 flex-1 overflow-hidden rounded-full bg-surface">
               <span className="block h-full rounded-full bg-highlight" style={{ width: `${((counts[star] ?? 0) / total) * 100}%` }} />
             </span>
-            <span className="w-5 text-right">{counts[star] ?? 0}</span>
+            <span className="w-5 text-end">{counts[star] ?? 0}</span>
           </li>
         ))}
       </ul>
@@ -199,9 +200,9 @@ export default function ProfileP() {
       {/* ── Identity banner ── */}
       <section className="overflow-hidden rounded-[22px] border border-line bg-surface">
         <div aria-hidden="true" className="relative h-28 overflow-hidden bg-ink sm:h-36">
-          <span className="absolute -left-10 -top-16 size-56 rounded-full bg-accent/40 blur-3xl" />
-          <span className="absolute -bottom-20 right-10 size-64 rounded-full bg-highlight/25 blur-3xl" />
-          <span className="absolute right-1/3 top-4 size-28 rounded-full bg-primary/40 blur-2xl" />
+          <span className="absolute -start-10 -top-16 size-56 rounded-full bg-accent/40 blur-3xl" />
+          <span className="absolute -bottom-20 end-10 size-64 rounded-full bg-highlight/25 blur-3xl" />
+          <span className="absolute end-1/3 top-4 size-28 rounded-full bg-primary/40 blur-2xl" />
         </div>
 
         <div className="px-5 pb-5 sm:px-7 sm:pb-6">

@@ -2,6 +2,7 @@ import { DEMO_MODE } from "../config/demo.js";
 import { ApiError, apiRequest, isApiConfigured } from "./apiClient.js";
 import { getSession } from "./authService.js";
 import { DEMO_STUDY_ROOMS } from "./demoStudyRooms.js";
+import { tr } from "../i18n/translate.js";
 
 /**
  * Study With Me: public study rooms where students study side by side, each with their own timer.
@@ -151,10 +152,10 @@ export const fmtClock = (sec) => {
 /** 3725 → "1h 02m", 300 → "5m", 20 → "<1m" (totals). */
 export const fmtDuration = (sec) => {
   const s = Math.max(0, Math.floor(sec));
-  if (s < 60) return s === 0 ? "0m" : "<1m";
+  if (s < 60) return s === 0 ? tr("{m}m", { m: 0 }) : tr("<1m");
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
-  return h ? `${h}h ${pad(m)}m` : `${m}m`;
+  return h ? tr("{h}h {m}m", { h, m: pad(m) }) : tr("{m}m", { m });
 };
 
 /** Milestones are rules; progress comes from the student's real study time (MyStudyStats). */

@@ -74,7 +74,7 @@ export default function NotificationBell() {
         {unread > 0 && (
           <span
             aria-hidden="true"
-            className="absolute left-[25px] top-0.5 min-w-[22px] rounded-full border-2 border-surface bg-live px-[5px] py-px text-center text-xs font-bold leading-4 text-white"
+            className="absolute start-[25px] top-0.5 min-w-[22px] rounded-full border-2 border-surface bg-live px-[5px] py-px text-center text-xs font-bold leading-4 text-white"
           >
             {badge}
           </span>
@@ -87,7 +87,7 @@ export default function NotificationBell() {
         role="region"
         aria-label="Latest notifications"
         hidden={!open}
-        className="absolute right-0 top-full z-40 w-[380px] max-w-[calc(100vw-2rem)] pt-2"
+        className="absolute end-0 top-full z-40 w-[380px] max-w-[calc(100vw-2rem)] pt-2"
       >
         <div className="animate-dialog-in overflow-hidden rounded-[20px] border border-line bg-surface shadow-pop">
           <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
@@ -125,7 +125,7 @@ export default function NotificationBell() {
                   <button
                     type="button"
                     onClick={() => openNotification(n)}
-                    className={`flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 ${
+                    className={`flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40 ${
                       n.read ? "hover:bg-surface-2" : "bg-accent-soft/60 hover:bg-accent-soft"
                     }`}
                   >
@@ -140,7 +140,7 @@ export default function NotificationBell() {
                   </button>
                   {/* Join requests can be answered straight from the preview. */}
                   {n.request && (
-                    <div className={`pb-3 pl-16 pr-4 ${n.read ? "" : "bg-accent-soft/60"}`}>
+                    <div className={`pb-3 ps-16 pe-4 ${n.read ? "" : "bg-accent-soft/60"}`}>
                       <JoinRequestActions compact request={n.request} onRespond={(decision) => respond(n.id, decision)} />
                     </div>
                   )}
@@ -155,7 +155,7 @@ export default function NotificationBell() {
             href={NOTIFICATIONS_PATH}
             className="flex items-center justify-center gap-1 border-t border-line px-4 py-3 text-[13px] font-bold text-primary-text hover:bg-surface-2 focus-visible:bg-surface-2 focus-visible:outline-none"
           >
-            View all notifications <span aria-hidden="true">›</span>
+            View all notifications <span aria-hidden="true" className="inline-block rtl:-scale-x-100">›</span>
           </a>
         </div>
       </div>

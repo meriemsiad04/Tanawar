@@ -26,10 +26,14 @@ test("notifications API", { skip: !url && "set TEST_DATABASE_URL to run" }, asyn
     await pool.end();
   });
 
-  const call = async (route, { method = "GET", body, token } = {}) => {
+  const call = async (route, { method = "GET", body, token, lang } = {}) => {
     const res = await fetch(base + route, {
       method,
-      headers: { ...(body && { "Content-Type": "application/json" }), ...(token && { Authorization: `Bearer ${token}` }) },
+      headers: {
+        ...(body && { "Content-Type": "application/json" }),
+        ...(token && { Authorization: `Bearer ${token}` }),
+        ...(lang && { "Accept-Language": lang }),
+      },
       body: body && JSON.stringify(body),
     });
     const data = res.status === 204 ? null : await res.json().catch(() => null);
@@ -66,8 +70,8 @@ test("notifications API", { skip: !url && "set TEST_DATABASE_URL to run" }, asyn
         },
       })
     ).data;
-  const list = async (token) => {
-    const res = await call("/notifications", { token });
+  const list = async (token, lang) => {
+    const res = await call("/notifications", { token, lang });
     assert.equal(res.status, 200);
     return res.data;
   };
@@ -144,6 +148,16 @@ test("notifications API", { skip: !url && "set TEST_DATABASE_URL to run" }, asyn
     assert.equal(n.kind, "rating");
     assert.match(n.text, /rated you 4★/);
     assert.equal(n.href, "/app/profile");
+  });
+
+  await t.test("written in the student's language (Accept-Language)", async () => {
+    const [fr] = await list(sara, "fr");
+    assert.match(fr.text, /vous a donné 4★/);
+    const [ar] = await list(sara, "ar-DZ");
+    assert.match(ar.text, /قيّمك .+ بـ 4★/);
+    const [approved] = (await list(sara, "fr")).filter((n) => n.kind === "approved");
+    assert.match(approved.text, /a accepté votre demande pour rejoindre « Notifications test session »/);
+    assert.match((await list(sara, "de"))[0].text, /rated you 4★/); // unknown language: English
   });
 
   await t.test("newest first", async () => {

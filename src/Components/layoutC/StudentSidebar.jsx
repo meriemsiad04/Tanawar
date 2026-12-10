@@ -42,7 +42,7 @@ const GROUPS = [
 export default function StudentSidebar({ active = "dashboard", user, onLogout, counts = {} }) {
   return (
     <aside className="sticky top-0 flex h-screen w-[76px] shrink-0 flex-col gap-4 bg-ink px-3 py-5 short:gap-3 short:py-4 lg:w-60 lg:px-4">
-      <a href="/app" aria-label="TANAWAR home" className="flex shrink-0 justify-center pt-1 lg:justify-start lg:pl-2">
+      <a href="/app" aria-label="TANAWAR home" className="flex shrink-0 justify-center pt-1 lg:justify-start lg:ps-2">
         {/* Icon rail: crop the lockup to its mark (first 51 of 293 units). */}
         <span className="block w-[23px] overflow-hidden lg:w-auto">
           <Logo variant="onDark" imgClassName="h-7 max-w-none" />
@@ -53,7 +53,7 @@ export default function StudentSidebar({ active = "dashboard", user, onLogout, c
         {GROUPS.map((group) => (
           <div key={group.label} className="flex flex-col gap-1">
             <div aria-hidden="true" className="mx-2 mb-1 mt-3 border-t border-white/10 lg:hidden" />
-            <p className="hidden pb-1.5 pl-2.5 pt-3.5 text-xs font-extrabold uppercase leading-4 tracking-[0.14em] text-[#a9a3f0] short:pb-1 short:pt-2 lg:block">
+            <p className="hidden pb-1.5 ps-2.5 pt-3.5 text-xs font-extrabold uppercase leading-4 tracking-[0.14em] text-[#a9a3f0] short:pb-1 short:pt-2 lg:block">
               {group.label}
             </p>
             {group.items.map(({ key, label, icon, href, alert }) => {
@@ -75,7 +75,7 @@ export default function StudentSidebar({ active = "dashboard", user, onLogout, c
                   <span className="sr-only lg:not-sr-only lg:min-w-0 lg:flex-1 lg:truncate">{label}</span>
                   {count ? (
                     <span
-                      className={`absolute right-1 top-1 rounded-full px-[5px] text-[10px] font-bold leading-4 lg:static lg:px-[7px] lg:py-0.5 lg:text-xs ${
+                      className={`absolute end-1 top-1 rounded-full px-[5px] text-[10px] font-bold leading-4 lg:static lg:px-[7px] lg:py-0.5 lg:text-xs ${
                         alert ? "bg-live text-white" : "bg-highlight text-[#2a2000]"
                       }`}
                     >

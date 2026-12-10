@@ -1,6 +1,7 @@
 import { getSession } from "./authService.js";
 import { getAttendance, getHostedSessions, getRating } from "./profileService.js";
 import { listResources } from "./resourcesService.js";
+import { dateLocale } from "../i18n/translate.js";
 
 /**
  * Activity & Consistency: built only from the student's real records, combined from existing endpoints
@@ -170,13 +171,13 @@ export function series(days, now, unit, n) {
       const monday = addDays(today, -((today.getDay() + 6) % 7) - i * 7);
       start = monday;
       end = addDays(monday, 7);
-      label = monday.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-      long = `Week of ${monday.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`;
+      label = monday.toLocaleDateString(dateLocale(), { day: "numeric", month: "short" });
+      long = `Week of ${monday.toLocaleDateString(dateLocale(), { day: "numeric", month: "long", year: "numeric" })}`;
     } else {
       start = new Date(today.getFullYear(), today.getMonth() - i, 1);
       end = new Date(today.getFullYear(), today.getMonth() - i + 1, 1);
-      label = start.toLocaleDateString("en-GB", { month: "short" });
-      long = start.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+      label = start.toLocaleDateString(dateLocale(), { month: "short" });
+      long = start.toLocaleDateString(dateLocale(), { month: "long", year: "numeric" });
     }
     buckets.push({ start, end, label, long, sessions: 0, minutes: 0, activeDays: 0 });
   }

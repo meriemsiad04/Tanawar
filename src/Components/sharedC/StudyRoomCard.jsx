@@ -41,14 +41,14 @@ export default function StudyRoomCard({ room, snapshot, now, mine = false, busy 
     >
       {/* The room, seen through the door */}
       <div className="relative h-[132px] overflow-hidden bg-accent-soft">
-        <span aria-hidden="true" className="absolute -left-10 -top-12 size-40 rounded-full bg-highlight/25 blur-3xl" />
+        <span aria-hidden="true" className="absolute -start-10 -top-12 size-40 rounded-full bg-highlight/25 blur-3xl" />
         <div className="absolute inset-x-0 bottom-0 flex items-end justify-center">
           {shown.length ? (
             shown.map((p, i) => (
               <StudyIllustration
                 key={p.id}
                 seed={p.id}
-                className={`w-[112px] shrink-0 ${i > 0 ? "-ml-7" : ""} ${shown.length === 1 ? "w-[132px]" : ""}`}
+                className={`w-[112px] shrink-0 ${i > 0 ? "-ms-7" : ""} ${shown.length === 1 ? "w-[132px]" : ""}`}
               />
             ))
           ) : (

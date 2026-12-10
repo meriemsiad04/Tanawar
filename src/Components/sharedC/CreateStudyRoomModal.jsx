@@ -75,7 +75,7 @@ export default function CreateStudyRoomModal({ level, major, favoriteModules = [
         className="animate-dialog-in relative my-auto w-full max-w-[480px] overflow-hidden rounded-[24px] border border-line bg-surface shadow-pop outline-none"
       >
         <div className="relative flex items-end justify-between gap-4 overflow-hidden bg-ink px-6 pb-0 pt-6">
-          <span aria-hidden="true" className="absolute -right-10 -top-16 size-48 rounded-full bg-highlight/25 blur-3xl" />
+          <span aria-hidden="true" className="absolute -end-10 -top-16 size-48 rounded-full bg-highlight/25 blur-3xl" />
           <div className="relative flex flex-col gap-1 pb-6">
             <p className="text-xs font-extrabold uppercase leading-4 tracking-[0.14em] text-on-dark-2">Study With Me</p>
             <h2 id={titleId} className="font-serif text-2xl font-bold leading-8 text-white">Open a study room</h2>
@@ -87,7 +87,7 @@ export default function CreateStudyRoomModal({ level, major, favoriteModules = [
             onClick={close}
             disabled={busy}
             aria-label="Close"
-            className="absolute right-3 top-3 inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-on-dark-2 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 disabled:opacity-50"
+            className="absolute end-3 top-3 inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-on-dark-2 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 disabled:opacity-50"
           >
             <Icon name="close" size="sm" />
           </button>

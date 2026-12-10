@@ -10,7 +10,7 @@ export default function RatingStars({ value = 0, size = "sm" }) {
         return (
           <span key={i} className="relative inline-flex" aria-hidden="true">
             <Icon name="star" size={size} className="text-line-strong" />
-            <span className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: `${fill}%` }}>
+            <span className="absolute inset-y-0 start-0 overflow-hidden" style={{ width: `${fill}%` }}>
               <Icon name="star" size={size} className="fill-highlight text-highlight" />
             </span>
           </span>

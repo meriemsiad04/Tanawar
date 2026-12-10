@@ -23,6 +23,7 @@ import {
   studyMilestones,
   studyRoomPath,
 } from "../../../services/studyRoomsService.js";
+import { dateLocale } from "../../../i18n/translate.js";
 
 /** "My modules" is offered when the catalog has modules for the student's level (and major). */
 const filtersFor = (level, myModules) => [
@@ -46,7 +47,7 @@ function WeekBars({ days }) {
     <div className="flex h-[92px] items-end gap-2" role="img" aria-label={`Study time over the last 7 days: ${days.map((d) => fmtDuration(d.seconds)).join(", ")}`}>
       {days.map((d, i) => {
         const today = i === days.length - 1;
-        const label = new Date(`${d.date}T00:00:00`).toLocaleDateString("en-GB", { weekday: "narrow" });
+        const label = new Date(`${d.date}T00:00:00`).toLocaleDateString(dateLocale(), { weekday: "narrow" });
         return (
           <div key={d.date} className="flex flex-1 flex-col items-center gap-1.5">
             <div className="flex h-[68px] w-full items-end overflow-hidden rounded-lg bg-white/[.07]">
@@ -138,7 +139,7 @@ function MyStudy({ stats, now, learning }) {
   return (
     <>
       <section aria-label="Your study time" className="relative grid gap-6 overflow-hidden rounded-[22px] bg-ink p-6 text-white md:grid-cols-[minmax(0,1fr)_minmax(0,300px)]">
-        <span aria-hidden="true" className="absolute -right-20 -top-20 size-56 rounded-full bg-highlight/20 blur-3xl" />
+        <span aria-hidden="true" className="absolute -end-20 -top-20 size-56 rounded-full bg-highlight/20 blur-3xl" />
         <div className="relative flex flex-col gap-4">
           <p className="flex items-center gap-2 text-xs font-extrabold uppercase leading-4 tracking-[0.14em] text-on-dark-2">
             <Icon name="timer" size="sm" className="!size-4 text-highlight" /> Studied today
@@ -273,7 +274,7 @@ export default function StudyRoomsP({ user }) {
       {myRoom && (
         <a
           href={studyRoomPath(myRoom.id)}
-          className="group flex items-center gap-4 rounded-[18px] border border-accent-line bg-accent-soft p-3 pr-5 transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30"
+          className="group flex items-center gap-4 rounded-[18px] border border-accent-line bg-accent-soft p-3 pe-5 transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30"
         >
           <StudyIllustration seed={myRoom.id + "me"} pose={2} className="w-[86px] shrink-0" />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">

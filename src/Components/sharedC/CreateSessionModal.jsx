@@ -13,6 +13,7 @@ import {
   ALLOWED_FILE_TYPES,
   SESSION_LIMITS as LIMITS,
 } from "../../data/sessionOptions.js";
+import { dateLocale } from "../../i18n/translate.js";
 
 const INITIAL = {
   type: "instant",
@@ -122,7 +123,7 @@ function Choice({ selected, onClick, icon, title, hint, className = "" }) {
         <span>{title}</span>
         {hint && <span className="text-xs font-normal text-fg-3">{hint}</span>}
       </span>
-      {selected && hint && <Icon name="check" size="sm" className="ml-auto text-primary" />}
+      {selected && hint && <Icon name="check" size="sm" className="ms-auto text-primary" />}
     </button>
   );
 }
@@ -238,7 +239,7 @@ export default function CreateSessionModal({ user, session, admin = false, onClo
     if (values.type !== "scheduled" || !values.date) return "";
     const d = new Date(`${values.date}T${values.time || "00:00"}`);
     if (Number.isNaN(d.getTime())) return "";
-    const day = d.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+    const day = d.toLocaleDateString(dateLocale(), { weekday: "short", day: "numeric", month: "short" });
     return values.time ? `${day}, ${values.time}` : day;
   }, [values.type, values.date, values.time]);
 
@@ -305,7 +306,7 @@ export default function CreateSessionModal({ user, session, admin = false, onClo
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="absolute right-4 top-4 z-10 inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-fg-3 transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          className="absolute end-4 top-4 z-10 inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-fg-3 transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
           <Icon name="close" size="sm" />
         </button>
@@ -459,7 +460,7 @@ export default function CreateSessionModal({ user, session, admin = false, onClo
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-lg text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
                   <Icon name="upload" size="lg" className="text-primary" />
                   <span className="flex flex-col">
@@ -562,7 +563,7 @@ export default function CreateSessionModal({ user, session, admin = false, onClo
         {/* Live preview column: its own scroll area, so it stays in view while the form scrolls */}
         <aside
           aria-label="Live preview"
-          className="flex flex-col gap-4 border-t border-line bg-bg p-6 lg:min-h-0 lg:w-[40%] lg:overflow-y-auto lg:border-l lg:border-t-0"
+          className="flex flex-col gap-4 border-t border-line bg-bg p-6 lg:min-h-0 lg:w-[40%] lg:overflow-y-auto lg:border-s lg:border-t-0"
         >
           <span className="inline-flex w-fit items-center gap-2 rounded-full bg-primary-soft px-3.5 py-1.5 text-[13px] font-bold text-primary-text">
             <Icon name="eye" size="sm" className="!size-4" /> Live preview

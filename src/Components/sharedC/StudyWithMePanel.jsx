@@ -21,7 +21,7 @@ export default function StudyWithMePanel() {
 
   return (
     <section aria-labelledby="swm-title" className="relative flex flex-col gap-4 overflow-hidden rounded-[20px] border border-line bg-surface p-[22px]">
-      <span aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-highlight/15 blur-3xl" />
+      <span aria-hidden="true" className="pointer-events-none absolute -end-16 -top-16 size-48 rounded-full bg-highlight/15 blur-3xl" />
       <div className="relative flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-0.5">
           <h2 id="swm-title" className="flex items-center gap-2 text-lg font-extrabold leading-6 text-fg">
@@ -35,7 +35,7 @@ export default function StudyWithMePanel() {
         </div>
         <div className="flex items-end" aria-hidden="true">
           {(faces.length ? faces : [{ id: "empty" }]).map((p, i) => (
-            <StudyIllustration key={p.id} seed={p.id} pose={faces.length ? undefined : "empty"} className={`w-[64px] ${i ? "-ml-4" : ""}`} />
+            <StudyIllustration key={p.id} seed={p.id} pose={faces.length ? undefined : "empty"} className={`w-[64px] ${i ? "-ms-4" : ""}`} />
           ))}
         </div>
       </div>
@@ -75,7 +75,7 @@ export default function StudyWithMePanel() {
       )}
 
       <Button variant="outline" size="s" onClick={() => window.location.assign(STUDY_PATH)} className="relative w-full sm:w-fit dark:bg-surface dark:text-fg">
-        {rooms.length ? "See all study rooms" : "Open a study room"} <span aria-hidden="true">→</span>
+        {rooms.length ? "See all study rooms" : "Open a study room"} <span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span>
       </Button>
     </section>
   );

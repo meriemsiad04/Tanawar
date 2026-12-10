@@ -23,6 +23,7 @@ import {
   liveStats,
   studyMilestones,
 } from "../../../services/studyRoomsService.js";
+import { dateLocale } from "../../../i18n/translate.js";
 
 const myId = () => {
   const u = getSession()?.user;
@@ -34,7 +35,7 @@ const sinceText = (iso) => {
   if (mins < 1) return "just now";
   if (mins < 60) return `${mins} min ago`;
   const h = Math.round(mins / 60);
-  return h < 24 ? `${h} h ago` : new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  return h < 24 ? `${h} h ago` : new Date(iso).toLocaleDateString(dateLocale(), { day: "numeric", month: "short" });
 };
 
 /* ───────────── Desks ───────────── */
@@ -47,12 +48,12 @@ function Desk({ p, seconds, leader, me }) {
       }`}
     >
       {leader && (
-        <span className="absolute left-3 top-3 z-10 inline-flex items-center gap-1 rounded-full bg-highlight px-2 py-0.5 text-[11px] font-extrabold leading-4 text-[#2a2000]">
+        <span className="absolute start-3 top-3 z-10 inline-flex items-center gap-1 rounded-full bg-highlight px-2 py-0.5 text-[11px] font-extrabold leading-4 text-[#2a2000]">
           <Icon name="crown" size="sm" className="!size-3.5" /> Longest
         </span>
       )}
       {me && (
-        <span className="absolute right-3 top-3 z-10 rounded-full bg-primary px-2 py-0.5 text-[11px] font-extrabold leading-4 text-white">You</span>
+        <span className="absolute end-3 top-3 z-10 rounded-full bg-primary px-2 py-0.5 text-[11px] font-extrabold leading-4 text-white">You</span>
       )}
       <StudyIllustration seed={p.id} label={`${p.fullName} studying`} className="w-full max-w-[170px]" />
       <p className="w-full truncate text-center text-sm font-bold leading-5 text-fg">{me ? "You" : p.fullName}</p>
@@ -80,7 +81,7 @@ function EmptySeat({ onJoin, busy }) {
 function MyDesk({ room, inRoom, mySeconds, sitting, today, nextMilestone, busy, onJoin, onLeave }) {
   return (
     <section aria-label="Your timer" className="relative flex flex-col gap-4 overflow-hidden rounded-[22px] bg-ink p-6 text-white">
-      <span aria-hidden="true" className={`absolute -right-16 -top-16 size-52 rounded-full blur-3xl transition-colors duration-700 ${inRoom ? "bg-highlight/30" : "bg-white/5"}`} />
+      <span aria-hidden="true" className={`absolute -end-16 -top-16 size-52 rounded-full blur-3xl transition-colors duration-700 ${inRoom ? "bg-highlight/30" : "bg-white/5"}`} />
       <p className="relative flex items-center gap-2 text-xs font-extrabold uppercase leading-4 tracking-[0.14em] text-on-dark-2">
         {inRoom ? <span className="live-pulse size-2 rounded-full bg-[#2fa37a]" aria-hidden="true" /> : <Icon name="timer" size="sm" className="!size-4" />}
         {inRoom ? "You’re studying" : "Your time in this room"}
@@ -168,7 +169,7 @@ function Ranking({ rows, meId }) {
                   </div>
                   <span className="shrink-0 text-[13px] font-extrabold tabular-nums text-fg">{fmtClock(r.seconds)}</span>
                 </div>
-                <div className="ml-[34px] h-1 overflow-hidden rounded-full bg-surface-2">
+                <div className="ms-[34px] h-1 overflow-hidden rounded-full bg-surface-2">
                   <div
                     className={`h-full rounded-full transition-[width] duration-1000 ease-linear ${rank === 1 ? "bg-highlight" : me ? "bg-primary" : "bg-accent/60"}`}
                     style={{ width: `${Math.max(2, (r.seconds / leader) * 100)}%` }}
@@ -268,7 +269,7 @@ export default function StudyRoomP({ roomId }) {
       )}
 
       <a href={STUDY_PATH} className="-mb-2 inline-flex w-fit items-center gap-1.5 text-[13px] font-bold text-fg-2 hover:text-fg">
-        <span aria-hidden="true">←</span> All study rooms
+        <span aria-hidden="true" className="inline-block rtl:-scale-x-100">←</span> All study rooms
       </a>
 
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -312,7 +313,7 @@ export default function StudyRoomP({ roomId }) {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start xl:grid-cols-[minmax(0,1fr)_340px]">
         <section aria-label="Study hall" className="relative flex flex-col gap-4 overflow-hidden rounded-[22px] border border-line bg-surface p-5 sm:p-6">
-          <span aria-hidden="true" className="pointer-events-none absolute -left-24 -top-24 size-72 rounded-full bg-highlight/10 blur-3xl" />
+          <span aria-hidden="true" className="pointer-events-none absolute -start-24 -top-24 size-72 rounded-full bg-highlight/10 blur-3xl" />
           <div className="relative flex items-center justify-between gap-3">
             <h2 className="text-lg font-extrabold leading-6 text-fg">The study hall</h2>
             <p className="text-[13px] text-fg-3">

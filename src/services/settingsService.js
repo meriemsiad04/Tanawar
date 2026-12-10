@@ -259,6 +259,14 @@ export const settingsStore = {
     settingsStore.save({ ...state.data, appearance: { ...state.data.appearance, theme } }).catch(() => {});
   },
 
+  /** Navbar language switch: the account follows the new language right away (StudentLayout syncs from it). Best effort. */
+  saveLanguage(language) {
+    if (!state.data || getSession()?.user?.role !== "student") return;
+    const next = { ...state.data, language };
+    set({ ...state, data: next });
+    settingsStore.save(next).catch(() => {});
+  },
+
   /** Forget the signed-in student's settings (sign-out / account deletion). */
   reset: () => set({ status: "idle", data: null, error: null }),
 };

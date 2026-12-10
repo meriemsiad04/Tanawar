@@ -10,8 +10,9 @@ import { getSession } from "../../../services/authService.js";
 import { getProfile, saveProfile } from "../../../services/profileService.js";
 import { documentTypeLabel, getMyVerification } from "../../../services/verificationService.js";
 import { Detail, FormNote, PasswordInput, Remote, Section, UnsavedTag } from "./settingsUi.jsx";
+import { dateLocale } from "../../../i18n/translate.js";
 
-const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "—");
+const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString(dateLocale(), { day: "numeric", month: "long", year: "numeric" }) : "—");
 
 /* ───────────── Email ───────────── */
 
@@ -220,7 +221,7 @@ export default function AccountTab({ notify, onDirty, beforeReload }) {
       >
         <Remote state={profile} what="profile">
           {profile.data && (
-            <div className={`rounded-xl transition-shadow ${profileDirty ? "shadow-[inset_3px_0_0_var(--color-highlight)] pl-3" : ""}`}>
+            <div className={`rounded-xl transition-shadow ${profileDirty ? "shadow-[inset_3px_0_0_var(--color-highlight)] ps-3" : ""}`}>
               <ProfileForm
                 key={formKey}
                 initial={profile.data}
