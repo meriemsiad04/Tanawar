@@ -21,13 +21,9 @@ import EditorProfileP from "./pages/Student/Profile/EditorProfileP.jsx";
 import StudentProfileP from "./pages/Student/Profile/StudentProfileP.jsx";
 import VerificationStatusP from "./pages/Student/VerificationStatusP.jsx";
 import VerifyEmail from "./pages/auth/VerifyEmail.jsx";
-<<<<<<< HEAD
 import ResetPsw from "./pages/auth/ResetPsw.jsx";
-import AcceptInviteP from "./pages/auth/AcceptInviteP.jsx";
-=======
 import AcceptInvite from "./pages/auth/AcceptInvite.jsx";
 import { canOpen } from "./services/adminSystemService.js";
->>>>>>> d4dd051 (language switcher fixes)
 import NotFoundP from "./pages/errors/NotFoundP.jsx";
 import PlatformGate from "./Components/sharedC/PlatformGate.jsx";
 import AdminLayout from "./layouts/AdminLayout.jsx";
@@ -96,12 +92,8 @@ function Routes() {
 
   // Opened from an e-mail link, signed in or not.
   if (path === "/verify-email") return <VerifyEmail />;
-<<<<<<< HEAD
   if (path === "/reset-password") return <ResetPsw />;
-  if (path === "/accept-invite") return <AcceptInviteP />;
-=======
   if (path === "/accept-invite") return <AcceptInvite />;
->>>>>>> d4dd051 (language switcher fixes)
 
   // Admin area. The role check here is UX only: the server must reject non-admins on every /admin/* endpoint.
   if (path.startsWith("/admin") && session?.user) {

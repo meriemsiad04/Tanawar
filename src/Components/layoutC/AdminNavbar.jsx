@@ -8,41 +8,42 @@ import GlobalSearchBar from "./GlobalSearchBar.jsx";
 import AdminNotificationBell from "./AdminNotificationBell.jsx";
 import Disclosure from "../uiC/Disclosure.jsx";
 import { canOpen } from "../../services/adminSystemService.js";
+import { useI18n } from "../../hooks/useI18n.js";
 
 /**
  * Admin navigation. A group with `items` is a dropdown; one with `href` is a plain link.
  * Item keys match the nav key App.jsx gives each /admin route (see ADMIN_ROUTES there).
  */
 const ALL_NAV = [
-  { key: "dashboard", label: "Overview", icon: "dashboard", href: "/admin" },
+  { key: "dashboard", label: "admin.nav.overview", icon: "dashboard", href: "/admin" },
   {
-    label: "Community",
+    label: "admin.groups.community",
     icon: "users",
     items: [
-      { key: "directory", label: "Students", icon: "users", href: "/admin/users" },
-      { key: "sessions", label: "Sessions", icon: "calendar", href: "/admin/sessions" },
-      { key: "study", label: "Study With Me", icon: "lamp", href: "/admin/study" },
-      { key: "academic", label: "Academic Management", icon: "cap", href: "/admin/modules" },
-      { key: "resources", label: "Resources", icon: "books", href: "/admin/resources" },
-      { key: "reports", label: "Reports & Moderation", icon: "flag", href: "/admin/reports" },
+      { key: "directory", label: "admin.nav.students", icon: "users", href: "/admin/users" },
+      { key: "sessions", label: "admin.nav.sessions", icon: "calendar", href: "/admin/sessions" },
+      { key: "study", label: "admin.nav.studyWithMe", icon: "lamp", href: "/admin/study" },
+      { key: "academic", label: "admin.nav.academic", icon: "cap", href: "/admin/modules" },
+      { key: "resources", label: "admin.nav.resources", icon: "books", href: "/admin/resources" },
+      { key: "reports", label: "admin.nav.reports", icon: "flag", href: "/admin/reports" },
     ],
   },
   {
-    label: "Platform",
+    label: "admin.groups.platform",
     icon: "layers",
     items: [
-      { key: "announcements", label: "Announcements & Feedback", icon: "megaphone", href: "/admin/announcements" },
-      { key: "analytics", label: "Analytics", icon: "chartLine", href: "/admin/analytics" },
+      { key: "announcements", label: "admin.nav.announcements", icon: "megaphone", href: "/admin/announcements" },
+      { key: "analytics", label: "admin.nav.analytics", icon: "chartLine", href: "/admin/analytics" },
     ],
   },
   {
-    label: "System",
+    label: "admin.groups.system",
     icon: "wrench",
     items: [
-      { key: "changelog", label: "Change log", icon: "history", href: "/admin/changelog" },
-      { key: "operators", label: "Operators", icon: "userCog", href: "/admin/operators" },
-      { key: "logins", label: "Sign-ins", icon: "key", href: "/admin/logins" },
-      { key: "settings", label: "Settings", icon: "gear", href: "/admin/settings" },
+      { key: "changelog", label: "admin.nav.changelog", icon: "history", href: "/admin/changelog" },
+      { key: "operators", label: "admin.nav.operators", icon: "userCog", href: "/admin/operators" },
+      { key: "logins", label: "admin.nav.logins", icon: "key", href: "/admin/logins" },
+      { key: "settings", label: "admin.nav.settings", icon: "gear", href: "/admin/settings" },
     ],
   },
 ];
@@ -53,15 +54,18 @@ const initialsOf = (name = "") =>
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 const ICON_BUTTON = `flex size-[38px] shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-fg-2 hover:bg-surface-2 hover:text-fg ${FOCUS}`;
 
-const Count = ({ value }) =>
-  value ? (
-    <span aria-label={`${value} pending`} className="rounded-full bg-success px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums text-white">
+const Count = ({ value }) => {
+  const { t } = useI18n();
+  return value ? (
+    <span aria-label={t("admin.bar.pending", { n: value })} className="rounded-full bg-success px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums text-white">
       {value > 99 ? "99+" : value}
     </span>
   ) : null;
+};
 
 /** A link inside a dropdown or the small-screen menu. */
 function MenuLink({ item, active, count }) {
+  const { t } = useI18n();
   return (
     <a
       href={item.href}
@@ -69,7 +73,7 @@ function MenuLink({ item, active, count }) {
       className={`flex min-h-10 items-center gap-3 rounded px-3 py-2 text-sm font-semibold ${FOCUS} ${active ? "bg-primary-soft text-primary-text" : "text-fg hover:bg-surface-2"}`}
     >
       <Icon name={item.icon} size="sm" />
-      <span className="min-w-0 flex-1">{item.label}</span>
+      <span className="min-w-0 flex-1">{t(item.label)}</span>
       <Count value={count} />
     </a>
   );
@@ -87,6 +91,7 @@ const tabClass = (current) =>
  * `notifications` is the useAdminNotifications() result shown by the bell.
  */
 export default function AdminNavbar({ active = "dashboard", user, onLogout, counts = {}, notifications }) {
+  const { t } = useI18n();
   // UX only: the server refuses what an operator isn't allowed to do. Pages they can't open aren't offered.
   const ADMIN_NAV = ALL_NAV.map((e) => (e.items ? { ...e, items: e.items.filter((i) => canOpen(user, i.key)) } : e)).filter((e) =>
     e.items ? e.items.length : canOpen(user, e.key)
@@ -106,16 +111,16 @@ export default function AdminNavbar({ active = "dashboard", user, onLogout, coun
       <div className="mx-auto flex h-[72px] w-full max-w-[1280px] items-center gap-3 px-4 short:h-16 sm:px-6 xl:px-8">
         <Disclosure
           className="lg:hidden"
-          label="Admin menu"
+          label={t("admin.bar.menu")}
           triggerClassName={ICON_BUTTON}
           trigger={(open) => <Icon name={open ? "close" : "menu"} />}
           panelClassName="left-0 mt-2 max-h-[calc(100vh-96px)] w-72 overflow-y-auto"
         >
-          <nav aria-label="Admin navigation" className="flex flex-col gap-0.5">
+          <nav aria-label={t("admin.bar.navigation")} className="flex flex-col gap-0.5">
             {ADMIN_NAV.map((entry) =>
               entry.items ? (
                 <div key={entry.label} className="flex flex-col gap-0.5">
-                  <p className="px-3 pb-1 pt-3 text-[11px] font-bold uppercase tracking-[0.14em] text-fg-3">{entry.label}</p>
+                  <p className="px-3 pb-1 pt-3 text-[11px] font-bold uppercase tracking-[0.14em] text-fg-3">{t(entry.label)}</p>
                   {entry.items.map((item) => (
                     <MenuLink key={item.key} item={item} active={item.key === active} count={counts[item.key]} />
                   ))}
@@ -127,14 +132,14 @@ export default function AdminNavbar({ active = "dashboard", user, onLogout, coun
           </nav>
         </Disclosure>
 
-        <a href="/admin" aria-label="TANAWAR admin home" className={`flex shrink-0 items-center gap-2 rounded ${FOCUS}`}>
+        <a href="/admin" aria-label={t("admin.bar.homeAria")} className={`flex shrink-0 items-center gap-2 rounded ${FOCUS}`}>
           <img src={logoMark} alt="" className="h-8 w-auto" />
           <span className="hidden whitespace-nowrap text-lg font-extrabold tracking-wide text-primary-text sm:inline">
             TANAWAR<span className="text-success">·admin</span>
           </span>
         </a>
 
-        <nav aria-label="Admin navigation" className="hidden h-full flex-1 items-stretch justify-center gap-6 lg:flex xl:gap-9">
+        <nav aria-label={t("admin.bar.navigation")} className="hidden h-full flex-1 items-stretch justify-center gap-6 lg:flex xl:gap-9">
           {ADMIN_NAV.map((entry) =>
             entry.items ? (
               <Disclosure
@@ -143,7 +148,7 @@ export default function AdminNavbar({ active = "dashboard", user, onLogout, coun
                 trigger={(open) => (
                   <>
                     <Icon name={entry.icon} size="sm" />
-                    {entry.label}
+                    {t(entry.label)}
                     <Count value={total(entry.items)} />
                     <Icon name="chevronDown" size="sm" className={`!size-3.5 text-fg-3 transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} />
                   </>
@@ -157,7 +162,7 @@ export default function AdminNavbar({ active = "dashboard", user, onLogout, coun
             ) : (
               <a key={entry.key} href={entry.href} aria-current={entry.key === active ? "page" : undefined} className={tabClass(entry.key === active)}>
                 <Icon name={entry.icon} size="sm" />
-                {entry.label}
+                {t(entry.label)}
               </a>
             )
           )}
@@ -167,7 +172,7 @@ export default function AdminNavbar({ active = "dashboard", user, onLogout, coun
           <button
             ref={searchButtonRef}
             type="button"
-            aria-label="Search"
+            aria-label={t("admin.bar.search")}
             aria-expanded={searching}
             onClick={() => setSearching((s) => !s)}
             className={ICON_BUTTON}
@@ -178,20 +183,20 @@ export default function AdminNavbar({ active = "dashboard", user, onLogout, coun
           <LangSwitch />
           <ThemeToggle />
           <Disclosure
-            label={`Account menu for ${user?.fullName ?? "Admin"}`}
+            label={t("admin.bar.accountMenu", { name: user?.fullName ?? t("admin.bar.fallbackName") })}
             triggerClassName={`cursor-pointer rounded-full ${FOCUS}`}
             trigger={() => <Avatar initials={initialsOf(user?.fullName)} size={38} />}
             panelClassName="right-0 mt-2 w-56"
           >
             <div className="border-b border-line px-3 pb-2 pt-1">
-              <p className="truncate text-sm font-bold text-fg">{user?.fullName ?? "Admin"}</p>
-              <p className="text-[13px] text-fg-2">Administrator</p>
+              <p className="truncate text-sm font-bold text-fg">{user?.fullName ?? t("admin.bar.fallbackName")}</p>
+              <p className="text-[13px] text-fg-2">{t("admin.bar.administrator")}</p>
             </div>
             <div className="flex flex-col gap-0.5 pt-1.5">
-              <MenuLink item={{ label: "Settings", icon: "gear", href: "/admin/settings" }} />
+              <MenuLink item={{ label: "admin.bar.settings", icon: "gear", href: "/admin/settings" }} />
               <button type="button" onClick={onLogout} className={`flex min-h-10 cursor-pointer items-center gap-3 rounded px-3 text-left text-sm font-semibold ${FOCUS}`}>
                 <Icon name="logout" size="sm" />
-                Log out
+                {t("admin.bar.logout")}
               </button>
             </div>
           </Disclosure>

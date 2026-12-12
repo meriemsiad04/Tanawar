@@ -1,34 +1,36 @@
 import logoV from "../../assets/logo/logoV.svg";
 import logoOnDark from "../../assets/logo/Logo2.svg";
+import { useI18n } from "../../hooks/useI18n.js";
 
 const COLUMNS = [
   {
-    title: "Platform",
+    title: "public.footer.platform",
     links: [
-      { label: "How it works", href: "#how" },
-      { label: "Features", href: "#features" },
-      { label: "Languages", href: "#languages" },
+      { label: "public.nav.howItWorks", href: "#how" },
+      { label: "public.nav.features", href: "#features" },
+      { label: "public.nav.languages", href: "#languages" },
     ],
   },
   {
-    title: "Account",
+    title: "public.footer.account",
     links: [
-      { label: "Create account", href: "#" },
-      { label: "Sign in", action: "signIn" },
-      { label: "Forgot password", href: "#" },
+      { label: "public.footer.createAccount", href: "#" },
+      { label: "public.footer.signIn", action: "signIn" },
+      { label: "public.footer.forgotPassword", href: "#" },
     ],
   },
   {
-    title: "Support",
+    title: "public.footer.support",
     links: [
-      { label: "Help center", href: "#" },
-      { label: "Report a problem", href: "#" },
-      { label: "Contact", href: "#" },
+      { label: "public.footer.helpCenter", href: "#" },
+      { label: "public.footer.reportProblem", href: "#" },
+      { label: "public.footer.contact", href: "#" },
     ],
   },
 ];
 
 export default function Footer({ onSignIn }) {
+  const { t } = useI18n();
   const actions = { signIn: onSignIn };
 
   return (
@@ -40,15 +42,14 @@ export default function Footer({ onSignIn }) {
           <img src={logoV} alt="TANAWAR" className="h-9 w-auto dark:hidden" />
           <img src={logoOnDark} alt="TANAWAR" className="hidden h-9 w-auto dark:block" />
           <p className="max-w-[300px] text-[13px] leading-[19px] text-fg-2">
-            Peer-to-peer learning platform for the students of the University of
-            Boumerdès.
+            {t("public.footer.tagline")}
           </p>
         </div>
 
         <div className="grid grid-cols-3 gap-x-6 gap-y-8 sm:gap-x-12 xl:gap-x-16">
           {COLUMNS.map(({ title, links }) => (
             <div key={title} className="flex flex-col items-start gap-2.5">
-              <p className="text-sm font-bold leading-5 text-fg">{title}</p>
+              <p className="text-sm font-bold leading-5 text-fg">{t(title)}</p>
               {links.map(({ label, href, action }) =>
                 action ? (
                   <button
@@ -58,7 +59,7 @@ export default function Footer({ onSignIn }) {
                     aria-haspopup="dialog"
                     className="cursor-pointer text-[13px] leading-[19px] text-fg-2 transition-colors hover:text-primary-text"
                   >
-                    {label}
+                    {t(label)}
                   </button>
                 ) : (
                   <a
@@ -66,7 +67,7 @@ export default function Footer({ onSignIn }) {
                     href={href}
                     className="text-[13px] leading-[19px] text-fg-2 transition-colors hover:text-primary-text"
                   >
-                    {label}
+                    {t(label)}
                   </a>
                 )
               )}
@@ -77,8 +78,8 @@ export default function Footer({ onSignIn }) {
       </div>
 
       <div className="mx-auto flex w-full max-w-[1440px] flex-col justify-between gap-2 px-6 pb-8 text-fg-3 sm:flex-row lg:px-16">
-        <p className="text-[13px] leading-[19px]">© 2026 TANAWAR · UMBB</p>
-        <p className="text-xs font-bold leading-4">developed by: TANAWAR Team</p>
+        <p className="text-[13px] leading-[19px]">{t("public.footer.copyright")}</p>
+        <p className="text-xs font-bold leading-4">{t("public.footer.developedBy")}</p>
       </div>
     </footer>
   );

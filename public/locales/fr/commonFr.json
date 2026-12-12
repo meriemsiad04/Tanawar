@@ -1,17 +1,48 @@
 {
+  "lang": {
+    "label": "Langue : {code}. Cliquez pour changer"
+  },
+  "public": {
+    "nav": {
+      "home": "Accueil TANAWAR",
+      "howItWorks": "Comment ça marche",
+      "features": "Fonctionnalités",
+      "languages": "Langues",
+      "signUp": "S’inscrire",
+      "logIn": "se connecter"
+    },
+    "footer": {
+      "tagline": "Plateforme d’apprentissage entre pairs pour les étudiants de l’Université de Boumerdès.",
+      "platform": "Plateforme",
+      "account": "Compte",
+      "support": "Assistance",
+      "createAccount": "Créer un compte",
+      "signIn": "Se connecter",
+      "forgotPassword": "Mot de passe oublié",
+      "helpCenter": "Centre d’aide",
+      "reportProblem": "Signaler un problème",
+      "contact": "Contact",
+      "copyright": "© 2026 TANAWAR · UMBB",
+      "developedBy": "développé par : l’équipe TANAWAR"
+    },
+    "notice": {
+      "signedOut": "Vous avez été déconnecté.",
+      "dismiss": "Fermer"
+    }
+  },
   "landing": {
     "hero": {
-      "badge": "Conçu pour l'Université de Boumerdès (UMBB)",
-      "line1": "Apprendre ensemble.",
-      "line2": "Partager ce que l'on sait.",
-      "lead": "TANAWAR met en relation des étudiants vérifiés de l'UMBB pour des séances d'étude entre pairs. Publiez une séance en deux minutes, rejoignez-en une en deux clics, et gardez chaque PDF, vidéo et lien au même endroit.",
+      "badge": "Conçu pour l’Université de Boumerdès (UMBB)",
+      "line1": "Apprenez ensemble.",
+      "line2": "Partagez ce que vous savez.",
+      "lead": "TANAWAR relie des étudiants UMBB vérifiés pour des séances d’étude menées entre pairs. Publiez une séance en deux minutes, rejoignez-en une en deux clics, et gardez chaque PDF, vidéo et lien au même endroit.",
       "cta": "Commencer à apprendre",
-      "proof": "{count} étudiants de l'UMBB apprennent déjà ensemble"
+      "proof": "{count} étudiants de l’UMBB apprennent déjà ensemble"
     },
     "campus": {
-      "eyebrow": "Aujourd'hui sur le campus",
-      "title": "Trois séances aujourd'hui.",
-      "caption": "Séances d'exemple. Survolez une carte pour voir son contenu, ou touchez-la sur un téléphone.",
+      "eyebrow": "Aujourd’hui sur le campus",
+      "title": "Trois séances aujourd’hui.",
+      "caption": "Exemples de séances. Pointez une carte pour voir ce qu’elle contient, ou touchez-la sur téléphone.",
       "cardLabel": "{title}, {time}. Appuyez sur Entrée pour voir le contenu.",
       "live": "En direct",
       "onsite": "Sur place",
@@ -26,7 +57,120 @@
       "pdf": "PDF",
       "video": "Vidéo",
       "link": "Lien",
-      "join": "S'inscrire pour rejoindre"
+      "join": "Inscrivez-vous pour rejoindre"
+    },
+    "how": {
+      "eyebrow": "Comment ça marche",
+      "title": "De « je n’ai rien compris » à « ça y est, j’ai compris » en une séance",
+      "s1Title": "Vérifiez votre identité UMBB",
+      "s1Text": "Inscrivez-vous avec votre matricule. TANAWAR le vérifie dans la liste des étudiants inscrits à l’UMBB, importée par les administrateurs.",
+      "s2Title": "Trouvez une séance pour votre module",
+      "s2Text": "Filtrez par module et niveau, en ligne ou sur place, et voyez exactement combien de places restent.",
+      "s3Title": "Ou enseignez ce que vous savez",
+      "s3Text": "Publiez une séance immédiate, ou une séance programmée qu’un administrateur approuve avant qu’elle ne soit publique.",
+      "s4Title": "Évaluez, apprenez, recommencez",
+      "s4Text": "Après chaque séance, notez son animateur de 1 à 5 étoiles. Les animateurs construisent leur réputation grâce à ces notes."
+    },
+    "features": {
+      "eyebrow": "Fonctionnalités",
+      "title": "Tout ce dont un groupe d’étude a besoin, rien de superflu",
+      "recsTitle": "Recommandations intelligentes",
+      "recsText": "Des séances classées selon vos modules, votre filière et votre niveau, vos relations, la note de l’animateur et le moment. Chacune indique pourquoi elle vous est proposée.",
+      "tomorrow": "Demain · 16:00",
+      "privateTitle": "Séances publiques ou privées",
+      "privateText": "Les séances publiques sont ouvertes à tous. Pour une séance privée, saisissez le mot de passe communiqué par l’animateur, puis celui-ci approuve votre demande.",
+      "resourcesTitle": "Ressources de chaque séance",
+      "resourcesText": "Les animateurs ajoutent des PDF, des liens, des images et des vidéos à leurs séances. Chacun peut les parcourir par module, et les ressources des séances privées restent entre leurs participants.",
+      "instantTitle": "Immédiate ou programmée",
+      "instantText": "Lancez une séance tout de suite, ou planifiez-en une pour la semaine prochaine une fois qu’un administrateur l’a approuvée.",
+      "hostsTitle": "Animateurs vérifiés et notes",
+      "hostsText": "Chaque animateur est un étudiant UMBB vérifié, avec sa note et les séances qu’il a animées affichées sur son profil.",
+      "sessionsHosted": "{n} séances animées",
+      "verified": "Vérifié",
+      "classroomTitle": "Salle de classe intégrée",
+      "classroomText": "Les séances en ligne s’ouvrent dans la salle de classe TANAWAR. Les séances sur place indiquent le bâtiment et la salle."
+    },
+    "stats": {
+      "students": "Étudiants UMBB vérifiés",
+      "modules": "Modules couverts",
+      "sessions": "Séances organisées",
+      "rating": "Note moyenne des séances"
+    },
+    "languages": {
+      "eyebrow": "Langues",
+      "title": "Étudiez dans votre langue",
+      "text": "Votre enseignant est aussi un étudiant. Il parle votre langue et peut vous aider à apprendre de la manière qui vous convient le mieux. Vous pouvez aussi partager vos connaissances avec d’autres étudiants dans votre langue.",
+      "pill": "Nous couvrons chaque langue"
+    },
+    "cta": {
+      "title": "Votre prochain examen est plus proche qu’il n’y paraît. Rejoignez une séance dès aujourd’hui.",
+      "text": "Gratuit pour tous les étudiants de l’UMBB. Vérifiez votre matricule en moins d’une minute.",
+      "button": "Rejoindre la communauté →"
+    }
+  },
+  "student": {
+    "groups": {
+      "learn": "Apprendre",
+      "connect": "Échanger",
+      "support": "Assistance"
+    },
+    "nav": {
+      "dashboard": "Tableau de bord",
+      "sessions": "Séances",
+      "forYou": "Pour vous",
+      "myBookings": "Mes réservations",
+      "studyWithMe": "Study With Me",
+      "activity": "Activité",
+      "resources": "Ressources",
+      "connections": "Relations",
+      "classrooms": "Salles de classe",
+      "notifications": "Notifications",
+      "profile": "Profil",
+      "help": "Aide",
+      "settings": "Paramètres"
+    },
+    "bar": {
+      "navigation": "Navigation étudiante",
+      "verified": "Vérifié",
+      "openProfile": "Ouvrir votre profil",
+      "logout": "Se déconnecter",
+      "logIn": "Se connecter",
+      "guest": "Invité",
+      "unread": "non lues"
+    }
+  },
+  "admin": {
+    "groups": {
+      "community": "Communauté",
+      "platform": "Plateforme",
+      "system": "Système"
+    },
+    "nav": {
+      "overview": "Vue d’ensemble",
+      "students": "Étudiants",
+      "sessions": "Séances",
+      "studyWithMe": "Study With Me",
+      "academic": "Gestion académique",
+      "resources": "Ressources",
+      "reports": "Signalements et modération",
+      "announcements": "Annonces et avis",
+      "analytics": "Statistiques",
+      "changelog": "Journal des modifications",
+      "operators": "Opérateurs",
+      "logins": "Connexions",
+      "settings": "Paramètres"
+    },
+    "bar": {
+      "menu": "Menu admin",
+      "navigation": "Navigation admin",
+      "homeAria": "Accueil admin TANAWAR",
+      "search": "Rechercher",
+      "accountMenu": "Menu du compte de {name}",
+      "administrator": "Administrateur",
+      "fallbackName": "Admin",
+      "logout": "Se déconnecter",
+      "settings": "Paramètres",
+      "pending": "{n} en attente"
     }
   }
 }

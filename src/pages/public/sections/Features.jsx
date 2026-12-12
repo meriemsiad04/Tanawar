@@ -1,50 +1,53 @@
 import SectionTitle from "../../../Components/uiC/SectionTitle.jsx";
 import Reveal from "../../../Components/motion/Reveal.jsx";
 import FeatureCard from "../../../Components/sharedC/FeatureCard.jsx";
-
-const FEATURES = [
-  {
-    icon: "spark",
-    variant: "accent",
-    title: "Smart recommendations",
-    text: "Sessions ranked by your modules, your field and level, your connections, the host’s rating and the timing. Each one shows why.",
-    tags: ["L3 Informatique", "Bases de données", "Tomorrow · 16:00"],
-  },
-  {
-    icon: "lock",
-    title: "Public or private sessions",
-    text: "Public sessions are open to everyone. For a private one, enter the password the host shared, then the host approves your request.",
-  },
-  {
-    icon: "paperclip",
-    title: "Resources from every session",
-    text: "Hosts add PDFs, links, pictures and video links to their sessions. Everyone can explore them by module, and the resources of private sessions stay with their participants.",
-  },
-  {
-    icon: "calendar",
-    title: "Instant or scheduled",
-    text: "Start a session right now, or plan one for next week once an admin approves it.",
-  },
-  {
-    icon: "check",
-    variant: "primary",
-    title: "Verified hosts & ratings",
-    text: "Every host is a verified UMBB student, with their rating and the sessions they hosted shown on their profile.",
-    tags: ["★ 4.9", "34 sessions hosted", "Verified"],
-  },
-  {
-    icon: "video",
-    title: "Built-in classroom",
-    text: "Online sessions open in the TANAWAR classroom. On-site sessions show the building and room.",
-  },
-];
+import { useI18n } from "../../../hooks/useI18n.js";
 
 export default function Features() {
+  const { t } = useI18n();
+  // Built inside the component so titles, text and tags follow the selected language.
+  const FEATURES = [
+    {
+      icon: "spark",
+      variant: "accent",
+      title: t("landing.features.recsTitle"),
+      text: t("landing.features.recsText"),
+      tags: ["L3 Informatique", "Bases de données", t("landing.features.tomorrow")],
+    },
+    {
+      icon: "lock",
+      title: t("landing.features.privateTitle"),
+      text: t("landing.features.privateText"),
+    },
+    {
+      icon: "paperclip",
+      title: t("landing.features.resourcesTitle"),
+      text: t("landing.features.resourcesText"),
+    },
+    {
+      icon: "calendar",
+      title: t("landing.features.instantTitle"),
+      text: t("landing.features.instantText"),
+    },
+    {
+      icon: "check",
+      variant: "primary",
+      title: t("landing.features.hostsTitle"),
+      text: t("landing.features.hostsText"),
+      tags: ["★ 4.9", t("landing.features.sessionsHosted", { n: 34 }), t("landing.features.verified")],
+    },
+    {
+      icon: "video",
+      title: t("landing.features.classroomTitle"),
+      text: t("landing.features.classroomText"),
+    },
+  ];
+
   return (
     <section id="features" className="mx-auto w-full max-w-[1440px] flex scroll-mt-4 flex-col gap-5 px-6 pt-24 lg:px-16">
       <Reveal className="pb-7">
-        <SectionTitle eyebrow="Features">
-          Everything a study group needs, nothing it doesn’t
+        <SectionTitle eyebrow={t("landing.features.eyebrow")}>
+          {t("landing.features.title")}
         </SectionTitle>
       </Reveal>
 
