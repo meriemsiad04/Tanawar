@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import AdminNavbar from "../Components/layoutC/AdminNavbar.jsx";
 import { useAdminNotifications } from "../hooks/useAdminNotifications.js";
 import { getAdminCounts } from "../services/adminDashboardService.js";
+import { refreshSessionUser } from "../services/authService.js";
 
 /**
  * Admin shell: sticky top navbar + centred content column.
@@ -19,6 +20,11 @@ export default function AdminLayout({ active, user, onLogout, children }) {
     window.addEventListener("tanawar:admin-counts", onChange);
     return () => window.removeEventListener("tanawar:admin-counts", onChange);
   }, []);
+  // Permissions can change while someone is signed in: re-read them (and reload once if they differ).
+  useEffect(() => {
+    const before = JSON.stringify(user.permissions ?? null);
+    refreshSessionUser().then((u) => u && JSON.stringify(u.permissions ?? null) !== before && window.location.reload(), () => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     let active = true;
     getAdminCounts().then((d) => active && setData(d), () => {});

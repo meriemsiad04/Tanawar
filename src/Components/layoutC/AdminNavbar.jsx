@@ -7,12 +7,13 @@ import LangSwitch from "./LangSwitch.jsx";
 import GlobalSearchBar from "./GlobalSearchBar.jsx";
 import AdminNotificationBell from "./AdminNotificationBell.jsx";
 import Disclosure from "../uiC/Disclosure.jsx";
+import { canOpen } from "../../services/adminSystemService.js";
 
 /**
  * Admin navigation. A group with `items` is a dropdown; one with `href` is a plain link.
  * Item keys match the nav key App.jsx gives each /admin route (see ADMIN_ROUTES there).
  */
-const ADMIN_NAV = [
+const ALL_NAV = [
   { key: "dashboard", label: "Overview", icon: "dashboard", href: "/admin" },
   {
     label: "Community",
@@ -86,6 +87,10 @@ const tabClass = (current) =>
  * `notifications` is the useAdminNotifications() result shown by the bell.
  */
 export default function AdminNavbar({ active = "dashboard", user, onLogout, counts = {}, notifications }) {
+  // UX only: the server refuses what an operator isn't allowed to do. Pages they can't open aren't offered.
+  const ADMIN_NAV = ALL_NAV.map((e) => (e.items ? { ...e, items: e.items.filter((i) => canOpen(user, i.key)) } : e)).filter((e) =>
+    e.items ? e.items.length : canOpen(user, e.key)
+  );
   const [searching, setSearching] = useState(false);
   const searchRef = useRef(null);
   const searchButtonRef = useRef(null);

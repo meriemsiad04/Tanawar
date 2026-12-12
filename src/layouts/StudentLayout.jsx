@@ -15,12 +15,14 @@ import { useSettings } from "../hooks/useSettings.js";
 export default function StudentLayout({ active, user, onLogout, children }) {
   const counts = useNavCounts();
   const { data: settings } = useSettings();
-  const { lang, setLang } = useI18n();
+  const { setLang } = useI18n();
   const accountLang = settings?.language;
 
+  // Only when the account's saved language changes (loaded, or saved in Settings). Depending on the current
+  // language too would undo every switch made in the app bar, since the account still holds the old value.
   useEffect(() => {
-    if (accountLang && accountLang !== lang) setLang(accountLang);
-  }, [accountLang, lang, setLang]);
+    if (accountLang) setLang(accountLang);
+  }, [accountLang, setLang]);
 
   return (
     <div className="flex min-h-screen bg-bg">

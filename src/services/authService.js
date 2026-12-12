@@ -68,7 +68,7 @@ export const DEMO_ADMIN = DEMO_MODE
   ? {
       matricule: "100000000001",
       password: "admin1234",
-      user: { matricule: "100000000001", fullName: "UMBB Admin", role: "admin" },
+      user: { matricule: "100000000001", fullName: "UMBB Admin", role: "admin", operatorRole: "super_admin", permissions: ["*"] },
     }
   : null;
 
@@ -303,6 +303,9 @@ export async function refreshSessionUser() {
   updateSessionUser(user);
   return getSession()?.user ?? user;
 }
+
+/** An operator who just set their password from the invitation link is signed in with the answer. */
+export const startSessionFromInvitation = (data) => acceptSession(data, true);
 
 /** Confirms the address from the link in the "confirm your email" message. */
 export async function verifyEmail(token) {

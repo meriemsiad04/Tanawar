@@ -8,7 +8,6 @@ import { useAsync } from "../../hooks/useAsync.js";
 import { isApiConfigured } from "../../services/apiClient.js";
 import {
   SETTINGS_SECTIONS,
-  can,
   changedKeys,
   getSettings,
   listOperators,
@@ -22,7 +21,7 @@ import { adminErrorText, fmtDateTime } from "./students/format.js";
 async function loadPage() {
   const [settings, operators] = await Promise.all([getSettings(), listOperators().catch(() => null)]);
   const me = operators?.items.find((o) => o.id === operators.me);
-  return { settings, editable: !me || can(me.role, "settings") };
+  return { settings, editable: !me || me.role === "super_admin" };
 }
 
 /**

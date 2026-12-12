@@ -15,17 +15,18 @@ import { DOCUMENT_TYPES } from "./verificationService.js";
  *         → { items: [ChangeEntry], total, page, pageSize, facets: { actors: [{ id, name }] } }   newest first
  *         ChangeEntry = { id, at, actor: { id, name }, action, category: "students"|"sessions"|"operators"|"settings",
  *                         target: { type, id, label } | null, reason, changes: [{ field, label, from, to }] | null }
- *   GET   /admin/operators → { items: [Operator], me: operatorId }
- *         Operator = { id, fullName, email, role: "super_admin"|"admin"|"moderator", status: "active"|"invited"|"suspended",
- *                      createdAt, invitedBy, lastActiveAt }
- *   POST  /admin/operators              { fullName, email, role } → Operator (status "invited")   409 EMAIL_TAKEN
- *   PATCH /admin/operators/:id          { role }                  → Operator
- *   POST  /admin/operators/:id/suspend  { reason }  → 204
- *   POST  /admin/operators/:id/reactivate          → 204
- *   POST  /admin/operators/:id/resend-invite       → 204   invited only
- *   DELETE /admin/operators/:id                    → 204   revokes an invitation or removes access
- *         all writes: super admin only (403 FORBIDDEN otherwise); 409 SELF_ACTION on your own account;
- *         409 LAST_SUPER_ADMIN when it would leave no active super admin.
+ *   GET   /admin/operators?q=&role=&status= → { items: [Operator], me, canManage, counts: { active, invited, suspended } }
+ *         Operator = { id, fullName, email, matricule, role: "super_admin"|"admin"|"moderator", status: "active"|"invited"|"suspended",
+ *                      permissions: [key] | null (hidden from non-super admins), statusReason, createdAt, invitedBy, invitedAt,
+ *                      inviteExpiresAt, lastActiveAt }
+ *   GET   /admin/operators/permissions → { groups: [{ key, label, permissions: [{ key, label, description, requires }] }],
+ *                                          roles: [{ key, label, description, assignable, all, permissions }] }
+ *   POST  /admin/operators   { fullName, email, role, permissions? } → Operator (+ emailSent)   409 EMAIL_TAKEN
+ *   PATCH /admin/operators/:id { role?, permissions?, fullName? } → Operator
+ *   POST  /admin/operators/:id/suspend { reason } · /reactivate · /resend-invite → { emailSent } · DELETE /admin/operators/:id
+ *         all writes: super admin only (403 FORBIDDEN); 409 SELF_ACTION; 409 SUPER_ADMIN_PROTECTED; 409 INVALID_TRANSITION.
+ *   POST  /operator-invitations/lookup { token } · /accept { token, password } (public; the link is the credential)
+ *   Full contract: docs/operators.md
  *   GET   /admin/settings → { values: Settings, updatedAt, updatedBy }
  *   PATCH /admin/settings { ...changedKeys } → same shape. Super admin only; 422 INVALID_SETTING { field } out of range.
  *   Every write above adds a ChangeEntry in the same transaction (settings: one entry listing every changed field).
@@ -67,13 +68,27 @@ export const CHANGE_ACTIONS = {
   removed: { category: "sessions", label: "removed the session", icon: "trash", tone: "red" },
   note_added: { category: "sessions", label: "added an internal note on", icon: "note", tone: "blue" },
   operator_invited: { category: "operators", label: "invited", icon: "userPlus", tone: "blue" },
+  operator_activated: { category: "operators", label: "activated the account of", icon: "check", tone: "green" },
+  operator_permissions_changed: { category: "operators", label: "changed the permissions of", icon: "shield", tone: "blue" },
+  operator_renamed: { category: "operators", label: "renamed", icon: "user", tone: "blue" },
   operator_role_changed: { category: "operators", label: "changed the role of", icon: "shield", tone: "blue" },
   operator_suspended: { category: "operators", label: "suspended the operator", icon: "clock", tone: "warn" },
   operator_reactivated: { category: "operators", label: "reactivated the operator", icon: "flip", tone: "green" },
   operator_removed: { category: "operators", label: "removed the operator", icon: "userX", tone: "red" },
   invitation_revoked: { category: "operators", label: "revoked the invitation of", icon: "userX", tone: "warn" },
   invitation_resent: { category: "operators", label: "resent the invitation to", icon: "mail", tone: "blue" },
+<<<<<<< HEAD
   operator_activated: { category: "operators", label: "accepted the invitation and activated", icon: "userCheck", tone: "green" },
+=======
+  announcement_created: { category: "announcements", label: "created the draft announcement", icon: "plus", tone: "blue" },
+  announcement_updated: { category: "announcements", label: "edited the announcement", icon: "pencil", tone: "blue" },
+  announcement_published: { category: "announcements", label: "published the announcement", icon: "megaphone", tone: "green" },
+  announcement_unpublished: { category: "announcements", label: "unpublished the announcement", icon: "eyeOff", tone: "warn" },
+  announcement_deleted: { category: "announcements", label: "deleted the announcement", icon: "trash", tone: "red" },
+  feedback_responded: { category: "feedback", label: "replied to the feedback", icon: "message", tone: "blue" },
+  feedback_status_changed: { category: "feedback", label: "changed the status of the feedback", icon: "flip", tone: "blue" },
+  analytics_exported: { category: "analytics", label: "exported analytics data:", icon: "download", tone: "blue" },
+>>>>>>> d4dd051 (language switcher fixes)
   settings_updated: { category: "settings", label: "updated the platform settings", icon: "gear", tone: "blue" },
   login_revoked: { category: "students", label: "signed out the devices of", icon: "logout", tone: "warn" },
   announcement_created: { category: "announcements", label: "drafted the announcement", icon: "megaphone", tone: "blue" },
@@ -105,18 +120,27 @@ export const OPERATOR_STATUS = {
   suspended: { label: "Suspended", icon: "clock", className: "bg-warn-soft text-warn" },
 };
 
-/** What each role may do. The server enforces it on every endpoint; the UI only uses it to show or hide actions. */
-export const PERMISSIONS = [
-  { key: "registrations", label: "Review registrations", roles: ["super_admin", "admin"] },
-  { key: "accounts", label: "Suspend, ban and reinstate students", roles: ["super_admin", "admin"] },
-  { key: "sessions", label: "Approve and moderate sessions", roles: ["super_admin", "admin", "moderator"] },
-  { key: "content", label: "Moderate resources and reports", roles: ["super_admin", "admin", "moderator"] },
-  { key: "changelog", label: "Read the change log", roles: ["super_admin", "admin", "moderator"] },
-  { key: "operators", label: "Invite and manage operators", roles: ["super_admin"] },
-  { key: "settings", label: "Change platform settings", roles: ["super_admin"] },
-];
+/** Does this signed-in user hold the permission? The server enforces it; this only shows or hides things. */
+export const hasPermission = (user, key) => {
+  const granted = user?.permissions;
+  return Boolean(user?.role === "admin" && Array.isArray(granted) && (granted.includes("*") || granted.includes(key)));
+};
 
-export const can = (role, permission) => Boolean(PERMISSIONS.find((p) => p.key === permission)?.roles.includes(role));
+/** Admin nav key → the permissions that open it (any of). Pages not listed here are open to every operator. */
+export const NAV_PERMISSIONS = {
+  dashboard: ["dashboard.view"],
+  directory: ["students.view", "registrations.review"],
+  sessions: ["sessions.view"],
+  study: ["study.view"],
+  academic: ["academics.manage"],
+  announcements: ["announcements.view", "feedback.view"],
+  analytics: ["analytics.view"],
+  changelog: ["changelog.view"],
+};
+export const canOpen = (user, navKey) => !NAV_PERMISSIONS[navKey] || NAV_PERMISSIONS[navKey].some((k) => hasPermission(user, k));
+
+/** Icons for the permission groups (the catalog itself comes from the server). */
+export const GROUP_ICONS = { dashboard: "dashboard", students: "users", sessions: "calendar", study: "lamp", academics: "cap", communication: "megaphone", system: "gear" };
 
 /* ───────────── settings ───────────── */
 
@@ -247,9 +271,14 @@ const normalizeOperator = (o) => ({
   role: OPERATOR_ROLES[o.role] ? o.role : "moderator", // unknown role → the least privileged reading
   status: OPERATOR_STATUS[o.status] ? o.status : "suspended",
   statusReason: o.statusReason ?? null,
+  matricule: o.matricule ?? null,
+  permissions: Array.isArray(o.permissions) ? o.permissions : null,
   createdAt: o.createdAt ?? null,
   invitedBy: o.invitedBy ?? null,
+  invitedAt: o.invitedAt ?? null,
+  inviteExpiresAt: o.inviteExpiresAt ?? null,
   lastActiveAt: o.lastActiveAt ?? null,
+  emailSent: o.emailSent,
 });
 
 /* ───────────── endpoints ───────────── */
@@ -269,33 +298,58 @@ export async function listChanges(filters = {}) {
   };
 }
 
-export async function listOperators() {
-  const raw = demoActive() ? DEMO_SYSTEM.operators() : await call("/admin/operators");
-  return { items: Array.isArray(raw?.items) ? raw.items.map(normalizeOperator) : [], me: raw?.me != null ? String(raw.me) : null };
+/** filters: { q, role, status } — empty values are left out. Counts always cover every operator. */
+export async function listOperators(filters = {}) {
+  const raw = demoActive()
+    ? DEMO_SYSTEM.operators(filters)
+    : await call(`/admin/operators?${new URLSearchParams(Object.entries(filters).filter(([, v]) => v))}`);
+  const items = Array.isArray(raw?.items) ? raw.items.map(normalizeOperator) : [];
+  const n = (v) => numOrNull(v) ?? 0;
+  return {
+    items,
+    me: raw?.me != null ? String(raw.me) : null,
+    canManage: raw?.canManage === true,
+    counts: { active: n(raw?.counts?.active), invited: n(raw?.counts?.invited), suspended: n(raw?.counts?.suspended) },
+  };
 }
 
-export async function inviteOperator({ fullName, email, role }) {
-  const body = { fullName: fullName.trim(), email: email.trim().toLowerCase(), role };
+/** The permission matrix and each role's defaults, from the server (the one source of truth). */
+export async function getPermissionCatalog() {
+  const raw = demoActive() ? DEMO_SYSTEM.catalog() : await call("/admin/operators/permissions");
+  return { groups: Array.isArray(raw?.groups) ? raw.groups : [], roles: Array.isArray(raw?.roles) ? raw.roles : [] };
+}
+
+export async function inviteOperator({ fullName, email, role, permissions }) {
+  const body = { fullName: fullName.trim(), email: email.trim().toLowerCase(), role, permissions };
   if (!body.fullName) throw new ApiError("Enter their full name.", { code: "VALIDATION" });
   if (!EMAIL.test(body.email)) throw new ApiError("Enter a valid email address.", { code: "VALIDATION" });
-  if (!OPERATOR_ROLES[role]) throw new ApiError("Choose a role.", { code: "VALIDATION" });
+  if (!OPERATOR_ROLES[role] || role === "super_admin") throw new ApiError("Choose a role.", { code: "VALIDATION" });
   if (demoActive()) return normalizeOperator(DEMO_SYSTEM.invite(body));
   return normalizeOperator(await call("/admin/operators", { method: "POST", body }));
 }
 
-export async function changeOperatorRole(id, role) {
-  if (demoActive()) return DEMO_SYSTEM.setRole(id, role);
-  await call(`/admin/operators/${sid(id)}`, { method: "PATCH", body: { role } });
+/** changes: { role?, permissions?, fullName? } */
+export async function updateOperator(id, changes) {
+  if (demoActive()) return DEMO_SYSTEM.update(id, changes);
+  return normalizeOperator(await call(`/admin/operators/${sid(id)}`, { method: "PATCH", body: changes }));
 }
 
-/** action: suspend | reactivate | resend | remove. `suspend` needs a reason (REASON_MIN). */
+/** action: suspend | reactivate | resend | remove. `suspend` needs a reason (REASON_MIN). Resend → { emailSent }. */
 export async function operatorAction(id, action, reason = "") {
   const text = reason.trim();
   if (action === "suspend" && text.length < REASON_MIN) throw new ApiError("Give a reason: it's recorded in the change log.", { code: "REASON_REQUIRED" });
   if (demoActive()) return DEMO_SYSTEM.act(id, action, text);
-  if (action === "remove") return call(`/admin/operators/${sid(id)}`, { method: "DELETE" });
+  if (action === "remove") return call(`/admin/operators/${sid(id)}`, { method: "DELETE", body: text ? { reason: text } : undefined });
   const path = { suspend: "suspend", reactivate: "reactivate", resend: "resend-invite" }[action];
-  await call(`/admin/operators/${sid(id)}/${path}`, { method: "POST", body: text ? { reason: text } : {} });
+  return call(`/admin/operators/${sid(id)}/${path}`, { method: "POST", body: text ? { reason: text } : {} });
+}
+
+/** Public: the invitation page. */
+export async function lookupInvitation(token) {
+  return call("/operator-invitations/lookup", { method: "POST", body: { token }, token: null });
+}
+export async function acceptInvitation(token, password) {
+  return call("/operator-invitations/accept", { method: "POST", body: { token, password }, token: null });
 }
 
 /** Unknown or missing keys fall back to the defaults (= today's behaviour). */
@@ -321,7 +375,11 @@ export function systemErrorText(err) {
       SELF_ACTION: "You can't do this to your own account.",
       LAST_SUPER_ADMIN: "TANAWAR needs at least one active super admin. Promote someone else first.",
       EMAIL_TAKEN: "This email already belongs to an operator.",
-      FORBIDDEN: "Only super admins can do this.",
+      FORBIDDEN: "You don't have permission to do this.",
+      SUPER_ADMIN_PROTECTED: "The super admin account can't be changed.",
+      INVALID_TRANSITION: "This operator's status has changed. Refresh to see it.",
+      INVALID_ROLE: "There is only one super admin.",
+      INVITATION_INVALID: "This invitation link is invalid or has expired. Ask the super admin to send a new one.",
     }[err?.code] ?? null
   );
 }
@@ -348,7 +406,7 @@ function createDemoSystem() {
     if (stored) return stored;
     const at = new Date().toISOString();
     return {
-      operators: [{ id: meId, fullName: DEMO_ADMIN.user.fullName, email: "admin@univ-boumerdes.dz", role: "super_admin", status: "active", createdAt: at, invitedBy: null, lastActiveAt: at }],
+      operators: [{ id: meId, fullName: DEMO_ADMIN.user.fullName, email: "admin@univ-boumerdes.dz", role: "super_admin", permissions: [], status: "active", createdAt: at, invitedBy: null, lastActiveAt: at }],
       settings: { values: {}, updatedAt: null, updatedBy: null },
       log: [],
     };
@@ -371,32 +429,71 @@ function createDemoSystem() {
       throw new ApiError("Last super admin.", { status: 409, code: "LAST_SUPER_ADMIN" });
     }
   };
+  // Dev only: the server owns the real catalog (backend/src/admin/permissions.js).
+  const GROUPS = [
+    ["dashboard", "Dashboard & analytics", [["dashboard.view", "View the overview"], ["analytics.view", "View Study With Me analytics"], ["notifications.view", "Receive admin notifications"]]],
+    ["students", "Students & registrations", [["registrations.review", "Verify registrations", ["students.view"]], ["students.view", "View students"], ["students.manage", "Manage student accounts", ["students.view"]]]],
+    ["sessions", "Sessions & resources", [["sessions.view", "View sessions"], ["sessions.moderate", "Approve and moderate sessions", ["sessions.view"]], ["resources.download", "Open session resources"]]],
+    ["study", "Study With Me & reports", [["study.view", "View study rooms"], ["study.moderate", "Moderate study rooms", ["study.view"]], ["reports.handle", "Handle reports", ["study.view"]]]],
+    ["academics", "Academic catalog", [["academics.manage", "Manage faculties, majors and modules"]]],
+    ["system", "System", [["changelog.view", "Read the change log"]]],
+  ];
+  const ALL = GROUPS.flatMap((g) => g[2].map((p) => p[0]));
+  const MODERATOR = ["dashboard.view", "notifications.view", "sessions.view", "sessions.moderate", "resources.download", "study.view", "study.moderate", "reports.handle"];
+  const normalize = (keys) => {
+    const set = new Set(keys.filter((k) => ALL.includes(k)));
+    for (const g of GROUPS) for (const p of g[2]) if (set.has(p[0])) (p[2] ?? []).forEach((r) => set.add(r));
+    return ALL.filter((k) => set.has(k));
+  };
+  const presetOf = (role) => (role === "moderator" ? MODERATOR : ALL);
   const targetOf = (op) => ({ type: "operator", id: op.id, label: op.fullName });
 
   return {
-    operators() {
+    catalog() {
+      return {
+        groups: GROUPS.map(([key, label, perms]) => ({ key, label, permissions: perms.map(([k, l, requires = []]) => ({ key: k, label: l, description: "", requires })) })),
+        roles: [
+          { key: "super_admin", label: "Super admin", assignable: false, all: true, permissions: ALL, description: "Full access to everything, including operators. There is exactly one." },
+          { key: "admin", label: "Administrator", assignable: true, all: false, permissions: ALL, description: "Starts with every permission except operator management. Adjustable per person." },
+          { key: "moderator", label: "Moderator", assignable: true, all: false, permissions: MODERATOR, description: "Starts with session, study room and report moderation. Adjustable per person." },
+        ],
+      };
+    },
+    operators({ q = "", role = "", status = "" } = {}) {
       const s = read();
       s.operators.find((o) => o.id === meId).lastActiveAt = new Date().toISOString();
       write(s);
-      return { items: s.operators, me: meId };
+      const needle = q.trim().toLowerCase();
+      const count = (st) => s.operators.filter((o) => o.status === st).length;
+      return {
+        me: meId,
+        canManage: true,
+        counts: { active: count("active"), invited: count("invited"), suspended: count("suspended") },
+        items: s.operators.filter(
+          (o) => (!role || o.role === role) && (!status || o.status === status) && (!needle || `${o.fullName} ${o.email}`.toLowerCase().includes(needle)),
+        ),
+      };
     },
-    invite({ fullName, email, role }) {
+    update(id, { role, permissions, fullName }) {
+      const s = read();
+      const op = find(s, id);
+      if (role === "super_admin") throw new ApiError("There is only one super admin.", { status: 422, code: "INVALID_ROLE" });
+      const next = role ?? op.role;
+      const perms = permissions ? normalize(permissions) : next === op.role ? op.permissions : presetOf(next);
+      if (next !== op.role) log(s, { action: "operator_role_changed", category: "operators", target: targetOf(op), changes: [{ field: "role", label: "Role", from: OPERATOR_ROLES[op.role].label, to: OPERATOR_ROLES[next].label }] });
+      if (perms.join() !== op.permissions.join()) log(s, { action: "operator_permissions_changed", category: "operators", target: targetOf(op), changes: [{ field: "permissions", label: "Permissions", from: `${op.permissions.length} permissions`, to: `${perms.length} permissions` }] });
+      Object.assign(op, { role: next, permissions: perms, fullName: fullName?.trim() || op.fullName });
+      write(s);
+      return op;
+    },
+    invite({ fullName, email, role, permissions }) {
       const s = read();
       if (s.operators.some((o) => o.email?.toLowerCase() === email)) throw new ApiError("Email taken.", { status: 409, code: "EMAIL_TAKEN" });
-      const op = { id: `op-${rid()}`, fullName, email, role, status: "invited", createdAt: new Date().toISOString(), invitedBy: actorName(), lastActiveAt: null };
+      const op = { id: `op-${rid()}`, fullName, email, role, permissions: permissions ? normalize(permissions) : presetOf(role), status: "invited", createdAt: new Date().toISOString(), invitedBy: actorName(), lastActiveAt: null };
       s.operators = [...s.operators, op];
       log(s, { action: "operator_invited", category: "operators", target: targetOf(op), changes: [{ field: "role", label: "Role", from: null, to: OPERATOR_ROLES[role].label }] });
       write(s);
       return op;
-    },
-    setRole(id, role) {
-      const s = read();
-      const op = find(s, id);
-      if (op.role === role) return;
-      if (role !== "super_admin") guardLastSuper(s, op);
-      log(s, { action: "operator_role_changed", category: "operators", target: targetOf(op), changes: [{ field: "role", label: "Role", from: OPERATOR_ROLES[op.role].label, to: OPERATOR_ROLES[role].label }] });
-      op.role = role;
-      write(s);
     },
     act(id, action, reason) {
       const s = read();
@@ -414,6 +511,8 @@ function createDemoSystem() {
       } else if (action === "resend") {
         if (op.status !== "invited") throw invalid();
         log(s, { action: "invitation_resent", category: "operators", target: targetOf(op) });
+        write(s);
+        return { emailSent: true };
       } else if (action === "remove") {
         guardLastSuper(s, op);
         s.operators = s.operators.filter((o) => o.id !== id);

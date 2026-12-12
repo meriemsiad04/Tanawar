@@ -12,7 +12,11 @@ import OwnerSessionDialogs from "../../Components/sharedC/OwnerSessionDialogs.js
 import ModuleCard from "../../Components/sharedC/ModuleCard.jsx";
 import SuggestedStudentCard from "../../Components/sharedC/SuggestedStudentCard.jsx";
 import StudyWithMePanel from "../../Components/sharedC/StudyWithMePanel.jsx";
+<<<<<<< HEAD
 import AnnouncementsFeed from "../../Components/sharedC/AnnouncementsFeed.jsx";
+=======
+import AnnouncementsBoard from "../../Components/sharedC/AnnouncementsBoard.jsx";
+>>>>>>> d4dd051 (language switcher fixes)
 import {
   answerJoinRequest,
   canManage,
@@ -498,6 +502,8 @@ export default function Dashboard({ user = { name: "Meriem" } }) {
               {created.resourceErrors.join(" ")}
             </p>
           )}
+
+          <AnnouncementsBoard />
 
           <HappeningNow session={happening} busy={actions.busyId === happening?.id} onJoin={actions.onAction} />
 
