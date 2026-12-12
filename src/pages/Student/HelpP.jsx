@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import Icon from "../../Components/uiC/Icon.jsx";
+<<<<<<< HEAD
 import { usePlatformStatus } from "../../hooks/usePlatformStatus.js";
 import { FEEDBACK_STATUSES, FEEDBACK_TYPES, labelOf, myFeedback, sendFeedback } from "../../services/communicationService.js";
+=======
+import FeedbackSection from "./FeedbackSection.jsx";
+>>>>>>> d4dd051 (language switcher fixes)
 
 // Frequently asked questions about how TANAWAR works (placeholder copy until the help content is written).
 const FAQ = [
@@ -56,10 +60,29 @@ export default function HelpP() {
           ))}
         </ul>
 
+<<<<<<< HEAD
         <aside className="flex flex-col gap-4">
           <ContactCard supportEmail={supportEmail} />
+=======
+        <aside className="flex flex-col gap-3 rounded-[20px] bg-ink p-6 text-white">
+          <span className="flex size-11 items-center justify-center rounded-xl bg-white/10">
+            <Icon name="help" />
+          </span>
+          <h2 className="text-lg font-extrabold leading-6">Still stuck?</h2>
+          <p className="text-[13px] leading-[19px] text-on-dark-2">
+            Tell us what went wrong and the TANAWAR team will get back to you.
+          </p>
+          <a
+            href="#feedback"
+            className="mt-1 inline-flex h-[38px] items-center justify-center rounded-[10px] bg-highlight px-4 text-sm font-bold text-ink hover:opacity-90 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-highlight/50"
+          >
+            Send us feedback
+          </a>
+>>>>>>> d4dd051 (language switcher fixes)
         </aside>
       </div>
+
+      <FeedbackSection />
     </>
   );
 }

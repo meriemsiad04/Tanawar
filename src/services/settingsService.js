@@ -259,6 +259,12 @@ export const settingsStore = {
     settingsStore.save({ ...state.data, appearance: { ...state.data.appearance, theme } }).catch(() => {});
   },
 
+  /** Language switcher: keeps the account's language in step with the choice made in the app bar. Best effort. */
+  saveLanguage(language) {
+    if (!state.data || getSession()?.user?.role !== "student" || state.data.language === language) return;
+    settingsStore.save({ ...state.data, language }).catch(() => {});
+  },
+
   /** Forget the signed-in student's settings (sign-out / account deletion). */
   reset: () => set({ status: "idle", data: null, error: null }),
 };

@@ -19,7 +19,7 @@ export function FieldError({ id, children }) {
 // Labelled form dropdown (label, icon, options, error). Renders the styled TANAWAR Dropdown instead of a native <select>.
 // `onChange` still receives an event-like `{ target: { value } }`, so existing `set(field)` handlers keep working.
 
-export default function Select({ label, icon, value, onChange, onBlur, options, placeholder, error, required, disabled }) {
+export default function Select({ label, icon, value, onChange, onBlur, options, placeholder, emptyOption, error, required, disabled }) {
   const id = useId();
   return (
     <div className="flex flex-col">
@@ -33,6 +33,7 @@ export default function Select({ label, icon, value, onChange, onBlur, options, 
         value={value}
         options={options}
         placeholder={placeholder}
+        emptyOption={emptyOption}
         error={error}
         disabled={disabled}
         ariaDescribedBy={error ? `${id}-error` : undefined}

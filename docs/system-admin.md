@@ -32,6 +32,8 @@ ChangeEntry = { id, at, actor: { id, name }, action, category: "students"|"sessi
 
 ## Operators
 
+> Superseded by `docs/operators.md` (granular permissions, real backend). The table below is the original contract.
+
 | Endpoint | Notes |
 | --- | --- |
 | `POST /admin/operators { fullName, email, role }` | Creates `status: "invited"` and emails a set-password link. 409 `EMAIL_TAKEN`. |
