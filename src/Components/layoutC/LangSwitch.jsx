@@ -7,7 +7,7 @@ import { settingsStore } from "../../services/settingsService.js";
  * section updates at once. Signed-in students also keep the choice on their account (best effort).
  */
 export default function LangSwitch() {
-  const { lang, setLang } = useI18n();
+  const { lang, setLang, t } = useI18n();
   const code = lang.toUpperCase();
 
   const toggle = () => {
@@ -20,7 +20,7 @@ export default function LangSwitch() {
     <button
       type="button"
       onClick={toggle}
-      aria-label={`Language: ${code}. Click to switch`}
+      aria-label={t("lang.label", { code })}
       className="inline-flex cursor-pointer items-center gap-2 rounded-[10px] border border-white/[.22] px-3 py-2.5 text-xs font-bold leading-4 text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
     >
       <Icon name="lang" size="sm" />

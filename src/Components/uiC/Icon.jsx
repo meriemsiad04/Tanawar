@@ -107,10 +107,6 @@ import {
   Menu,
   Volume2,
   VolumeX,
-  Send,
-  Bug,
-  Lightbulb,
-  MessageSquare,
 } from "lucide-react";
 
 /**
@@ -224,18 +220,11 @@ const ICONS = {
   menu: Menu,
   volume: Volume2,
   volumeOff: VolumeX,
-<<<<<<< HEAD
   send: Send,
   bug: Bug,
   lightbulb: Lightbulb,
   message: MessageSquare,
   refresh: RefreshCw,
-=======
-  bug: Bug,
-  lightbulb: Lightbulb,
-  message: MessageSquare,
-  send: Send,
->>>>>>> d4dd051 (language switcher fixes)
 };
 
 // The only sizes allowed in the UI.

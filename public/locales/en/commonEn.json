@@ -1,4 +1,35 @@
 {
+  "lang": {
+    "label": "Language: {code}. Click to switch"
+  },
+  "public": {
+    "nav": {
+      "home": "TANAWAR home",
+      "howItWorks": "How it works",
+      "features": "Features",
+      "languages": "Languages",
+      "signUp": "Sign up",
+      "logIn": "log in"
+    },
+    "footer": {
+      "tagline": "Peer-to-peer learning platform for the students of the University of Boumerdès.",
+      "platform": "Platform",
+      "account": "Account",
+      "support": "Support",
+      "createAccount": "Create account",
+      "signIn": "Sign in",
+      "forgotPassword": "Forgot password",
+      "helpCenter": "Help center",
+      "reportProblem": "Report a problem",
+      "contact": "Contact",
+      "copyright": "© 2026 TANAWAR · UMBB",
+      "developedBy": "developed by: TANAWAR Team"
+    },
+    "notice": {
+      "signedOut": "You were signed out.",
+      "dismiss": "Dismiss"
+    }
+  },
   "landing": {
     "hero": {
       "badge": "Built for the University of Boumerdès (UMBB)",
@@ -27,6 +58,119 @@
       "video": "Video",
       "link": "Link",
       "join": "Sign up to join"
+    },
+    "how": {
+      "eyebrow": "How it works",
+      "title": "From “I don’t get it” to “I got it” in one session",
+      "s1Title": "Verify your UMBB identity",
+      "s1Text": "Sign up with your matricule. TANAWAR checks it against the list of enrolled UMBB students imported by the administrators.",
+      "s2Title": "Find a session for your module",
+      "s2Text": "Filter by module, level, online or on-site, and see exactly how many seats are left.",
+      "s3Title": "Or teach what you know",
+      "s3Text": "Publish an instant session, or a scheduled one that an admin approves before it goes public.",
+      "s4Title": "Rate, learn, repeat",
+      "s4Text": "After each session, rate its host from 1 to 5 stars. Hosts build their reputation from these ratings."
+    },
+    "features": {
+      "eyebrow": "Features",
+      "title": "Everything a study group needs, nothing it doesn’t",
+      "recsTitle": "Smart recommendations",
+      "recsText": "Sessions ranked by your modules, your field and level, your connections, the host’s rating and the timing. Each one shows why.",
+      "tomorrow": "Tomorrow · 16:00",
+      "privateTitle": "Public or private sessions",
+      "privateText": "Public sessions are open to everyone. For a private one, enter the password the host shared, then the host approves your request.",
+      "resourcesTitle": "Resources from every session",
+      "resourcesText": "Hosts add PDFs, links, pictures and video links to their sessions. Everyone can explore them by module, and the resources of private sessions stay with their participants.",
+      "instantTitle": "Instant or scheduled",
+      "instantText": "Start a session right now, or plan one for next week once an admin approves it.",
+      "hostsTitle": "Verified hosts & ratings",
+      "hostsText": "Every host is a verified UMBB student, with their rating and the sessions they hosted shown on their profile.",
+      "sessionsHosted": "{n} sessions hosted",
+      "verified": "Verified",
+      "classroomTitle": "Built-in classroom",
+      "classroomText": "Online sessions open in the TANAWAR classroom. On-site sessions show the building and room."
+    },
+    "stats": {
+      "students": "Verified UMBB students",
+      "modules": "Modules covered",
+      "sessions": "Sessions held",
+      "rating": "Average session rating"
+    },
+    "languages": {
+      "eyebrow": "Languages",
+      "title": "Study in your language",
+      "text": "Your teacher is a student too. They speak your language and can help you learn in the way that works best for you. You can also share your knowledge with other students in your language.",
+      "pill": "We’ve got you covered in each tongue"
+    },
+    "cta": {
+      "title": "Your next exam is closer than it feels. Join a session today.",
+      "text": "Free for every UMBB student. Check your matricule in under a minute.",
+      "button": "Join our community →"
+    }
+  },
+  "student": {
+    "groups": {
+      "learn": "Learn",
+      "connect": "Connect",
+      "support": "Support"
+    },
+    "nav": {
+      "dashboard": "Dashboard",
+      "sessions": "Sessions",
+      "forYou": "For you",
+      "myBookings": "My bookings",
+      "studyWithMe": "Study With Me",
+      "activity": "Activity",
+      "resources": "Resources",
+      "connections": "Connections",
+      "classrooms": "Classrooms",
+      "notifications": "Notifications",
+      "profile": "Profile",
+      "help": "Help",
+      "settings": "Settings"
+    },
+    "bar": {
+      "navigation": "Student navigation",
+      "verified": "Verified",
+      "openProfile": "Open your profile",
+      "logout": "Log out",
+      "logIn": "Log in",
+      "guest": "Guest",
+      "unread": "unread"
+    }
+  },
+  "admin": {
+    "groups": {
+      "community": "Community",
+      "platform": "Platform",
+      "system": "System"
+    },
+    "nav": {
+      "overview": "Overview",
+      "students": "Students",
+      "sessions": "Sessions",
+      "studyWithMe": "Study With Me",
+      "academic": "Academic Management",
+      "resources": "Resources",
+      "reports": "Reports & Moderation",
+      "announcements": "Announcements & Feedback",
+      "analytics": "Analytics",
+      "changelog": "Change log",
+      "operators": "Operators",
+      "logins": "Sign-ins",
+      "settings": "Settings"
+    },
+    "bar": {
+      "menu": "Admin menu",
+      "navigation": "Admin navigation",
+      "homeAria": "TANAWAR admin home",
+      "search": "Search",
+      "accountMenu": "Account menu for {name}",
+      "administrator": "Administrator",
+      "fallbackName": "Admin",
+      "logout": "Log out",
+      "settings": "Settings",
+      "pending": "{n} pending"
     }
   }
 }

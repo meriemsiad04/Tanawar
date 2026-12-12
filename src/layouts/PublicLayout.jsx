@@ -7,6 +7,7 @@ import ForgetPsw from "../pages/auth/ForgetPsw.jsx";
 import Icon from "../Components/uiC/Icon.jsx";
 import { HOME_BY_ROLE, clearAccountNotice, readAccountNotice } from "../services/authService.js";
 import { SignInContext, SignUpContext } from "../hooks/useSignIn.js";
+import { useI18n } from "../hooks/useI18n.js";
 
 /**
  * Public layout: landing navbar + footer around the page, plus the sign-in and sign-up pop-ups.
@@ -14,6 +15,7 @@ import { SignInContext, SignUpContext } from "../hooks/useSignIn.js";
  */
 export default function PublicLayout({ children }) {
   // Only one auth pop-up at a time. `registerKey` gives each sign-up a fresh form.
+  const { t } = useI18n();
   const [modal, setModal] = useState(null); // null | "signIn" | "signUp" | "forgot"
   const [registerKey, setRegisterKey] = useState(0);
   const [googleSignUp, setGoogleSignUp] = useState(null);
@@ -42,8 +44,8 @@ export default function PublicLayout({ children }) {
       {accountNotice && (
         <div role="alert" className="mx-auto mt-4 flex w-[calc(100%-2rem)] max-w-3xl items-start gap-2 rounded-xl border border-live/25 bg-danger-soft px-4 py-3 text-sm font-semibold text-live">
           <Icon name="alert" size="sm" className="mt-px" />
-          <span className="flex-1">You were signed out. {accountNotice}</span>
-          <button type="button" onClick={() => setAccountNotice(null)} aria-label="Dismiss" className="cursor-pointer rounded opacity-70 hover:opacity-100">
+          <span className="flex-1">{t("public.notice.signedOut")} {accountNotice}</span>
+          <button type="button" onClick={() => setAccountNotice(null)} aria-label={t("public.notice.dismiss")} className="cursor-pointer rounded opacity-70 hover:opacity-100">
             <Icon name="close" size="sm" />
           </button>
         </div>
