@@ -62,6 +62,24 @@ services:
       - path: /*
         name: X-Frame-Options
         value: DENY
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: Permissions-Policy
+        value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+      - path: /*
+        name: Strict-Transport-Security
+        value: "max-age=31536000"
+      # Scripts: the app bundle, theme-init.js and Google sign-in. Styles: inline <style> and React style props need
+      # 'unsafe-inline'. Frames: Google sign-in, admin document previews (blob:) and the meeting link a host enters.
+      # connect-src https: because the API address is set per deployment (VITE_API_URL).
+      - path: /*
+        name: Content-Security-Policy
+        value: "default-src 'self'; script-src 'self' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https:; frame-src 'self' blob: https:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
       - path: /assets/*
         name: Cache-Control
         value: public, max-age=31536000, immutable

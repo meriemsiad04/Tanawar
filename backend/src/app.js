@@ -17,6 +17,7 @@ import { adminReportsRouter, studentReportsRouter } from "./moderation/reports.j
 import { adminResourcesRouter } from "./moderation/resources.js";
 import { config } from "./config.js";
 import { HttpError, errorHandler } from "./http.js";
+import { securityHeaders } from "./securityHeaders.js";
 import { adminStudyRoomsRouter } from "./studyRooms/admin.js";
 import { studyRoomsRouter } from "./studyRooms/routes.js";
 import { adminSessionsRouter } from "./sessions/admin.js";
@@ -38,6 +39,7 @@ export const app = express();
 if (process.env.TRUST_PROXY) app.set("trust proxy", /^\d+$/.test(process.env.TRUST_PROXY) ? Number(process.env.TRUST_PROXY) : process.env.TRUST_PROXY);
 
 app.disable("x-powered-by");
+app.use(securityHeaders(config.production));
 app.use(cors({ origin: config.corsOrigins }));
 // The profile carries the avatar as a data URL. Must come first: a body is only parsed once.
 app.use("/api/students/me/profile", express.json({ limit: "300kb" }));

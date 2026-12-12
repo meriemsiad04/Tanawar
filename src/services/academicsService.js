@@ -20,7 +20,9 @@ export const KIND_LABEL = { faculties: "Faculty", departments: "Major", modules:
 
 const call = (path, opts) => apiRequest(path, { token: getSession()?.token, ...opts });
 const demoActive = () => DEMO_MODE && !isApiConfigured();
-const demo = () => import("./demoAcademics.js");
+// Same rule as config/demo.js, written inline: Vite fixes import.meta.env at build time, so in production this
+// branch is removed and demoAcademics.js is not emitted.
+const demo = () => (import.meta.env.DEV || import.meta.env.VITE_DEMO_MODE === "true" ? import("./demoAcademics.js") : null);
 export const ACADEMICS_CHANGED = "tanawar:academics-changed";
 const announce = () => window.dispatchEvent(new Event(ACADEMICS_CHANGED));
 
