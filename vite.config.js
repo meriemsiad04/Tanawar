@@ -9,4 +9,17 @@ export default defineConfig({
     react(),
     tailwindcss(),
   ],
+  build: {
+    // Production bundles: no source maps (they would publish the original src/ tree), minified, no comments.
+    sourcemap: false,
+    minify: "oxc",
+    rolldownOptions: {
+      output: {
+        minify: {
+          compress: { dropConsole: true, dropDebugger: true },
+          codegen: { legalComments: "none" },
+        },
+      },
+    },
+  },
 })

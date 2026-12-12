@@ -6,29 +6,13 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>TANAWAR</title>
-    <!-- Apply the saved / system theme, font size and reduced animations before first paint (see src/services/appearance.js). -->
-    <script>
-      (function () {
-        try {
-          var root = document.documentElement;
-          var t = localStorage.getItem("theme");
-          if (t === "dark" || (!t && matchMedia("(prefers-color-scheme: dark)").matches)) root.classList.add("dark");
-          var f = localStorage.getItem("fontSize");
-          if (f === "small" || f === "large") root.setAttribute("data-font-size", f);
-          if (localStorage.getItem("reduceMotion") === "1") root.setAttribute("data-reduce-motion", "");
-          // Saved language (src/i18n/I18nProvider.jsx): set lang/dir now so Arabic never flashes LTR.
-          var l = localStorage.getItem("lang");
-          if (l === "fr" || l === "ar") { root.lang = l; root.dir = l === "ar" ? "rtl" : "ltr"; }
-        } catch (e) {}
-      })();
-    </script>
+    <script src="/theme-init.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@500;700&family=Noto+Sans:wght@400;600;700;800&family=Noto+Serif:wght@700&family=Rubik:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <!-- Loading mark: shared by the boot splash below and Components/uiC/LogoLoader.jsx. -->
     <style>
       html { background: #f8f8fa; }
       body { margin: 0; }
