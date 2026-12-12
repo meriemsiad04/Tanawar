@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /app
+Disallow: /admin
+Disallow: /verify-email
+Disallow: /reset-password
+Disallow: /accept-invite
+
+Sitemap: https://tanawar.onrender.com/sitemap.xml
