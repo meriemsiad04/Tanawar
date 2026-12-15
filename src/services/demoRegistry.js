@@ -1,5 +1,6 @@
 import { DEMO_MODE } from "../config/demo.js";
 import { ApiError, isApiConfigured } from "./apiClient.js";
+import { searchStudentsByMatricule } from "../utils/search/searchStudentsByMatricule.js";
 
 /**
  * DEV ONLY: an in-browser stand-in for the registration backend, so the sign-up → pending → admin review
@@ -206,8 +207,29 @@ function createDemoRegistry() {
       save(list);
     },
     remove(token) {
-      const { list, rec } = byToken(token);
-      save(list.filter((r) => r.id !== rec.id));
+      const { rec } = byToken(token);
+      this.deleteStudent(rec.id);
+    },
+    /** An admin adds a verified student by hand: no document, and a random first password. */
+    addStudent({ fullName, matricule, email }) {
+      const list = load();
+      const clash = taken(list, { matricule, email });
+      if (clash) throw clash;
+      const at = new Date().toISOString();
+      const password = `Tn1-${Math.random().toString(36).slice(2, 10)}`; // DEV ONLY
+      const rec = { id: Math.random().toString(36).slice(2, 10), method: "email", email, password, fullName, matricule, status: "approved", createdAt: at, submittedAt: at, attempts: 0 };
+      save([...list, rec]);
+      return { id: rec.id, password };
+    },
+    /** Frees the matricule and email. Refused while suspended / banned, so deleting can't get around the block. */
+    deleteStudent(id) {
+      const list = load();
+      const rec = list.find((r) => r.id === id);
+      if (!rec) throw new ApiError("Student not found.", { status: 404, code: "NOT_FOUND" });
+      if (accountStatusOf(rec) !== "active") {
+        throw new ApiError("A suspended or banned account can't be deleted.", { status: 409, code: "ACCOUNT_BLOCKED" });
+      }
+      save(list.filter((r) => r.id !== id));
     },
     myVerification: (token) => verificationOf(byToken(token).rec),
 
@@ -285,6 +307,7 @@ function createDemoRegistry() {
     students({ q = "", faculty = "", department = "", level = "", verification = "", status = "", sort = "registeredAt", order = "desc", page = 1, pageSize = 20 } = {}) {
       const all = load().map(studentSummaryOf);
       const needle = q.trim().toLowerCase();
+      const byMatricule = new Set(searchStudentsByMatricule(all, q).map((s) => s.id));
       const facet = (key) => [...new Set(all.map((s) => s[key]).filter(Boolean))].sort((a, b) => a.localeCompare(b));
       const cmp =
         {
@@ -292,7 +315,7 @@ function createDemoRegistry() {
           registeredAt: (a, b) => (a.registeredAt ?? "").localeCompare(b.registeredAt ?? ""),
         }[sort] ?? (() => 0);
       const filtered = all
-        .filter((s) => !needle || [s.fullName, s.email, s.matricule].some((v) => v?.toLowerCase().includes(needle)))
+        .filter((s) => !needle || [s.fullName, s.email].some((v) => v?.toLowerCase().includes(needle)) || byMatricule.has(s.id))
         .filter((s) => (!faculty || s.faculty === faculty) && (!department || s.department === department) && (!level || s.level === level))
         .filter((s) => (!verification || s.verificationStatus === verification) && (!status || s.accountStatus === status))
         .sort((a, b) => (order === "asc" ? 1 : -1) * cmp(a, b) || a.fullName.localeCompare(b.fullName));
@@ -303,6 +326,7 @@ function createDemoRegistry() {
         total: filtered.length,
         page: p,
         pageSize: size,
+        counts: Object.fromEntries(["pending", "rejected", "approved"].map((tab) => [tab, all.filter((s) => s.verificationStatus === tab).length])),
         facets: { faculties: facet("faculty"), departments: facet("department"), levels: facet("level") },
       };
     },
@@ -313,8 +337,9 @@ function createDemoRegistry() {
       return {
         ...studentSummaryOf(rec),
         authProvider: rec.method,
-        registrationId: rec.id,
-        verification: {
+        // Students added by an admin have no submitted document.
+        registrationId: rec.document ? rec.id : null,
+        verification: rec.document && {
           status: rec.status,
           documentType: rec.documentType ?? null,
           submittedAt: rec.submittedAt ?? null,
@@ -323,6 +348,8 @@ function createDemoRegistry() {
           rejectionReason: rec.rejectionReason ?? null,
           attempts: rec.attempts ?? 1,
         },
+        // The stand-in keeps only the latest attempt.
+        submissions: !rec.document ? [] : [{ id: rec.id, documentType: rec.documentType ?? null, status: rec.status, submittedAt: rec.submittedAt ?? null, reviewedAt: rec.reviewedAt ?? null, rejectionReason: rec.rejectionReason ?? null }],
         accountStatusReason: rec.accountStatusReason ?? null,
         accountStatusChangedAt: rec.accountStatusChangedAt ?? null,
         accountStatusChangedBy: rec.accountStatusChangedBy ?? null,
@@ -359,7 +386,8 @@ function createDemoRegistry() {
       Object.assign(rec, { status: decision, rejectionReason: decision === "rejected" ? reason : null, reviewedAt: at, reviewedBy: DEMO_ADMIN_NAME });
       logModeration(rec, { action: decision === "approved" ? "verification_approved" : "verification_rejected", reason: decision === "rejected" ? reason : null, at });
       save(list);
-      return this.get(id);
+      // The stand-in has no mail server.
+      return { ...this.get(id), ...(decision === "rejected" && { emailStatus: "not_configured" }) };
     },
   };
 }

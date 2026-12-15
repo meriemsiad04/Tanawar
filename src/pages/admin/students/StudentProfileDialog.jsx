@@ -32,11 +32,11 @@ const TONES = {
   red: "bg-danger-soft text-live",
 };
 const textareaCls =
-  "w-full resize-none rounded-[10px] border border-line-strong bg-surface px-3 py-2.5 text-sm text-fg outline-none placeholder:text-fg-3 focus:border-primary focus:ring-4 focus:ring-primary/15";
+  "w-full resize-none rounded border border-line-strong bg-surface px-3 py-2.5 text-sm text-fg outline-none placeholder:text-fg-3 focus:border-primary focus:ring-4 focus:ring-primary/15";
 
 /**
  * Admin student profile (opened from the directory). Shows personal / academic info, the verification document,
- * aggregate activity, account status and the moderation history, and runs verify / reject / suspend / ban / reinstate.
+ * aggregate activity, account status and the moderation history, and runs verify / reject / suspend / ban / reinstate / delete.
  * Previous / Next walk through the directory's current page.
  */
 export default function StudentProfileDialog({ id, position, onPrev, onNext, onClose, onChanged }) {
@@ -85,7 +85,7 @@ export default function StudentProfileDialog({ id, position, onPrev, onNext, onC
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="animate-dialog-in relative flex max-h-[100dvh] w-full max-w-[1120px] flex-col overflow-hidden border border-line bg-surface shadow-pop outline-none sm:max-h-[92vh] sm:rounded-[20px]"
+        className="animate-dialog-in relative flex max-h-[100dvh] w-full max-w-[1120px] flex-col overflow-hidden border border-line bg-surface shadow-pop outline-none sm:max-h-[92vh] sm:rounded-md"
       >
         {/* Header */}
         <header className="flex items-center gap-3 border-b border-line px-5 py-4 sm:px-6">
@@ -160,8 +160,11 @@ export default function StudentProfileDialog({ id, position, onPrev, onNext, onC
           student={s}
           onCancel={() => setAction(null)}
           onDone={() => {
+            const message = ACCOUNT_ACTIONS[action].done(s.fullName);
             setAction(null);
-            refresh(ACCOUNT_ACTIONS[action].done(s.fullName));
+            if (action !== "delete") return refresh(message);
+            onChanged?.(message); // the profile no longer exists: close instead of reloading it
+            onClose();
           }}
         />
       )}
@@ -227,7 +230,7 @@ function VerificationSection({ student, busy, setBusy, onDecided }) {
         )}
       </div>
 
-      <div className="flex h-64 items-center justify-center overflow-hidden rounded-2xl border border-line bg-surface-2/60 sm:h-72">
+      <div className="flex h-64 items-center justify-center overflow-hidden rounded-md border border-line bg-surface-2/60 sm:h-72">
         {!student.registrationId ? (
           <p className="px-4 text-center text-sm text-fg-2">No verification document on file.</p>
         ) : doc.loading ? (
@@ -243,7 +246,7 @@ function VerificationSection({ student, busy, setBusy, onDecided }) {
         )}
       </div>
 
-      <div className="flex flex-col gap-3 rounded-2xl border border-line p-4">
+      <div className="flex flex-col gap-3 rounded-md border border-line p-4">
         <div className="flex flex-wrap items-center gap-2">
           <span className="min-w-0 flex-1 text-sm font-bold text-fg">{v ? documentTypeLabel(v.documentType) : "Registration"}</span>
           <VerificationStatusBadge status={student.verificationStatus} />
@@ -329,7 +332,7 @@ function ActivitySection({ stats }) {
       <h3 className="text-[13px] font-bold uppercase tracking-[0.12em] text-fg-3">Activity</h3>
       <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         {tiles.map((t) => (
-          <li key={t.label} className="flex flex-col gap-1.5 rounded-2xl border border-line p-3">
+          <li key={t.label} className="flex flex-col gap-1.5 rounded-md border border-line p-3">
             <Icon name={t.icon} size="sm" className={t.warn ? "text-warn" : "text-fg-3"} />
             {t.value == null ? (
               <span className="text-[13px] font-semibold leading-5 text-fg-3" title="The server doesn't provide this yet">Not available yet</span>
@@ -349,7 +352,7 @@ function ActivitySection({ stats }) {
 
 function InfoCard({ student: s }) {
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-line p-4">
+    <section className="flex flex-col gap-3 rounded-md border border-line p-4">
       <h3 className="text-[13px] font-bold uppercase tracking-[0.12em] text-fg-3">Profile</h3>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-[13px]">
         <Field label="Email" value={s.email} wide />
@@ -367,7 +370,7 @@ function InfoCard({ student: s }) {
 function AccountCard({ student: s, busy, onAction }) {
   const actions = actionsFor(s.accountStatus);
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-line p-4">
+    <section className="flex flex-col gap-3 rounded-md border border-line p-4">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-[13px] font-bold uppercase tracking-[0.12em] text-fg-3">Account</h3>
         <AccountStatusBadge status={s.accountStatus} />
@@ -380,6 +383,9 @@ function AccountCard({ student: s, busy, onAction }) {
           <Field label="Since" value={fmtDateTime(s.accountStatusChangedAt)} />
           <Field label="By" value={s.accountStatusChangedBy} />
         </dl>
+      )}
+      {s.accountStatus !== "active" && (
+        <p className="text-xs text-fg-3">This account can't be deleted while it's {s.accountStatus}, so the matricule and email can't be used to register again.</p>
       )}
       <div className="flex flex-wrap gap-2">
         {actions.map((key) => {
@@ -398,11 +404,12 @@ function AccountCard({ student: s, busy, onAction }) {
 const TONE_BUTTON = {
   suspend: "!border-warn/50 !bg-surface !text-warn hover:!bg-warn-soft",
   ban: "!border-live/40 !bg-surface !text-live hover:!bg-danger-soft",
+  delete: "!border-live/40 !bg-surface !text-live hover:!bg-danger-soft",
 };
 
 function HistoryCard({ entries }) {
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-line p-4">
+    <section className="flex flex-col gap-3 rounded-md border border-line p-4">
       <h3 className="text-[13px] font-bold uppercase tracking-[0.12em] text-fg-3">Reports & moderation history</h3>
       {entries == null ? (
         <p className="text-[13px] text-fg-3">Not available yet.</p>
@@ -480,14 +487,14 @@ function AccountActionDialog({ action, student, onCancel, onDone }) {
         aria-labelledby={titleId}
         tabIndex={-1}
         onSubmit={submit}
-        className="animate-dialog-in relative flex w-full max-w-[460px] flex-col gap-4 rounded-[24px] border border-line bg-surface p-6 shadow-pop outline-none"
+        className="animate-dialog-in relative flex w-full max-w-[460px] flex-col gap-4 rounded-md border border-line bg-surface p-6 shadow-pop outline-none"
       >
         <div className="flex flex-col gap-1.5">
           <h2 id={titleId} className="text-xl font-extrabold leading-7 text-fg">{lifting ? `Lift ${student.fullName}'s ban?` : def.title(student.fullName)}</h2>
           <p className="text-sm leading-5 text-fg-2">{def.message}</p>
         </div>
 
-        <div className="flex flex-col gap-1.5">
+        {def.reason !== "none" && <div className="flex flex-col gap-1.5">
           <label htmlFor={reasonId} className="text-[13px] font-bold text-fg">
             Reason {required ? <span aria-hidden="true">*</span> : <span className="font-normal text-fg-3">(optional)</span>}
           </label>
@@ -502,7 +509,7 @@ function AccountActionDialog({ action, student, onCancel, onDone }) {
             className={textareaCls}
           />
           {required && !reasonOk && <p className="text-xs text-fg-3">At least {ACTION_REASON_MIN} characters.</p>}
-        </div>
+        </div>}
 
         {def.acknowledge && (
           <label className="flex cursor-pointer items-start gap-2.5 text-[13px] text-fg-2">
@@ -539,7 +546,7 @@ function Field({ label, value, wide = false }) {
 
 function ErrorLine({ children }) {
   return (
-    <p role="alert" className="flex items-start gap-2 rounded-[10px] border border-live/25 bg-danger-soft px-3 py-2.5 text-[13px] font-semibold text-live">
+    <p role="alert" className="flex items-start gap-2 rounded border border-live/25 bg-danger-soft px-3 py-2.5 text-[13px] font-semibold text-live">
       <Icon name="alert" size="sm" className="mt-px" />
       {children}
     </p>

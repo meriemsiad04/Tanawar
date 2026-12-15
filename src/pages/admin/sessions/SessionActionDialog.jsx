@@ -63,7 +63,7 @@ export default function SessionActionDialog({ action, session, onCancel, onDone,
         aria-labelledby={titleId}
         tabIndex={-1}
         onSubmit={submit}
-        className="animate-dialog-in relative flex w-full max-w-[480px] flex-col gap-4 rounded-[24px] border border-line bg-surface p-6 shadow-pop outline-none"
+        className="animate-dialog-in relative flex w-full max-w-[480px] flex-col gap-4 rounded-md border border-line bg-surface p-6 shadow-pop outline-none"
       >
         <div className="flex flex-col gap-1.5">
           <h2 id={titleId} className="break-words text-xl font-extrabold leading-7 text-fg">{def.title(session.title)}</h2>
@@ -116,7 +116,7 @@ export default function SessionActionDialog({ action, session, onCancel, onDone,
 
 export function ErrorLine({ children }) {
   return (
-    <p role="alert" className="flex items-start gap-2 rounded-[10px] border border-live/25 bg-danger-soft px-3 py-2.5 text-[13px] font-semibold text-live">
+    <p role="alert" className="flex items-start gap-2 rounded border border-live/25 bg-danger-soft px-3 py-2.5 text-[13px] font-semibold text-live">
       <Icon name="alert" size="sm" className="mt-px" />
       {children}
     </p>

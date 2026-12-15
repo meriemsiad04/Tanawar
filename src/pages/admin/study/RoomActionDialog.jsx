@@ -64,10 +64,10 @@ export default function RoomActionDialog({ action, room, participant = null, onC
         aria-labelledby={titleId}
         tabIndex={-1}
         onSubmit={submit}
-        className="animate-dialog-in relative flex w-full max-w-[480px] flex-col gap-4 rounded-[24px] border border-line bg-surface p-6 shadow-pop outline-none"
+        className="animate-dialog-in relative flex w-full max-w-[480px] flex-col gap-4 rounded-md border border-line bg-surface p-6 shadow-pop outline-none"
       >
         <div className="flex items-start gap-3">
-          <span className={`flex size-11 shrink-0 items-center justify-center rounded-[14px] ${def.tone === "danger" ? "bg-danger-soft text-live" : def.tone === "warning" ? "bg-warn-soft text-warn" : "bg-primary-soft text-primary-text"}`}>
+          <span className={`flex size-11 shrink-0 items-center justify-center rounded-md ${def.tone === "danger" ? "bg-danger-soft text-live" : def.tone === "warning" ? "bg-warn-soft text-warn" : "bg-primary-soft text-primary-text"}`}>
             <Icon name={def.icon} />
           </span>
           <div className="flex min-w-0 flex-col gap-1.5">

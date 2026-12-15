@@ -1,5 +1,7 @@
-import { useCallback } from "react";
-import Logo from "../../../Components/uiC/Logo.jsx";
+import { useCallback, useState } from "react";
+import StandaloneHeader from "../../../Components/layoutC/StandaloneHeader.jsx";
+import LogoLoader from "../../../Components/uiC/LogoLoader.jsx";
+import ProfileSetupPanel from "./ProfileSetupPanel.jsx";
 import Button from "../../../Components/uiC/Button.jsx";
 import ProfileForm from "../../../Components/sharedC/ProfileForm.jsx";
 import { useAsync } from "../../../hooks/useAsync.js";
@@ -14,6 +16,7 @@ export default function EditorProfileP({ mode = "edit", onLogout }) {
   const setup = mode === "setup";
   const load = useCallback(() => (setup ? Promise.resolve(profileFromSession()) : getProfile()), [setup]);
   const { status, data, error, reload } = useAsync(load);
+  const [draft, setDraft] = useState(null);
 
   const submit = async (profile) => {
     await saveProfile(profile);
@@ -21,7 +24,7 @@ export default function EditorProfileP({ mode = "edit", onLogout }) {
   };
 
   const card = (
-    <section className="w-full max-w-[720px] rounded-[24px] border border-line bg-surface p-5 sm:p-8">
+    <section className="w-full max-w-[720px] rounded-[24px] border border-line bg-surface p-5 shadow-raised sm:p-8">
       <header className="mb-6 flex flex-col gap-1.5">
         <h1 className="text-2xl font-extrabold leading-8 text-fg">{setup ? "Set up your profile" : "Edit your profile"}</h1>
         <p className="text-sm leading-5 text-fg-2">
@@ -31,7 +34,7 @@ export default function EditorProfileP({ mode = "edit", onLogout }) {
         </p>
       </header>
 
-      {status === "loading" && <p role="status" className="py-10 text-center text-sm text-fg-2">Loading your profile…</p>}
+      {status === "loading" && <LogoLoader label="Loading your profile…" />}
       {status === "error" && (
         <div role="alert" className="flex flex-col items-start gap-3 py-4 text-sm text-fg-2">
           <p>{error?.code === "NOT_CONFIGURED" ? "Your profile will be available once the server is connected." : error?.message || "We couldn't load your profile."}</p>
@@ -43,6 +46,7 @@ export default function EditorProfileP({ mode = "edit", onLogout }) {
           initial={data}
           submitLabel={setup ? "Save and continue" : "Save changes"}
           onSubmit={submit}
+          onValuesChange={setup ? setDraft : undefined}
           onCancel={setup ? undefined : () => window.location.assign("/app/profile")}
         />
       )}
@@ -52,12 +56,14 @@ export default function EditorProfileP({ mode = "edit", onLogout }) {
   if (!setup) return <div className="mx-auto w-full max-w-[720px]">{card}</div>;
 
   return (
-    <div className="flex min-h-screen flex-col bg-bg">
-      <header className="flex items-center justify-between px-5 py-4 sm:px-8">
-        <Logo imgClassName="h-7" />
-        <Button size="s" variant="outline" onClick={onLogout}>Sign out</Button>
-      </header>
-      <main className="flex flex-1 items-start justify-center px-4 pb-12 pt-4 sm:pt-8">{card}</main>
+    <div className="flex min-h-screen flex-col bg-accent-soft">
+      <StandaloneHeader>
+        <Button size="s" variant="ghostDark" onClick={onLogout}>Sign out</Button>
+      </StandaloneHeader>
+      <main className="mx-auto flex w-full max-w-[1120px] flex-1 flex-col items-center gap-6 px-4 py-6 sm:py-10 lg:flex-row lg:items-start lg:justify-center">
+        <ProfileSetupPanel profile={draft ?? data} />
+        {card}
+      </main>
     </div>
   );
 }

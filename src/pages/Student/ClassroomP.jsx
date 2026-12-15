@@ -5,9 +5,10 @@ import SessionStatusBadge from "../../Components/sharedC/SessionStatusBadge.jsx"
 import ConfirmDialog from "../../Components/sharedC/ConfirmDialog.jsx";
 import OwnerActions from "../../Components/sharedC/OwnerActions.jsx";
 import OwnerSessionDialogs from "../../Components/sharedC/OwnerSessionDialogs.jsx";
+import { ALLOWED_FILE_ACCEPT } from "../../data/sessionOptions.js";
 import { useAsync } from "../../hooks/useAsync.js";
 import { useSessionActions } from "../../hooks/useSessionActions.js";
-import { canManage, deleteResource, getClassroom, uploadResource } from "../../services/sessionsService.js";
+import { canManage, deleteResource, downloadResource, getClassroom, isProtectedFile, uploadResource } from "../../services/sessionsService.js";
 
 const initialsOf = (n = "") => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join("");
 const pad = (n) => String(n).padStart(2, "0");
@@ -102,6 +103,17 @@ function Resources({ sessionId, items: initial, isHost }) {
     setDeleting(null);
   }
 
+  async function openResource(e, r) {
+    if (!isProtectedFile(r)) return; // an ordinary link: let the browser follow it
+    e.preventDefault();
+    setError("");
+    try {
+      await downloadResource(r);
+    } catch (err) {
+      setError(err.message || "Couldn’t download the file. Please try again.");
+    }
+  }
+
   async function onPick(e) {
     const files = Array.from(e.target.files ?? []);
     e.target.value = ""; // allow re-picking the same file
@@ -123,7 +135,7 @@ function Resources({ sessionId, items: initial, isHost }) {
     <section className="flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-[22px]">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-extrabold leading-6 text-fg">Resources</h2>
-        <input ref={inputRef} type="file" multiple hidden onChange={onPick} />
+        <input ref={inputRef} type="file" multiple hidden accept={ALLOWED_FILE_ACCEPT} onChange={onPick} />
         <button
           type="button"
           disabled={busy}
@@ -139,7 +151,8 @@ function Resources({ sessionId, items: initial, isHost }) {
           {items.map((r) => (
             <li key={r.id} className="flex items-center gap-2">
               <a
-                href={r.url}
+                href={isProtectedFile(r) ? "#" : r.url}
+                onClick={(e) => openResource(e, r)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex min-w-0 flex-1 items-center gap-3 rounded-[12px] bg-surface-2 px-3.5 py-3 text-sm font-bold text-fg hover:bg-accent-soft focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/30"
